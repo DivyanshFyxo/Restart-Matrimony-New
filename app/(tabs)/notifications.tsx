@@ -1,0 +1,229 @@
+import {useMemo, useState} from 'react';
+import {RefreshControl, SectionList, View} from 'react-native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
+
+import {
+  NotificationHeader,
+  NotificationItem,
+  NotificationSectionHeader,
+  NotificationTabs,
+  type NotificationTabKey,
+} from '@/components/notifications';
+import {EmptyState} from '@/components/ui/EmptyState';
+import {Skeleton} from '@/components/ui/Skeleton';
+import {
+  useMarkAllNotificationsRead,
+  useMarkNotificationRead,
+  useNotificationUnreadCount,
+  useNotifications,
+} from '@/api/notifications/hooks/useNotifications';
+import {getNotificationDay, type NotificationItem as NotificationItemType} from '@/components/notifications/notification.types';
+import {matchesQuery} from '@/utils/search';
+import {useAppTheme} from '@/theme/useAppTheme';
+import {useNotificationsStore} from '@/api/notifications/store/notifications.store';
+
+type NotificationSection = {title: string; data: NotificationItemType[]};
+
+export default function NotificationsScreen() {
+  const {colors, spacing, isTablet} = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const calendarDays = useMemo(() => {
+    const today = new Date();
+    const yesterday = new Date(today);
+    yesterday.setDate(today.getDate() - 1);
+    return {today: today.toDateString(), yesterday: yesterday.toDateString()};
+  }, []);
+  const [activeTab, setActiveTab] = useState<NotificationTabKey>('all');
+  const [query, setQuery] = useState('');
+  const notificationsQuery = useNotifications({page: 1, limit: 20, unreadOnly: false});
+  const unreadQuery = useNotificationUnreadCount();
+  const markReadMutation = useMarkNotificationRead();
+  const markAllMutation = useMarkAllNotificationsRead();
+  const storedNotifications = useNotificationsStore((state) => state.items);
+  const normalizedQuery = query.trim().toLowerCase();
+
+  const notificationItems = notificationsQuery.data?.items ?? storedNotifications;
+  const notifications = useMemo(() => notificationItems.map((item) => {
+    const detail = item.data ?? {};
+    const type = item.type.startsWith('interest') ? 'interest'
+      : item.type.startsWith('like') ? 'like'
+        : item.type === 'match' ? 'match' : 'system';
+    const createdAt = new Date(item.createdAt);
+    const day = Number.isNaN(createdAt.getTime()) ? 'Earlier'
+      : createdAt.toDateString() === calendarDays.today ? 'Today'
+        : createdAt.toDateString() === calendarDays.yesterday ? 'Yesterday'
+          : createdAt.toLocaleDateString(undefined, {month: 'short', day: 'numeric'});
+    const time = Number.isNaN(createdAt.getTime()) ? '' : createdAt.toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'});
+    return {
+      id: item.id,
+      type,
+      name: typeof detail.name === 'string' ? detail.name : item.title,
+      description: item.body,
+      timestamp: time ? `${day} at ${time}` : day,
+      isRead: item.isRead,
+      ...(typeof detail.profilePhoto === 'string' ? {avatarUri: detail.profilePhoto} : {}),
+    } satisfies NotificationItemType;
+  }), [calendarDays, notificationItems]);
+
+  const filtered = useMemo(
+    () => notifications.filter((item) => matchesQuery(item, normalizedQuery, { textKey: "description" })),
+    [notifications, normalizedQuery],
+  );
+
+  const unreadCount = useMemo(
+    () => unreadQuery.data ?? notificationsQuery.data?.unreadCount ?? notifications.reduce((sum, item) => sum + (item.isRead ? 0 : 1), 0),
+    [notifications, notificationsQuery.data?.unreadCount, unreadQuery.data],
+  );
+
+  const sections = useMemo<NotificationSection[]>(() => {
+    const source =
+      activeTab === 'unread'
+        ? filtered.filter((item) => !item.isRead)
+        : activeTab === 'read'
+          ? filtered.filter((item) => item.isRead)
+          : filtered;
+
+    const grouped = new Map<string, NotificationItemType[]>();
+    for (const item of source) {
+      const title = getNotificationDay(item.timestamp);
+      const group = grouped.get(title);
+      if (group) group.push(item);
+      else grouped.set(title, [item]);
+    }
+    return Array.from(grouped, ([title, data]) => ({title, data}));
+  }, [activeTab, filtered]);
+
+  const markAsRead = (item: NotificationItemType) => {
+    if (item.isRead) return;
+    markReadMutation.mutate(item.id);
+  };
+
+  const markAllRead = () => {
+    markAllMutation.mutate();
+  };
+
+  const refreshControl = (
+    <RefreshControl
+      refreshing={notificationsQuery.isRefetching}
+      onRefresh={() => void Promise.all([notificationsQuery.refetch(), unreadQuery.refetch()])}
+      tintColor={colors.primary}
+      colors={[colors.primary]}
+    />
+  );
+
+  const isSearching = normalizedQuery.length > 0;
+
+  const emptyState = isSearching ? (
+    <EmptyState
+      icon="search-outline"
+      title="No matches found"
+      message={`Nothing matches “${query.trim()}”. Try another name or update.`}
+      actionLabel="Clear search"
+      onAction={() => setQuery('')}
+    />
+  ) : activeTab === 'unread' ? (
+    <EmptyState
+      icon="checkmark-done-outline"
+      title="All caught up"
+      message="You've read every notification. Nice work!"
+    />
+  ) : activeTab === 'read' ? (
+    <EmptyState
+      icon="notifications-outline"
+      title="Nothing here yet"
+      message="Notifications you've read will appear here."
+    />
+  ) : (
+    <EmptyState
+      icon="notifications-outline"
+      title="No notifications yet"
+      message="Updates about likes, matches, and profile activity will appear here."
+    />
+  );
+
+  return (
+    <View style={{flex: 1, backgroundColor: colors.background}}>
+      {/* Constrain the list on tablets / large web viewports. */}
+      <View
+        style={{
+          flex: 1,
+          minHeight: 0,
+          width: '100%',
+          maxWidth: isTablet ? 720 : undefined,
+          alignSelf: 'center',
+        }}
+      >
+        <NotificationHeader
+          query={query}
+          onQueryChange={setQuery}
+          unreadCount={unreadCount}
+          onMarkAllRead={markAllRead}
+        />
+        <NotificationTabs
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          unreadCount={unreadCount}
+        />
+        <SectionList
+          style={{flex: 1, minHeight: 0}}
+          sections={sections}
+          keyExtractor={(item) => item.id}
+          renderItem={({item, index}) => (
+            <NotificationItem item={item} index={index} onPress={markAsRead} />
+          )}
+          renderSectionHeader={({section}) => (
+            <NotificationSectionHeader title={section.title} count={section.data.length} />
+          )}
+          stickySectionHeadersEnabled
+          refreshControl={refreshControl}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          contentContainerStyle={{
+            flexGrow: sections.length > 0 ? 0 : 1,
+            paddingTop: spacing.xs,
+            paddingBottom: insets.bottom + spacing.xxl,
+          }}
+          ListEmptyComponent={
+            notificationsQuery.isError ? (
+              <View style={{flex: 1, minHeight: 420, justifyContent: 'center', alignItems: 'center', paddingHorizontal: spacing.lg}}>
+                <EmptyState
+                  icon="cloud-offline-outline"
+                  title="Could not load notifications"
+                  message="Check your connection and try again."
+                  actionLabel="Try again"
+                  onAction={() => void notificationsQuery.refetch()}
+                />
+              </View>
+            ) : notificationsQuery.isPending ? (
+              <View style={{width: '100%', paddingHorizontal: spacing.lg, paddingTop: spacing.sm}}>
+                {Array.from({length: 8}, (_, index) => (
+                  <View
+                    key={index}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'flex-start',
+                      gap: spacing.md,
+                      paddingVertical: spacing.md,
+                    }}
+                  >
+                    <Skeleton width={52} height={52} radius={26} />
+                    <View style={{flex: 1, gap: spacing.sm, paddingTop: 2}}>
+                      <Skeleton width={`${38 + (index % 3) * 12}%`} height={14} />
+                      <Skeleton width={`${72 + (index % 2) * 14}%`} height={12} />
+                      <Skeleton width="34%" height={10} radius={6} />
+                    </View>
+                  </View>
+                ))}
+              </View>
+            ) : (
+              <View style={{flex: 1, minHeight: 420, justifyContent: 'center', alignItems: 'center', paddingHorizontal: spacing.lg}}>
+                {emptyState}
+              </View>
+            )
+          }
+        />
+      </View>
+    </View>
+  );
+}

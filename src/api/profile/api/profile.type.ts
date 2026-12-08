@@ -1,0 +1,200 @@
+/** ============================================================
+ *  Profile feature — shared types
+ *  Mirrors the Restart Matrimony backend API contract.
+ * ============================================================ */
+
+// ─── KYC ──────────────────────────────────────────────────────────────────────
+
+export type KycStatus = 'pending' | 'in_review' | 'verified' | 'rejected';
+
+export interface KycData {
+  status: KycStatus;
+  profileCompletion: number;
+  submittedAt?: string;
+  verifiedAt?: string;
+  rejectionReason?: string;
+}
+
+// ─── Photo ────────────────────────────────────────────────────────────────────
+
+export interface ProfilePhoto {
+  id: string;
+  url: string;
+  isProfile: boolean;
+  uploadedAt?: string;
+}
+
+export interface UploadPhotoResponse {
+  url: string;
+  fileId?: string | number;
+}
+
+// ─── Full profile (GET /user/profile) ─────────────────────────────────────────
+
+export interface MyProfileResponse {
+  id: string;
+  firstName: string;
+  lastName: string;
+  /** Derived: `${firstName} ${lastName}` */
+  name?: string;
+
+  // Basic
+  bio?: string;
+  about?: string;
+  dateOfBirth?: string;
+  age?: number;
+  gender?: string;
+  maritalStatus?: string;
+  height?: string;
+  phoneNumber?: string;
+
+  // Location
+  city?: string;
+  state?: string;
+  country?: string;
+
+  // Background
+  religion?: string;
+  caste?: string;
+  subCaste?: string;
+  motherTongue?: string;
+  dosham?: string;
+
+  // Education / career
+  education?: string;
+  employedIn?: string;
+  occupation?: string;
+  annualIncome?: string;
+  workCity?: string;
+  workState?: string;
+
+  // Personal / family
+  childrenCount?: number;
+  childrenLivingWith?: string;
+  familyStatus?: string;
+  familyType?: string;
+  disability?: string;
+
+  // Lifestyle
+  drinkingSmoking?: string;
+  diet?: string;
+  smoke?: string;
+  drink?: string;
+  pets?: string;
+  starSign?: string;
+
+  // Arrays
+  interests?: string[];
+  language?: string[];
+  photos?: string[];
+  profilePhoto?: string;
+  /** Server reference used when saving the photo, kept separate from its display URL. */
+  profilePhotoReference?: string | number;
+  galleryPictureReferences?: (string | number)[];
+  displayPicture?: string | number;
+  galleryPictures?: (string | number)[];
+
+  // Completion
+  profileCompletion?: number;
+  basicInfoCompleted?: boolean;
+  kycStatus?: KycStatus;
+  plan?: 'free' | 'premium';
+  photoCount?: number;
+
+  // Relationship / Match context (when viewing another user's profile)
+  matchPercent?: number;
+  isSaved?: boolean;
+  interestStatus?: string;
+
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+// ─── Update profile (PATCH /user/profile) ─────────────────────────────────────
+
+export type UpdateProfilePayload = Partial<Omit<MyProfileResponse, 'id' | 'createdAt' | 'updatedAt' | 'kycStatus' | 'plan' | 'profileCompletion'>>;
+
+// ─── Partner preferences (GET/PUT /user/profile/preferences) ──────────────────
+
+export interface ProfilePreferences {
+  ageMin?: number;
+  ageMax?: number;
+  heightMin?: number;
+  heightMax?: number;
+  maritalStatus?: string[];
+  religion?: string;
+  caste?: string[];
+  education?: string[];
+  income?: string[];
+  employedIn?: string[];
+  diet?: string[];
+  city?: string;
+  [key: string]: unknown;
+}
+
+// ─── Interactions stats (GET /user/interactions/stats) ────────────────────────
+
+export interface InteractionStats {
+  profileViews: number;
+  totalMatches: number;
+  interestsSent: number;
+  interestsReceived: number;
+  totalChats: number;
+}
+
+// ─── Interest item (sent/received) ────────────────────────────────────────────
+
+export type InterestStatus = 'pending' | 'accepted' | 'rejected' | 'withdrawn';
+
+export interface InterestItem {
+  id: string;
+  status: InterestStatus;
+  createdAt: string;
+  sender: ProfileSummary;
+  receiver: ProfileSummary;
+}
+
+// ─── Profile summary (used in matches / interactions) ─────────────────────────
+
+export interface ProfileSummary {
+  id: string;
+  name: string;
+  age?: number;
+  city?: string;
+  occupation?: string;
+  profilePhoto?: string;
+  bio?: string;
+  interests?: string[];
+  kycStatus?: KycStatus;
+  matchPercent?: number;
+}
+
+// ─── Match suggestion (GET /user/matches/suggestions) ─────────────────────────
+
+export interface MatchSuggestion {
+  id: string;
+  profile: ProfileSummary;
+  matchPercent: number;
+  commonInterests?: string[];
+  createdAt?: string;
+}
+
+// ─── Restart Meter (GET /user/matches/restart-meter) ──────────────────────────
+
+export interface RestartMeterScore {
+  score: number;
+  level: 'low' | 'medium' | 'high';
+  assessmentCompleted: boolean;
+  lastAssessedAt?: string;
+  breakdown?: Record<string, number>;
+}
+
+// ─── Paginated wrapper ────────────────────────────────────────────────────────
+
+export interface PaginatedResponse<T> {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+  hasMore: boolean;
+}
