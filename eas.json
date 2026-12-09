@@ -28,6 +28,9 @@
       "env": {
         "APP_ENV": "production"
       },
+      "ios": {
+        "autoIncrement": true
+      },
       "android": {
         "buildType": "app-bundle"
       }
