@@ -30,12 +30,12 @@ export function useHomeActions() {
       openMenu: () => useSideNavStore.getState().openSideNav(),
       openNotifications: () => router.push('/notifications'),
       openFavorites: () => router.push('/favorites'),
-      openRecentActivity: () => router.push('/recent-activity'),
+      openRecentActivity: () => router.push('/screen/home/recent-activity'),
       editProfile: () => router.push('/edit-profile'),
       completeKyc: () => router.push('/settings/kyc'),
       upgradePlan: () => router.push('/settings/payments'),
-      uploadMedia: () => router.push('/edit-profile?step=photos'),
-      openProfile: (profile: ProfileSummary) => router.push({ pathname: '/profile/[id]', params: { id: profile.id } }),
+      uploadMedia: () => router.push('/edit-profile/photos'),
+      openProfile: (profile: ProfileSummary) => router.push({ pathname: '/screen/profile/[id]', params: { id: profile.id } }),
       openTip: (tip: ProTip) => comingSoon(tip.title),
       sendInterest: (profile: ProfileSummary) => {
         void interestsApi.sendInterest({ toUserId: profile.id })

@@ -1,11 +1,14 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Pressable,
+  Platform,
   RefreshControl,
   ScrollView,
+  StyleSheet,
+  TouchableOpacity,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -66,6 +69,7 @@ function DetailCard({
           style={{
             fontFamily: "Poppins_600SemiBold",
             fontSize: ms(15),
+            lineHeight: ms(22),
             color: colors.text,
           }}
         >
@@ -98,6 +102,7 @@ function DetailCard({
                 style={{
                   fontFamily: "Poppins_400Regular",
                   fontSize: ms(12),
+                  lineHeight: ms(18),
                   color: colors.textMuted,
                 }}
               >
@@ -117,6 +122,7 @@ function DetailCard({
                   style={{
                     fontFamily: "Poppins_500Medium",
                     fontSize: ms(12),
+                    lineHeight: ms(18),
                     color: colors.text,
                   }}
                   numberOfLines={2}
@@ -184,6 +190,8 @@ export default function MemberProfileScreen() {
 
   useEffect(() => {
     viewLogged.current = false;
+    // Reset local UI state when viewing a different profile.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time local state reset on profile change
     setLocalSaved(null);
     setInterestSent(false);
     setPhotoIndex(0);
@@ -239,59 +247,77 @@ export default function MemberProfileScreen() {
     if (next !== photoIndex) setPhotoIndex(next);
   };
 
-  const header = (
+  /**
+   * Floating header.
+   * `overPhoto` = true  -> soft dark fade so buttons stay readable on the photo
+   * `overPhoto` = false -> plain (loading / error screens)
+   * It no longer uses a solid overlay colour, which made the top of the photo look brown.
+   */
+  const renderHeader = (overPhoto: boolean) => (
     <View
-      style={{
-        position: "absolute",
-        top: 0,
-        left: 0,
-        right: 0,
-        zIndex: 100,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: spacing.xs,
-        paddingTop: insets.top + spacing.md,
-        paddingHorizontal: spacing.md,
-        paddingBottom: spacing.md,
-        backgroundColor: colors.overlay,
-      }}
+      pointerEvents="box-none"
+      style={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 100 }}
     >
-      <IconButton
-        icon="chevron-back-outline"
-        tone="glass"
-        iconColor={colors.primary}
-        size={44}
-        accessibilityLabel="Go back"
-        onPress={goBack}
-      />
-      <View style={{ flex: 1 }} />
-      {profile ? (
-        <>
-          <IconButton
-            icon="ellipsis-vertical-outline"
-            tone="glass"
-            iconColor={colors.primary}
-            size={44}
-            accessibilityLabel="More options"
-            onPress={() => notify("More options coming soon")}
-          />
-          <IconButton
-            icon={isSaved ? "bookmark" : "bookmark-outline"}
-            tone="glass"
-            iconColor={colors.primary}
-            size={44}
-            accessibilityLabel={isSaved ? "Remove from saved" : "Save profile"}
-            onPress={handleToggleSave}
-          />
-        </>
+      {overPhoto ? (
+        <LinearGradient
+          pointerEvents="none"
+          colors={["rgba(0,0,0,0.5)", "rgba(0,0,0,0)"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
       ) : null}
+
+      <View
+        pointerEvents="box-none"
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: spacing.xs,
+          paddingTop: insets.top + spacing.xs,
+          paddingHorizontal: spacing.md,
+          paddingBottom: spacing.lg,
+        }}
+      >
+        <IconButton
+          icon="chevron-back-outline"
+          tone="glass"
+          iconColor={colors.primary}
+          size={44}
+          accessibilityLabel="Go back"
+          onPress={goBack}
+        />
+        <View style={{ flex: 1 }} />
+        {profile ? (
+          <>
+            {/* <IconButton
+              icon="ellipsis-vertical-outline"
+              tone="glass"
+              iconColor={colors.primary}
+              size={44}
+              accessibilityLabel="More options"
+              onPress={() => notify("More options coming soon")}
+            /> */}
+            <IconButton
+              icon={isSaved ? "bookmark" : "bookmark-outline"}
+              tone="glass"
+              iconColor={colors.primary}
+              size={44}
+              accessibilityLabel={
+                isSaved ? "Remove from saved" : "Save profile"
+              }
+              onPress={handleToggleSave}
+            />
+          </>
+        ) : null}
+      </View>
     </View>
   );
 
   if (profileQuery.isPending) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.background }}>
-        {header}
+        {renderHeader(false)}
         <View
           style={{ padding: spacing.lg, gap: spacing.md, marginTop: ms(320) }}
         >
@@ -307,7 +333,7 @@ export default function MemberProfileScreen() {
   if (!profile) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.background }}>
-        {header}
+        {renderHeader(false)}
         <View
           style={{ flex: 1, justifyContent: "center", padding: spacing.lg }}
         >
@@ -366,7 +392,7 @@ export default function MemberProfileScreen() {
     ["Education", profile.education],
     ["Employed in", profile.employedIn],
     ["Profession", profile.occupation],
-    ["Annual income", profile.annualIncome],
+    ["Annual income", profile.annualIncome ?? undefined],
     ["Work location", workLocationText],
   ]);
 
@@ -389,22 +415,36 @@ export default function MemberProfileScreen() {
   ]);
 
   const firstName = name.split(" ")[0] || "Member";
+
+  // ---- layout numbers ----
   const imageHeight = ms(380);
-  const overlap = ms(40);
+  const AVATAR = ms(84);
+  const OVERLAP = ms(30); // how far the content card rises over the photo
+
+  // Floating footer. On iOS the home-indicator area is already empty,
+  // so we reuse part of it instead of stacking extra space on top.
+  const ACTION_SIZE = ms(52);
+  const footerBottom =
+    Platform.OS === "ios"
+      ? Math.max(insets.bottom - 12, spacing.md)
+      : Math.max(insets.bottom, spacing.md);
+  const footerHeight = ACTION_SIZE + spacing.sm * 2 + 2; // bar + border
+  const scrollBottomSpace = footerHeight + footerBottom + spacing.lg;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      {header}
+      {renderHeader(true)}
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: ms(140) }} // Extra space for the floating footer
+        contentContainerStyle={{ paddingBottom: scrollBottomSpace }}
         refreshControl={
           <RefreshControl
             refreshing={profileQuery.isRefetching}
             onRefresh={() => void profileQuery.refetch()}
             tintColor={colors.primary}
             colors={[colors.primary]}
+            progressViewOffset={insets.top + ms(56)}
           />
         }
       >
@@ -420,16 +460,18 @@ export default function MemberProfileScreen() {
           <ScrollView
             horizontal
             pagingEnabled
+            nestedScrollEnabled
             showsHorizontalScrollIndicator={false}
             onMomentumScrollEnd={onPhotoScroll}
             style={{ height: imageHeight }}
           >
-            {photos.map((photo) => (
+            {photos.map((photo, i) => (
               <Image
-                key={photo}
+                key={`${photo}-${i}`}
                 source={{ uri: photo }}
                 contentFit="cover"
                 transition={200}
+                cachePolicy="memory-disk"
                 style={{
                   width,
                   height: imageHeight,
@@ -456,22 +498,27 @@ export default function MemberProfileScreen() {
             ) : null}
           </ScrollView>
 
-          <View
+          {/* Soft bottom fade (smoother than a flat dark band) */}
+          <LinearGradient
+            pointerEvents="none"
+            colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.35)"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 0, y: 1 }}
             style={{
               position: "absolute",
               bottom: 0,
               left: 0,
               right: 0,
-              height: 80,
-              backgroundColor: "rgba(0,0,0,0.2)",
+              height: ms(110),
             }}
           />
 
           {photos.length > 1 ? (
             <View
+              pointerEvents="none"
               style={{
                 position: "absolute",
-                bottom: ms(overlap + 12),
+                bottom: OVERLAP + ms(12),
                 left: 0,
                 right: 0,
                 flexDirection: "row",
@@ -496,9 +543,10 @@ export default function MemberProfileScreen() {
 
           {profile.matchPercent !== undefined ? (
             <View
+              pointerEvents="none"
               style={{
                 position: "absolute",
-                bottom: ms(overlap + 12),
+                bottom: OVERLAP + ms(12),
                 right: spacing.lg,
                 backgroundColor: colors.primary,
                 borderRadius: radii.pill,
@@ -514,6 +562,7 @@ export default function MemberProfileScreen() {
                 style={{
                   fontFamily: "Poppins_600SemiBold",
                   fontSize: ms(11),
+                  lineHeight: ms(16),
                   color: "#FFF",
                 }}
               >
@@ -527,22 +576,26 @@ export default function MemberProfileScreen() {
         <View
           style={{
             paddingHorizontal: spacing.lg,
-            marginTop: -ms(30),
+            marginTop: -OVERLAP,
             gap: spacing.lg,
           }}
         >
+          {/* Identity row.
+              FIX: the name column now starts BELOW the photo edge.
+              Before, the top of the name sat on top of the dark photo,
+              so dark text on a dark photo looked "cut off". */}
           <View
             style={{
               flexDirection: "row",
-              alignItems: "flex-end",
+              alignItems: "flex-start",
               gap: spacing.md,
             }}
           >
             <View
               style={{
-                width: ms(84),
-                height: ms(84),
-                borderRadius: ms(42),
+                width: AVATAR,
+                height: AVATAR,
+                borderRadius: AVATAR / 2,
                 borderWidth: 3,
                 borderColor: colors.background,
                 backgroundColor: colors.card,
@@ -572,6 +625,7 @@ export default function MemberProfileScreen() {
                     style={{
                       fontFamily: "Poppins_700Bold",
                       fontSize: ms(28),
+                      lineHeight: ms(38),
                       color: colors.primary,
                     }}
                   >
@@ -581,14 +635,22 @@ export default function MemberProfileScreen() {
               )}
             </View>
 
-            <View style={{ flex: 1, gap: 2, paddingBottom: spacing.sm }}>
+            <View
+              style={{
+                flex: 1,
+                paddingTop: OVERLAP + spacing.xs,
+                gap: 2,
+              }}
+            >
               <View
                 style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
               >
                 <AppText
                   style={{
+                    flexShrink: 1,
                     fontFamily: "Poppins_700Bold",
-                    fontSize: ms(24),
+                    fontSize: ms(22),
+                    lineHeight: ms(32),
                     color: colors.text,
                   }}
                   numberOfLines={1}
@@ -607,6 +669,7 @@ export default function MemberProfileScreen() {
                 style={{
                   fontFamily: "Poppins_400Regular",
                   fontSize: ms(13),
+                  lineHeight: ms(19),
                   color: colors.textMuted,
                 }}
                 numberOfLines={1}
@@ -624,6 +687,7 @@ export default function MemberProfileScreen() {
                 style={{
                   fontFamily: "Poppins_600SemiBold",
                   fontSize: ms(15),
+                  lineHeight: ms(22),
                   color: colors.text,
                 }}
               >
@@ -680,6 +744,7 @@ export default function MemberProfileScreen() {
                 style={{
                   fontFamily: "Poppins_600SemiBold",
                   fontSize: ms(15),
+                  lineHeight: ms(22),
                   color: colors.text,
                 }}
               >
@@ -710,6 +775,7 @@ export default function MemberProfileScreen() {
                       style={{
                         fontFamily: "Poppins_500Medium",
                         fontSize: ms(12),
+                        lineHeight: ms(18),
                         color: colors.text,
                       }}
                     >
@@ -727,6 +793,7 @@ export default function MemberProfileScreen() {
                 style={{
                   fontFamily: "Poppins_600SemiBold",
                   fontSize: ms(15),
+                  lineHeight: ms(22),
                   color: colors.text,
                 }}
               >
@@ -753,6 +820,7 @@ export default function MemberProfileScreen() {
                       style={{
                         fontFamily: "Poppins_500Medium",
                         fontSize: ms(12),
+                        lineHeight: ms(18),
                         color: colors.primary,
                       }}
                     >
@@ -768,36 +836,40 @@ export default function MemberProfileScreen() {
 
       {/* ─── FLOATING BOTTOM ACTION BAR ─── */}
       <View
+        pointerEvents="box-none"
         style={{
           position: "absolute",
           bottom: 0,
           left: 0,
           right: 0,
           paddingHorizontal: spacing.lg,
-          paddingBottom: Math.max(insets.bottom, spacing.xxl),
-          backgroundColor: "transparent",
+          paddingBottom: footerBottom,
         }}
       >
         <View
           style={{
             flexDirection: "row",
             alignItems: "center",
-            gap: spacing.md,
+            gap: spacing.sm,
             backgroundColor: colors.card,
-            paddingHorizontal: spacing.lg,
-            paddingVertical: spacing.md,
+            paddingHorizontal: spacing.sm,
+            paddingVertical: spacing.sm,
             borderRadius: radii.pill,
             borderWidth: 1,
             borderColor: colors.border,
             shadowColor: "#000",
             shadowOffset: { width: 0, height: 8 },
-            shadowOpacity: 0.2,
-            shadowRadius: 24,
+            shadowOpacity: 0.16,
+            shadowRadius: 20,
             elevation: 12,
           }}
         >
-          {/* Message Button */}
-          <Pressable
+          {/* Message button.
+              FIX: static style (the old Pressable style-function was not
+              applied on iOS), icon is white on the primary circle, and it is
+              a fixed-size circle instead of flex:1. */}
+          <TouchableOpacity
+            activeOpacity={0.85}
             onPress={() => {
               if (!profileId) return;
               router.push({
@@ -807,28 +879,26 @@ export default function MemberProfileScreen() {
             }}
             accessibilityRole="button"
             accessibilityLabel={`Message ${firstName}`}
-            style={({ pressed }) => ({
-              flex: 1,
-              width: ms(60),
-              height: ms(60),
-              borderRadius: ms(30),
+            style={{
+              width: ACTION_SIZE,
+              height: ACTION_SIZE,
+              borderRadius: ACTION_SIZE / 2,
               backgroundColor: colors.primary,
               alignItems: "center",
               justifyContent: "center",
-              opacity: pressed ? 0.85 : 1,
               shadowColor: colors.primary,
               shadowOffset: { width: 0, height: 4 },
               shadowOpacity: 0.3,
               shadowRadius: 8,
               elevation: 6,
-            })}
+            }}
           >
             <Ionicons
               name="chatbubble-ellipses"
-              size={ms(28)}
-              color={colors.primary}
+              size={ms(24)}
+              color="#FFFFFF"
             />
-          </Pressable>
+          </TouchableOpacity>
 
           {/* Send Interest Button */}
           <View style={{ flex: 1 }}>

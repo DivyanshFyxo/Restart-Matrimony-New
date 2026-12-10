@@ -1,4 +1,3 @@
 export { EditProfileShell } from './EditProfileShell';
+export { InterestsInput } from './InterestsInput';
 export { PhotosStep } from './PhotosStep';
-export { ProfileFields } from './ProfileFields';
-export { ReviewStep } from './ReviewStep';

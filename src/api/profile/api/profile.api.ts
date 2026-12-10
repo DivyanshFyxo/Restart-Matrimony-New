@@ -117,11 +117,22 @@ function toBackendProfile(profile: Record<string, unknown>): Record<string, unkn
   if (profilePhoto) normalized.displayPicture = profilePhoto;
   if (photos) normalized.galleryPictures = photos;
   if (typeof fields.annualIncome === 'string') {
-    const amount = Number(fields.annualIncome.replace(/[^\d.]/g, ''));
-    if (Number.isFinite(amount)) normalized.annualIncome = amount;
+    if (fields.annualIncome.trim() === 'Prefer not to say') {
+      normalized.annualIncome = null;
+    } else {
+      const amount = Number(fields.annualIncome.replace(/[^\d.]/g, ''));
+      if (Number.isFinite(amount)) normalized.annualIncome = amount;
+    }
   }
 
-  for (const key of ['gender', 'maritalStatus', 'employedIn', 'diet', 'smoke', 'drink', 'familyType', 'familyStatus']) {
+  for (const key of ['weight', 'numberOfSiblings']) {
+    if (typeof normalized[key] === 'string') {
+      const amount = Number((normalized[key] as string).replace(/[^\d.]/g, ''));
+      if (Number.isFinite(amount)) normalized[key] = amount;
+    }
+  }
+
+  for (const key of ['gender', 'maritalStatus', 'profileCreatedBy', 'bloodGroup', 'privacy', 'employedIn', 'diet', 'smoke', 'drink', 'familyType', 'familyStatus']) {
     if (typeof normalized[key] === 'string') {
       normalized[key] = (normalized[key] as string).trim().toUpperCase().replace(/[\s-]+/g, '_');
     }
@@ -215,6 +226,18 @@ const formatHeight = (value: unknown): string | undefined => {
   const numeric = readNumber(value);
   if (numeric) return `${Math.round(numeric)} cm`;
   return readString(value);
+};
+
+/** Raw height in cm, matching the values of the `height` dropdown. */
+const parseHeightCm = (value: unknown): number | undefined => {
+  const numeric = readNumber(value);
+  if (numeric) return Math.round(numeric);
+  const text = readString(value);
+  if (!text) return undefined;
+  const imperial = text.match(/^(\d+)\s*['’]\s*(\d+)\s*"?/);
+  if (imperial) return Math.round((Number(imperial[1]) * 12 + Number(imperial[2])) * 2.54);
+  const metric = text.match(/^(\d+(?:\.\d+)?)\s*(?:cm)?$/i);
+  return metric ? Math.round(Number(metric[1])) : undefined;
 };
 
 const formatIncome = (value: unknown): string | undefined => {
@@ -314,33 +337,60 @@ function normalizeMyProfile(rawValue: unknown): MyProfileResponse {
   const drink = titleCase(firstString(personal.drink, raw.drink));
   const smoke = titleCase(firstString(personal.smoke, raw.smoke));
 
+  const incomeRaw = career.annualIncome ?? raw.annualIncome ?? raw.income;
+  const weightRaw = physical.weight ?? raw.weight;
+  const weightNumber = readNumber(weightRaw);
+  const hobbiesList = readList(personal.hobbies ?? raw.hobbies ?? raw.interests);
+  const zodiac = firstString(religious.zodiac, raw.zodiac, raw.starSign);
+
   return {
     id: readId(user.id, user._id, raw.id, raw._id, grouped.userId, basic.userId) ?? '',
     firstName,
     lastName,
     name: fullName ?? [firstName, lastName].filter(Boolean).join(' '),
+    fullName,
     dateOfBirth,
     age: readNumber(basic.age) ?? readNumber(raw.age) ?? calculateAge(dateOfBirth),
     gender: titleCase(firstString(basic.gender, raw.gender)),
     maritalStatus: titleCase(firstString(basic.maritalStatus, raw.maritalStatus)),
+    profileCreatedBy: firstString(basic.profileCreatedBy, raw.profileCreatedBy, user.profileCreatedBy),
     height: formatHeight(physical.height ?? raw.height),
+    heightCm: parseHeightCm(physical.height ?? raw.height),
+    weight: weightNumber !== undefined ? String(weightNumber) : firstString(weightRaw),
+    bloodGroup: firstString(physical.bloodGroup, basic.bloodGroup, raw.bloodGroup),
+    healthInfo: firstString(physical.healthInfo, basic.healthInfo, personal.healthInfo, raw.healthInfo),
+    email: firstString(user.email, raw.email, basic.email),
+    privacy: firstString(basic.privacy, media.privacy, raw.privacy, user.privacy),
     religion: firstString(religious.religion, raw.religion),
     caste: firstString(religious.caste, raw.caste),
     subCaste: firstString(religious.subCaste, raw.subCaste),
+    gothra: firstString(religious.gothra, raw.gothra),
     motherTongue: firstString(religious.motherTongue, raw.motherTongue),
-    starSign: firstString(religious.zodiac, raw.starSign, raw.zodiac),
+    starSign: zodiac,
+    zodiac,
     education: firstString(career.highestEducation, raw.education, raw.highestEducation),
+    highestEducation: firstString(career.highestEducation, raw.highestEducation, raw.education),
+    college: firstString(career.college, raw.college),
     employedIn: titleCase(firstString(career.employedIn, raw.employedIn)),
     occupation: firstString(career.occupation, raw.occupation),
-    annualIncome: formatIncome(career.annualIncome ?? raw.annualIncome ?? raw.income),
+    organization: firstString(career.organization, raw.organization),
+    annualIncome: formatIncome(incomeRaw),
+    annualIncomeAmount: incomeRaw === null ? null : readNumber(incomeRaw),
+    nativePlace: firstString(location.nativePlace, raw.nativePlace),
     city: firstString(location.city, raw.city),
     state: firstString(location.state, raw.state),
     country: firstString(location.country, raw.country),
     familyType: titleCase(firstString(family.familyType, raw.familyType)),
     familyStatus: firstString(family.familyStatus, raw.familyStatus),
+    fatherName: firstString(family.fatherName, raw.fatherName),
+    motherOccupation: firstString(family.motherOccupation, raw.motherOccupation),
+    numberOfSiblings: readNumber(family.numberOfSiblings ?? family.siblings ?? raw.numberOfSiblings ?? raw.siblings),
+    aboutFamily: firstString(family.aboutFamily, raw.aboutFamily),
     childrenCount: readNumber(raw.childrenCount),
     about: firstString(personal.aboutMe, raw.about, raw.bio, family.aboutFamily),
-    interests: readList(personal.hobbies ?? raw.hobbies ?? raw.interests),
+    aboutMe: firstString(personal.aboutMe, raw.aboutMe, raw.about, raw.bio),
+    interests: hobbiesList,
+    hobbies: hobbiesList.join(', ') || firstString(personal.hobbies, raw.hobbies),
     diet: titleCase(firstString(personal.diet, raw.diet)),
     smoke,
     drink,
@@ -380,10 +430,11 @@ export const profileFeatureApi = {
   },
 
   async updateMyProfile(payload: UpdateProfilePayload): Promise<MyProfileResponse> {
-    const { phoneNumber, ...profile } = payload;
+    const { phoneNumber, email, ...profile } = payload;
     const response = await apiClient.patch<unknown>(API_ENDPOINTS.PROFILE.BASE, {
       ...(phoneNumber ? { phone: phoneNumber } : {}),
-      profile: toBackendProfile(profile),
+      ...(email ? { email } : {}),
+      profile: toBackendProfile(email ? { ...profile, email } : profile),
     });
     return normalizeMyProfile(extractApiData<unknown>(response.data));
   },

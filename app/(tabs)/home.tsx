@@ -1,7 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useMemo } from "react";
-import { RefreshControl, ScrollView, View } from "react-native";
+import { Platform, RefreshControl, ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
   HomeHeader,
@@ -28,6 +29,10 @@ import type { HomeUser } from "@/schemas/home";
 import { useAppTheme } from "@/theme/useAppTheme";
 
 const MIN_PHOTOS = 3;
+
+// Must match PremiumTabBar (BAR_HEIGHT = 64). Needed so the floating tab bar
+// never covers the last section of the page.
+const TAB_BAR_HEIGHT = 64;
 
 function buildQuickActions(
   user: HomeUser,
@@ -105,6 +110,8 @@ function ActivityStrip({
     },
   ];
 
+  const tileRadius = radii.xl + 2;
+
   return (
     <View
       style={{
@@ -114,72 +121,89 @@ function ActivityStrip({
       }}
     >
       {tiles.map((tile) => (
-        <LinearGradient
+        // FIX (iOS): a shadow and `overflow: "hidden"` on the same view makes
+        // iOS cut the shadow away. The shadow now lives on this outer view and
+        // the clipping lives on the inner gradient.
+        <View
           key={tile.label}
-          colors={tile.gradient}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
           style={{
             flex: 1,
-            borderRadius: radii.xl + 2,
-            padding: spacing.md,
-            alignItems: "center",
-            gap: spacing.xxs + 2,
+            borderRadius: tileRadius,
+            backgroundColor: tile.gradient[0],
             shadowColor: tile.shadow,
             shadowOffset: { width: 0, height: 6 },
             shadowOpacity: 0.25,
             shadowRadius: 12,
             elevation: 6,
-            overflow: "hidden",
           }}
         >
-          {/* Decorative circle */}
-          <View
+          <LinearGradient
+            colors={tile.gradient}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
             style={{
-              position: "absolute",
-              top: -20,
-              right: -20,
-              width: 60,
-              height: 60,
-              borderRadius: 30,
-              backgroundColor: "rgba(255,255,255,0.15)",
-            }}
-          />
-          <View
-            style={{
-              width: ms(38),
-              height: ms(38),
-              borderRadius: ms(12),
-              backgroundColor: "rgba(255,255,255,0.25)",
+              borderRadius: tileRadius,
+              paddingVertical: spacing.md,
+              paddingHorizontal: spacing.sm,
               alignItems: "center",
-              justifyContent: "center",
-              borderWidth: 1,
-              borderColor: "rgba(255,255,255,0.3)",
+              gap: spacing.xxs + 2,
+              overflow: "hidden",
             }}
           >
-            <Ionicons name={tile.icon} size={ms(18)} color="#fff" />
-          </View>
-          <AppText
-            style={{
-              fontFamily: "Poppins_700Bold",
-              fontSize: ms(22),
-              color: "#fff",
-              letterSpacing: -0.5,
-            }}
-          >
-            {tile.value}
-          </AppText>
-          <AppText
-            style={{
-              fontFamily: "Poppins_500Medium",
-              fontSize: ms(10),
-              color: "rgba(255,255,255,0.85)",
-              letterSpacing: 0.2,
-            }}
-          >
-            {tile.label}
-          </AppText>
-        </LinearGradient>
+            {/* Decorative circle */}
+            <View
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                top: -20,
+                right: -20,
+                width: 60,
+                height: 60,
+                borderRadius: 30,
+                backgroundColor: "rgba(255,255,255,0.15)",
+              }}
+            />
+            <View
+              style={{
+                width: ms(38),
+                height: ms(38),
+                borderRadius: ms(12),
+                backgroundColor: "rgba(255,255,255,0.25)",
+                alignItems: "center",
+                justifyContent: "center",
+                borderWidth: 1,
+                borderColor: "rgba(255,255,255,0.3)",
+              }}
+            >
+              <Ionicons name={tile.icon} size={ms(18)} color="#fff" />
+            </View>
+            <AppText
+              numberOfLines={1}
+              style={{
+                fontFamily: "Poppins_700Bold",
+                fontSize: ms(22),
+                // FIX: explicit lineHeight, so Poppins is not clipped on iOS
+                lineHeight: ms(32),
+                color: "#fff",
+                letterSpacing: -0.5,
+              }}
+            >
+              {tile.value}
+            </AppText>
+            <AppText
+              numberOfLines={1}
+              style={{
+                fontFamily: "Poppins_500Medium",
+                fontSize: ms(10),
+                lineHeight: ms(15),
+                color: "rgba(255,255,255,0.9)",
+                letterSpacing: 0.2,
+              }}
+            >
+              {tile.label}
+            </AppText>
+          </LinearGradient>
+        </View>
       ))}
     </View>
   );
@@ -189,6 +213,8 @@ function ActivityStrip({
 
 function SectionDivider() {
   const { colors, spacing } = useAppTheme();
+  // FIX: no more `${colors.text}08` hex-alpha strings. They only work when the
+  // colour is a 6-digit hex and silently break for rgb()/named colours.
   return (
     <View
       style={{
@@ -202,7 +228,8 @@ function SectionDivider() {
         style={{
           flex: 1,
           height: 1,
-          backgroundColor: `${colors.text}08`,
+          backgroundColor: colors.border,
+          opacity: 0.5,
         }}
       />
       <View
@@ -210,14 +237,16 @@ function SectionDivider() {
           width: 6,
           height: 6,
           borderRadius: 3,
-          backgroundColor: `${colors.primary}40`,
+          backgroundColor: colors.primary,
+          opacity: 0.3,
         }}
       />
       <View
         style={{
           flex: 1,
           height: 1,
-          backgroundColor: `${colors.text}08`,
+          backgroundColor: colors.border,
+          opacity: 0.5,
         }}
       />
     </View>
@@ -227,7 +256,8 @@ function SectionDivider() {
 // ─── Main screen ──────────────────────────────────────────────────────────────
 
 export default function HomeScreen() {
-  const { colors, spacing } = useAppTheme();
+  const { colors, spacing, ms } = useAppTheme();
+  const insets = useSafeAreaInsets();
   const actions = useHomeActions();
   const { data: apiData, isPending, refetch, isRefetching } = useHomeFeed();
 
@@ -238,12 +268,23 @@ export default function HomeScreen() {
     [data, actions],
   );
 
+  // Space for the floating tab bar (same maths as PremiumTabBar).
+  const tabBarGap =
+    Platform.OS === "ios"
+      ? Math.max(insets.bottom - 16, 8)
+      : Math.max(insets.bottom + 5, 5);
+  const scrollBottomSpace = TAB_BAR_HEIGHT + tabBarGap + spacing.lg;
+
   const renderBody = () => {
     if (isPending && !data) return <HomeSkeleton />;
     if (!data) {
       return (
         <View
-          style={{ flex: 1, justifyContent: "center", padding: spacing.lg }}
+          style={{
+            minHeight: ms(420),
+            justifyContent: "center",
+            padding: spacing.lg,
+          }}
         >
           <EmptyState
             compact
@@ -361,13 +402,14 @@ export default function HomeScreen() {
                   paddingHorizontal: 10,
                   paddingVertical: 4,
                   borderRadius: 999,
-                  backgroundColor: `${colors.primary}12`,
+                  backgroundColor: colors.primarySoft,
                 }}
               >
                 <AppText
                   style={{
                     fontFamily: "Poppins_600SemiBold",
                     fontSize: 11,
+                    lineHeight: 16,
                     color: colors.primary,
                   }}
                 >
@@ -394,6 +436,7 @@ export default function HomeScreen() {
           )}
         </Reveal>
         <SectionDivider />
+
         {/* How it works */}
         <Reveal index={next()} style={{ marginTop: spacing.lg }}>
           <HowItWorks steps={data.howItWorks} />
@@ -412,9 +455,8 @@ export default function HomeScreen() {
         <View
           style={{
             paddingHorizontal: spacing.lg,
-            gap: spacing.xxl,
-            marginTop: spacing.xxl,
-            marginBottom: spacing.xxxl,
+            gap: spacing.lg,
+            marginTop: spacing.lg,
           }}
         >
           <QuickActions actions={quickActions} />
@@ -435,7 +477,8 @@ export default function HomeScreen() {
       />
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: spacing.xxxl }}
+        // FIX: enough bottom space so the floating tab bar never hides content
+        contentContainerStyle={{ paddingBottom: scrollBottomSpace }}
         refreshControl={
           <RefreshControl
             refreshing={isRefetching && !isPending}

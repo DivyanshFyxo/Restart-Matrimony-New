@@ -41,12 +41,21 @@ export interface MyProfileResponse {
   // Basic
   bio?: string;
   about?: string;
+  fullName?: string;
   dateOfBirth?: string;
   age?: number;
   gender?: string;
   maritalStatus?: string;
-  height?: string;
+  profileCreatedBy?: string;
+  /** Display height (e.g. "170 cm"); `heightCm` carries the dropdown value. */
+  height?: string | number;
+  heightCm?: number;
+  weight?: string | number;
+  bloodGroup?: string;
+  healthInfo?: string;
   phoneNumber?: string;
+  email?: string;
+  privacy?: string;
 
   // Location
   city?: string;
@@ -57,14 +66,22 @@ export interface MyProfileResponse {
   religion?: string;
   caste?: string;
   subCaste?: string;
+  gothra?: string;
+  zodiac?: string;
   motherTongue?: string;
   dosham?: string;
 
   // Education / career
   education?: string;
+  highestEducation?: string;
+  college?: string;
   employedIn?: string;
   occupation?: string;
-  annualIncome?: string;
+  organization?: string;
+  annualIncome?: string | number | null;
+  /** Raw range minimum from the API (dropdown value), kept for edit-profile prefill. */
+  annualIncomeAmount?: number | null;
+  nativePlace?: string;
   workCity?: string;
   workState?: string;
 
@@ -73,6 +90,10 @@ export interface MyProfileResponse {
   childrenLivingWith?: string;
   familyStatus?: string;
   familyType?: string;
+  fatherName?: string;
+  motherOccupation?: string;
+  numberOfSiblings?: number;
+  aboutFamily?: string;
   disability?: string;
 
   // Lifestyle
@@ -82,6 +103,8 @@ export interface MyProfileResponse {
   drink?: string;
   pets?: string;
   starSign?: string;
+  hobbies?: string;
+  aboutMe?: string;
 
   // Arrays
   interests?: string[];

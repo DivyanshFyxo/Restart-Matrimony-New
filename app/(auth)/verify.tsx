@@ -2,7 +2,6 @@ import * as Haptics from 'expo-haptics';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { getErrorMessage } from '@/api/errors';
 import { MOCK_OTP } from '@/api/mockAuth';
@@ -156,9 +155,9 @@ export default function VerifyScreen() {
       </View>
 
       {resentNotice && remaining > 0 ? (
-        <Animated.View entering={FadeIn.duration(250)}>
-          <Text className="mt-2 text-center font-poppins text-[12px] text-accent">A new code is on its way.</Text>
-        </Animated.View>
+        <View style={{ marginTop: 2 }}>
+          <Text className="text-center font-poppins text-[12px] text-accent">A new code is on its way.</Text>
+        </View>
       ) : null}
 
       {env.mockApi ? (

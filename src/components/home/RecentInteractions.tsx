@@ -341,8 +341,8 @@ export function RecentInteractions({
 
         {profiles.length > 0 ? (
           <SeeAllButton
-            // count={profiles.length}
-            href="/recent-activity"
+            count={profiles.length}
+            href="/screen/home/recent-activity"
             onPress={onSeeAll}
             accessibilityLabel="See all recent activity"
           />

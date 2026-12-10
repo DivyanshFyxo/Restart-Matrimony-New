@@ -1,0 +1,20 @@
+export const SOCKET_EVENTS = {
+  MESSAGE_SEND: "message:send",
+  MESSAGE_EDIT: "message:edit",
+  MESSAGE_DELETE: "message:delete",
+  MESSAGE_READ: "message:read",
+  CONVERSATION_READ: "conversation:read",
+  TYPING_START: "typing:start",
+  TYPING_STOP: "typing:stop",
+  PRESENCE_GET: "presence:get",
+
+  MESSAGE_NEW: "message:new",
+  MESSAGE_EDITED: "message:edited",
+  MESSAGE_DELETED: "message:deleted",
+  MESSAGE_READ_RECEIPT: "message:read-receipt",
+  CONVERSATION_READ_RECEIPT: "conversation:read-receipt",
+  TYPING: "typing",
+  PRESENCE_UPDATE: "presence:update",
+  NOTIFICATION_NEW: "notification:new",
+  INTEREST_UPDATE: "interest:update",
+} as const;

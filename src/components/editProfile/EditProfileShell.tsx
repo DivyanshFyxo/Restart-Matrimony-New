@@ -1,27 +1,21 @@
-
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, type ReactNode } from 'react';
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { router } from "expo-router";
+import { type ReactNode } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
   View,
-} from 'react-native';
-import Animated, {
-  FadeIn,
-  FadeInDown,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+} from "react-native";
 
-import { AppText } from '@/components/ui/AppText';
-import { Button } from '@/components/ui/Button';
-import { IconButton } from '@/components/ui/IconButton';
-import { useAppTheme, useThemedStyles } from '@/theme/useAppTheme';
-import { selectionHaptic } from '@/utils/haptic';
+import { SafeAreaView } from "react-native-safe-area-context";
+
+import { AppText } from "@/components/ui/AppText";
+import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
+import { useAppTheme, useThemedStyles } from "@/theme/useAppTheme";
+import { selectionHaptic } from "@/utils/haptic";
 
 type EditProfileShellProps = {
   stepIndex: number;
@@ -39,9 +33,6 @@ type EditProfileShellProps = {
   children: ReactNode;
 };
 
-const clamp = (value: number, min: number, max: number) =>
-  Math.min(Math.max(value, min), max);
-
 export function EditProfileShell({
   stepIndex,
   totalSteps,
@@ -53,15 +44,11 @@ export function EditProfileShell({
   nextLoading = false,
   onSkip,
   onBack,
-  onCancel,
+  onCancel: _onCancel,
   onNext,
   children,
 }: EditProfileShellProps) {
   const t = useAppTheme();
-
-  const safeTotal = Math.max(1, totalSteps);
-  const currentStep = clamp(stepIndex + 1, 1, safeTotal);
-  const progress = useSharedValue(currentStep / safeTotal);
 
   const styles = useThemedStyles((th) => ({
     root: {
@@ -74,57 +61,45 @@ export function EditProfileShell({
     },
 
     header: {
-      minHeight: th.ms(62),
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
       paddingHorizontal: th.spacing.lg,
+      paddingTop: th.spacing.sm,
+      paddingBottom: th.spacing.md,
+      gap: th.spacing.md,
       borderBottomWidth: 1,
       borderBottomColor: th.colors.cardBorder,
+      backgroundColor: th.colors.background,
     },
 
-    backButton: {
-      position: 'absolute',
-      left: th.spacing.lg,
-      zIndex: 2,
+    headerRow: {
+      flexDirection: "row",
+      alignItems: "center",
+    },
+
+    headerSide: {
+      width: th.ms(40),
+      height: th.ms(40),
+      justifyContent: "center",
+    },
+
+    headerCenter: {
+      flex: 1,
+      alignItems: "center",
+      gap: 2,
     },
 
     headerTitle: {
-      fontWeight: '700',
+      fontWeight: "700",
     },
 
-    stepBadge: {
+    progressRow: {
+      flexDirection: "row",
+      gap: th.spacing.xs,
+    },
 
-      paddingHorizontal: th.spacing.md,
-      paddingVertical: th.spacing.xs,
+    segment: {
+      flex: 1,
+      height: th.ms(4),
       borderRadius: th.radii.pill,
-      backgroundColor: th.colors.primarySoft,
-    },
-
-    progressSection: {
-      paddingHorizontal: th.spacing.lg,
-      paddingTop: th.spacing.md,
-      paddingBottom: th.spacing.sm,
-    },
-
-    progressInfo: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      marginBottom: th.spacing.sm,
-    },
-
-    progressTrack: {
-      height: th.ms(5),
-      borderRadius: th.radii.pill,
-      overflow: 'hidden',
-      backgroundColor: th.colors.cardBorder,
-    },
-
-    progressFill: {
-      height: '100%',
-      borderRadius: th.radii.pill,
-      backgroundColor: th.colors.primary,
     },
 
     scrollContent: {
@@ -140,8 +115,8 @@ export function EditProfileShell({
     },
 
     titleRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      flexDirection: "row",
+      alignItems: "center",
       gap: th.spacing.md,
       marginBottom: th.spacing.sm,
     },
@@ -150,13 +125,13 @@ export function EditProfileShell({
       width: th.ms(44),
       height: th.ms(44),
       borderRadius: th.radii.lg,
-      alignItems: 'center',
-      justifyContent: 'center',
+      alignItems: "center",
+      justifyContent: "center",
       backgroundColor: th.colors.primarySoft,
     },
 
     title: {
-      fontWeight: '800',
+      fontWeight: "800",
       flexShrink: 1,
     },
 
@@ -175,86 +150,95 @@ export function EditProfileShell({
     },
 
     nextButtonWrapper: {
-      width: '100%',
-      alignSelf: 'center',
+      width: "100%",
+      alignSelf: "center",
       maxWidth: th.ms(420),
     },
 
     footerMeta: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
       marginTop: th.spacing.sm,
       gap: th.spacing.md,
     },
 
-    cancelButton: {
-      alignItems: 'center',
-      justifyContent: 'center',
+    footerCenter: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
       minHeight: th.ms(44),
+    },
+
+    cancelButton: {
+      alignItems: "center",
+      justifyContent: "center",
+      minHeight: th.ms(44),
+      paddingHorizontal: th.spacing.md,
       paddingVertical: th.spacing.xs,
     },
   }));
 
-  useEffect(() => {
-    progress.value = withTiming(currentStep / safeTotal, {
-      duration: 350,
-    });
-  }, [currentStep, safeTotal, progress]);
-
-  const progressStyle = useAnimatedStyle(() => ({
-    width: `${progress.value * 100}%`,
-  }));
-
   const handleCancel = () => {
     selectionHaptic();
-    onCancel();
+    router.replace("/(tabs)/profile");
   };
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={styles.root}>
+    <SafeAreaView edges={["top", "bottom"]} style={styles.root}>
       <KeyboardAvoidingView
         style={styles.keyboard}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         {/* Header */}
         <View style={styles.header}>
-          <IconButton
-            icon="arrow-back"
-            tone="ghost"
-            size={40}
-            accessibilityLabel="Go back to previous step"
-            onPress={onBack}
-            style={styles.backButton}
-          />
+          <View style={styles.headerRow}>
+            <View style={styles.headerSide}>
+              <IconButton
+                icon="arrow-back"
+                tone="ghost"
+                size={40}
+                accessibilityLabel="Go back to previous step"
+                onPress={onBack}
+              />
+            </View>
 
-          <AppText variant="h2" align="center" style={styles.headerTitle}>
-            Update Profile
-          </AppText>
+            <View style={styles.headerCenter}>
+              <AppText variant="h2" align="center" style={styles.headerTitle}>
+                Update Profile
+              </AppText>
+              <AppText variant="caption" color="textMuted" align="center">
+                Step {stepIndex + 1} of {totalSteps}
+              </AppText>
+            </View>
 
-          <View style={styles.stepBadge}>
-            <AppText variant="captionMedium" color="primary">
-              {currentStep} / {safeTotal}
-            </AppText>
+            <View style={[styles.headerSide, { alignItems: "flex-end" }]}>
+              <IconButton
+                icon="close"
+                tone="ghost"
+                size={40}
+                accessibilityLabel="Close profile editing"
+                disabled={nextLoading}
+                onPress={handleCancel}
+              />
+            </View>
           </View>
-        </View>
 
-        {/* Progress */}
-        <View style={styles.progressSection}>
-          <View style={styles.progressInfo}>
-            <AppText variant="captionMedium" color="textMuted">
-              STEP PROGRESS
-            </AppText>
-
-            <AppText variant="captionMedium" color="primary">
-              {Math.round((currentStep / safeTotal) * 100)}%
-            </AppText>
-          </View>
-
-          <View style={styles.progressTrack}>
-            <Animated.View
-              style={[styles.progressFill, progressStyle]}
-            />
+          <View style={styles.progressRow}>
+            {Array.from({ length: totalSteps }).map((_, index) => (
+              <View
+                key={index}
+                style={[
+                  styles.segment,
+                  {
+                    backgroundColor:
+                      index <= stepIndex
+                        ? t.colors.primary
+                        : t.colors.cardBorder,
+                  },
+                ]}
+              />
+            ))}
           </View>
         </View>
 
@@ -266,13 +250,10 @@ export function EditProfileShell({
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode={
-            Platform.OS === 'ios' ? 'interactive' : 'on-drag'
+            Platform.OS === "ios" ? "interactive" : "on-drag"
           }
         >
-          <Animated.View
-            key={`step-${stepIndex}`}
-            entering={FadeInDown.duration(300).springify().damping(20)}
-          >
+          <View key={`step-${stepIndex}`}>
             {eyebrow ? (
               <AppText
                 variant="overline"
@@ -299,16 +280,12 @@ export function EditProfileShell({
               </AppText>
             </View>
 
-            <AppText
-              variant="body"
-              color="textMuted"
-              style={styles.subtitle}
-            >
+            <AppText variant="body" color="textMuted" style={styles.subtitle}>
               {subtitle}
             </AppText>
 
             {children}
-          </Animated.View>
+          </View>
         </ScrollView>
 
         {/* Sticky Footer */}
@@ -332,10 +309,7 @@ export function EditProfileShell({
             />
           </View>
 
-          <Animated.View
-            entering={FadeIn.duration(250)}
-            style={[styles.footerMeta, onSkip ? { justifyContent: 'space-between' } : null]}
-          >
+          <View style={styles.footerMeta}>
             {onSkip ? (
               <Pressable
                 accessibilityRole="button"
@@ -346,11 +320,19 @@ export function EditProfileShell({
                   selectionHaptic();
                   onSkip();
                 }}
-                style={({ pressed }) => [styles.cancelButton, { opacity: nextLoading ? 0.45 : pressed ? 0.5 : 1 }]}
+                style={({ pressed }) => [
+                  styles.cancelButton,
+                  { opacity: nextLoading ? 0.45 : pressed ? 0.5 : 1 },
+                ]}
               >
-                <AppText variant="bodyMedium" color="primary">Skip this step</AppText>
+                <AppText variant="bodyMedium" color="primary">
+                  Skip this step
+                </AppText>
               </Pressable>
-            ) : null}
+            ) : (
+              <View style={styles.footerCenter} />
+            )}
+
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Cancel and close profile editing"
@@ -359,14 +341,14 @@ export function EditProfileShell({
               onPress={handleCancel}
               style={({ pressed }) => [
                 styles.cancelButton,
-                { opacity: pressed ? 0.5 : 1 },
+                { opacity: nextLoading ? 0.45 : pressed ? 0.5 : 1 },
               ]}
             >
               <AppText variant="bodyMedium" color="textMuted">
                 Cancel and exit
               </AppText>
             </Pressable>
-          </Animated.View>
+          </View>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>

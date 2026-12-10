@@ -404,10 +404,9 @@ const styles = StyleSheet.create({
   card: {
     position: "absolute",
     top: 0,
+    bottom: 0,
     left: 0,
     right: 0,
-    height: 730,
-    marginTop: 5,
     borderWidth: 1,
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.2,

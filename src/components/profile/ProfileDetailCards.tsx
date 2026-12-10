@@ -45,7 +45,6 @@ const EditLink = memo(function EditLink({ onPress }: { onPress: () => void }) {
         name="create-outline"
         size={t.iconSizes.xs + 1}
         color={t.colors.primary}
-        
       />
       {/* <AppText
         style={{
@@ -351,13 +350,13 @@ export const ProfileDetailsCard = memo(function ProfileDetailsCard({
           <AppText style={styles.empty}>
             Add your details to help matches get to know you.
           </AppText>
-          {onEdit && (
+          {/* {onEdit && (
             <SoftButton
               label="Add details"
               icon="add-circle-outline"
               onPress={onEdit}
             />
-          )}
+          )} */}
         </>
       ) : (
         <View style={styles.grid}>
@@ -389,8 +388,10 @@ export type ProfileLifestyleItem = {
 
 export const ProfileLifestyleCard = memo(function ProfileLifestyleCard({
   items,
+  onEdit,
 }: {
   items: ProfileLifestyleItem[];
+  onEdit?: () => void;
 }) {
   const t = useAppTheme();
   const tone = t.colors.accent;
@@ -421,22 +422,38 @@ export const ProfileLifestyleCard = memo(function ProfileLifestyleCard({
       fontSize: th.fs(12.5),
       color: th.colors.text,
     },
+    empty: {
+      fontFamily: "Poppins_400Regular",
+      fontSize: th.fs(12.5),
+      color: th.colors.textMuted,
+    },
   }));
 
   return (
-    <ProfileSection title="Lifestyle" icon="leaf-outline" tone={tone}>
-      <View style={styles.wrap}>
-        {items.map((item, index) => (
-          <View key={`${item.label}-${index}`} style={styles.pill}>
-            <View style={styles.dot}>
-              <Ionicons name={item.icon} size={t.iconSizes.xs} color={tone} />
+    <ProfileSection
+      title="Lifestyle"
+      icon="leaf-outline"
+      tone={tone}
+      action={onEdit ? <EditLink onPress={onEdit} /> : undefined}
+    >
+      {items.length === 0 ? (
+        <AppText style={styles.empty}>
+          Add your diet and habits so matches know your lifestyle.
+        </AppText>
+      ) : (
+        <View style={styles.wrap}>
+          {items.map((item, index) => (
+            <View key={`${item.label}-${index}`} style={styles.pill}>
+              <View style={styles.dot}>
+                <Ionicons name={item.icon} size={t.iconSizes.xs} color={tone} />
+              </View>
+              <AppText style={styles.text} maxFontSizeMultiplier={t.maxFontScale}>
+                {item.label}
+              </AppText>
             </View>
-            <AppText style={styles.text} maxFontSizeMultiplier={t.maxFontScale}>
-              {item.label}
-            </AppText>
-          </View>
-        ))}
-      </View>
+          ))}
+        </View>
+      )}
     </ProfileSection>
   );
 });
@@ -450,11 +467,15 @@ export type ProfileInterestItem = {
   label: string;
 };
 
+export type ProfileInterestsCardProps = {
+  items: ProfileInterestItem[];
+  onEdit?: () => void;
+};
+
 export const ProfileInterestsCard = memo(function ProfileInterestsCard({
   items,
-}: {
-  items: ProfileInterestItem[];
-}) {
+  onEdit,
+}: ProfileInterestsCardProps) {
   const t = useAppTheme();
   const styles = useThemedStyles((th) => ({
     wrap: { flexDirection: "row", flexWrap: "wrap", gap: th.spacing.sm },
@@ -475,7 +496,13 @@ export const ProfileInterestsCard = memo(function ProfileInterestsCard({
       title="Interests"
       icon="heart-outline"
       tone={t.colors.accent}
-      action={<CountLabel text={String(items.length)} />}
+      action={
+        onEdit ? (
+          <EditLink onPress={onEdit} />
+        ) : (
+          <CountLabel text={String(items.length)} />
+        )
+      }
     >
       <View style={styles.wrap}>
         {items.map((item, index) => {

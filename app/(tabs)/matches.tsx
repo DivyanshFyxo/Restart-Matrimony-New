@@ -12,6 +12,10 @@ import {
   type SwipeRequest,
 } from "@/components/matches";
 import { EmptyState } from "@/components/ui/EmptyState";
+import {
+  FLOATING_TAB_BAR_HEIGHT,
+  floatingTabBarBottomInset,
+} from "@/components/ui/PremiumTabBar";
 import { Skeleton } from "@/components/ui/Skeleton";
 import type { MatchProfile } from "@/components/matches/match.types";
 import { useMatchSuggestions } from "@/api/matches/hooks/useMatches";
@@ -220,8 +224,12 @@ export default function MatchesScreen() {
                 width: "100%",
                 maxWidth: isTablet ? 420 : undefined,
                 position: "relative",
-                // Clear the bottom tab bar + safe area so cards don't run into it.
-                marginBottom: insets.bottom + spacing.lg,
+                // Clear the floating tab bar (bar + its bottom gap) plus breathing
+                // room, so the card never runs underneath it on iOS or Android.
+                marginBottom:
+                  FLOATING_TAB_BAR_HEIGHT +
+                  floatingTabBarBottomInset(insets.bottom) +
+                  spacing.lg,
               }}
             >
               {visibleCards.map(({ profile, depth }) => (
@@ -235,7 +243,7 @@ export default function MatchesScreen() {
                   onSwiped={handleSwiped}
                   onProfilePress={() => {
                     router.push({
-                      pathname: "/profile/[id]",
+                      pathname: "/screen/profile/[id]",
                       params: { id: profile.id },
                     });
                   }}
@@ -265,8 +273,6 @@ export default function MatchesScreen() {
             </View>
           )}
         </View>
-
-        <View style={{ height: insets.bottom }} />
       </View>
 
       {matched ? (

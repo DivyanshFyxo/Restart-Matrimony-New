@@ -15,7 +15,8 @@ type ProTipsProps = {
 
 export function ProTips({ tips, onPress }: ProTipsProps) {
   const { colors, spacing, radii, wp, scale } = useAppTheme();
-  const cardW = Math.min(wp(78), scale(330));
+  // Leave room for horizontal scroll: at least 2 cards fit, third partially visible.
+  const cardW = Math.min(wp(88), scale(320));
   const cardH = scale(206);
 
   if (tips.length === 0) return null;
@@ -28,13 +29,23 @@ export function ProTips({ tips, onPress }: ProTipsProps) {
       showsHorizontalScrollIndicator={false}
       snapToInterval={cardW + spacing.md}
       decelerationRate="fast"
-      contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: spacing.md }}
+      contentContainerStyle={{
+        paddingHorizontal: spacing.lg,
+        gap: spacing.md,
+        paddingRight: spacing.lg,
+      }}
       renderItem={({ item }) => (
         <PressableScale
           onPress={() => onPress(item)}
           accessibilityRole="button"
           accessibilityLabel={`${item.title}. ${item.description}`}
-          style={{ width: cardW, height: cardH, borderRadius: radii.md, overflow: 'hidden', backgroundColor: colors.skeleton }}
+          style={{
+            width: cardW,
+            height: cardH,
+            borderRadius: radii.md,
+            overflow: 'hidden',
+            backgroundColor: colors.skeleton,
+          }}
         >
           <Image
             source={toImageSource(item.image)}
@@ -49,7 +60,7 @@ export function ProTips({ tips, onPress }: ProTipsProps) {
             style={{ position: 'absolute', inset: 0 }}
           />
           <View style={{ position: 'absolute', left: spacing.md, right: spacing.md, bottom: spacing.md, gap: spacing.xxs }}>
-            <AppText variant="h3" color="textInverse">
+            <AppText variant="h3" color="textInverse" numberOfLines={2}>
               {item.title}
             </AppText>
             <AppText variant="caption" color="textInverse" numberOfLines={2} style={{ opacity: 0.9 }}>

@@ -1,93 +1,226 @@
-import Animated, { FadeIn } from 'react-native-reanimated';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
 
+import { useDropdownGroup, useDropdownOptions } from '@/api/dropdown/useDropdown';
+import { useMyProfile, useUpdateProfile } from '@/api/profile/hooks/useProfile';
 import { EditProfileShell } from '@/components/editProfile';
 import { CustomInput } from '@/components/ui/CustomInput';
 import { SelectField } from '@/components/ui/SelectField';
-import { AppText } from '@/components/ui/AppText';
-import { ChoiceChips } from '@/components/auth/ChoiceChips';
-import { useDropdownGroup } from '@/api/dropdown/useDropdown';
-import { useSystemArtifact } from '@/api/meta/hooks/useSystemArtifact';
-import { useStepSave } from '@/hooks/useStepSave';
-import { PROFILE_STEPS, YES_NO, YES_NO_DK } from '@/schemas/editProfile';
+import { TextArea } from '@/components/ui/TextArea';
 import { useAppTheme } from '@/theme/useAppTheme';
+import { successNotificationHaptic } from '@/utils/haptic';
+import { notify } from '@/utils/notify';
 
-const STEP_INDEX = PROFILE_STEPS.findIndex((s) => s.id === 'religion');
-const TOTAL = PROFILE_STEPS.length;
+const NEXT_ROUTE = '/edit-profile/career' as const;
 
-export default function ReligionStep() {
+export default function ReligionFamilyStep() {
   const { spacing } = useAppTheme();
+  const params = useLocalSearchParams<{ source?: string }>();
+  const { data: profile } = useMyProfile();
+  const updateProfile = useUpdateProfile();
 
-  const religionOptions = useSystemArtifact('religions');
+  const dropdowns = useDropdownOptions([
+    'religion',
+    'gothra',
+    'zodiac',
+    'family_type',
+    'family_status',
+  ]);
+  // Caste options are grouped by religion in the dropdown API response.
   const casteGroups = useDropdownGroup('caste');
 
-  const { draft, errors, saving, setField, handleBack, handleCancel, handleSkip, handleSave } = useStepSave(
-    'religion',
-    (d) => ({
-      religion: d.religion as string | undefined,
-      caste: d.caste as string | undefined,
-      subCaste: d.subCaste as string | undefined,
-      dosham: d.dosham as string | undefined,
-    }),
+  // Every field of this step, declared explicitly on this page.
+  const [religion, setReligion] = useState('');
+  const [caste, setCaste] = useState('');
+  const [subCaste, setSubCaste] = useState('');
+  const [gothra, setGothra] = useState('');
+  const [zodiac, setZodiac] = useState('');
+  const [familyType, setFamilyType] = useState('');
+  const [familyStatus, setFamilyStatus] = useState('');
+  const [fatherName, setFatherName] = useState('');
+  const [motherOccupation, setMotherOccupation] = useState('');
+  const [numberOfSiblings, setNumberOfSiblings] = useState('');
+  const [aboutFamily, setAboutFamily] = useState('');
+
+  // Prefill every field from the profile API as soon as it loads.
+  const hydratedRef = useRef(false);
+  useEffect(() => {
+    if (!profile || hydratedRef.current) return;
+    hydratedRef.current = true;
+    setReligion(profile.religion ?? '');
+    setCaste(profile.caste ?? '');
+    setSubCaste(profile.subCaste ?? '');
+    setGothra(profile.gothra ?? '');
+    setZodiac(profile.zodiac ?? profile.starSign ?? '');
+    setFamilyType(profile.familyType ?? '');
+    setFamilyStatus(profile.familyStatus ?? '');
+    setFatherName(profile.fatherName ?? '');
+    setMotherOccupation(profile.motherOccupation ?? '');
+    setNumberOfSiblings(
+      profile.numberOfSiblings !== undefined ? String(profile.numberOfSiblings) : '',
+    );
+    setAboutFamily(profile.aboutFamily ?? '');
+  }, [profile]);
+
+  const casteOptions = useMemo(
+    () => (religion ? (casteGroups[religion] ?? []) : []),
+    [casteGroups, religion],
   );
-  const casteOptions = casteGroups[(draft.religion as string) ?? ''] ?? [];
+
+  const handleReligionChange = (value: string | string[]) => {
+    const next = value as string;
+    setReligion(next);
+    const group = casteGroups[next] ?? [];
+    if (caste && !group.some((option) => option.value === caste)) setCaste('');
+  };
+
+  const handleSave = async () => {
+    const optional = (value: string) => (value.trim() ? value.trim() : undefined);
+
+    try {
+      await updateProfile.mutateAsync({
+        religion: optional(religion),
+        caste: optional(caste),
+        subCaste: optional(subCaste),
+        gothra: optional(gothra),
+        zodiac: optional(zodiac),
+        starSign: optional(zodiac),
+        familyType: optional(familyType),
+        familyStatus: optional(familyStatus),
+        fatherName: optional(fatherName),
+        motherOccupation: optional(motherOccupation),
+        numberOfSiblings: numberOfSiblings ? Number(numberOfSiblings) : undefined,
+        aboutFamily: optional(aboutFamily),
+      });
+      successNotificationHaptic();
+    } catch (error) {
+      notify('Could not save profile', error instanceof Error ? error.message : 'Please try again.');
+      return;
+    }
+
+    if (params.source === 'profile') router.replace('/(tabs)/profile');
+    else router.push(NEXT_ROUTE);
+  };
 
   return (
     <EditProfileShell
-      stepIndex={STEP_INDEX}
-      totalSteps={TOTAL}
-      icon="moon-outline"
-      title="Religion & Background"
-      subtitle="Share your religious background and community details."
+      stepIndex={1}
+      totalSteps={5}
+      icon="people-outline"
+      title="Religion & Family"
+      subtitle="Share your background and family details."
       nextLabel="Save & Continue"
-      nextLoading={saving}
-      onBack={handleBack}
-      onCancel={handleCancel}
-      onSkip={handleSkip}
+      nextLoading={updateProfile.isPending}
+      onBack={() => router.back()}
+      onCancel={() => router.back()}
+      onSkip={() => router.push(NEXT_ROUTE)}
       onNext={() => void handleSave()}
     >
-      <Animated.View entering={FadeIn.duration(220)} style={{ gap: spacing.lg }}>
+      <View style={{ gap: spacing.lg }}>
         <SelectField
           label="Religion"
-          required
-          value={draft.religion as string ?? ''}
-          options={religionOptions}
-          onChange={(v) => setField('religion', v as string)}
+          value={religion}
+          options={dropdowns.religion ?? []}
+          onChange={handleReligionChange}
+          placeholder="Select religion"
+          icon="sunny-outline"
           searchable
-          icon="moon-outline"
-          error={errors.religion}
-        />
-
-        <View style={{ gap: spacing.sm }}>
-          <AppText variant="bodyMedium">Open to a different caste?</AppText>
-          <ChoiceChips options={YES_NO} value={draft.otherCaste as string} onChange={(v) => setField('otherCaste', v)} accessibilityLabel="Open to a different caste" />
-          {errors.otherCaste ? <AppText variant="caption" color="danger">{errors.otherCaste}</AppText> : null}
-        </View>
-
-        {casteOptions.length ? (
-          <SelectField label="Caste" value={draft.caste as string ?? ''} options={casteOptions} onChange={(value) => setField('caste', value as string)} searchable error={errors.caste} icon="people-circle-outline" />
-        ) : (
-          <CustomInput label="Caste" value={draft.caste as string ?? ''} onChangeText={(text) => setField('caste', text)} error={errors.caste} placeholder="Your caste" icon="people-circle-outline" />
-        )}
-
-        <CustomInput
-          label="Sub caste"
-          value={draft.subCaste as string ?? ''}
-          onChangeText={(text) => setField('subCaste', text)}
-          error={errors.subCaste}
-          placeholder="Your sub caste"
-          icon="people-circle-outline"
         />
 
         <SelectField
-          label="Dosham"
-          value={draft.dosham as string ?? ''}
-          options={YES_NO_DK}
-          onChange={(v) => setField('dosham', v as string)}
-          icon="star-outline"
-          error={errors.dosham}
+          label="Caste"
+          value={caste}
+          options={casteOptions}
+          onChange={(value) => setCaste(value as string)}
+          placeholder={religion ? `Select caste (${religion})` : 'Select a religion first'}
+          icon="people-outline"
+          disabled={!religion || casteOptions.length === 0}
+          searchable
         />
-      </Animated.View>
+
+        <CustomInput
+          label="Sub-caste"
+          value={subCaste}
+          onChangeText={setSubCaste}
+          placeholder="Your sub-caste (optional)"
+          icon="people-outline"
+        />
+
+        <SelectField
+          label="Gothra"
+          value={gothra}
+          options={dropdowns.gothra ?? []}
+          onChange={(value) => setGothra(value as string)}
+          placeholder="Select gothra"
+          icon="book-outline"
+          searchable
+        />
+
+        <SelectField
+          label="Zodiac / Star sign"
+          value={zodiac}
+          options={dropdowns.zodiac ?? []}
+          onChange={(value) => setZodiac(value as string)}
+          placeholder="Select zodiac"
+          icon="star-outline"
+        />
+
+        <SelectField
+          label="Family type"
+          value={familyType}
+          options={dropdowns.family_type ?? []}
+          onChange={(value) => setFamilyType(value as string)}
+          placeholder="Select family type"
+          icon="home-outline"
+        />
+
+        <SelectField
+          label="Family status"
+          value={familyStatus}
+          options={dropdowns.family_status ?? []}
+          onChange={(value) => setFamilyStatus(value as string)}
+          placeholder="Select family status"
+          icon="business-outline"
+        />
+
+        <CustomInput
+          label="Father's name"
+          value={fatherName}
+          onChangeText={setFatherName}
+          placeholder="Father's name"
+          icon="person-outline"
+          autoCapitalize="words"
+        />
+
+        <CustomInput
+          label="Mother's occupation"
+          value={motherOccupation}
+          onChangeText={setMotherOccupation}
+          placeholder="Mother's occupation"
+          icon="briefcase-outline"
+        />
+
+        <CustomInput
+          label="Number of siblings"
+          value={numberOfSiblings}
+          onChangeText={(text) => setNumberOfSiblings(text.replace(/[^0-9]/g, ''))}
+          placeholder="e.g. 2"
+          icon="people-outline"
+          keyboardType="number-pad"
+          maxLength={2}
+        />
+
+        <TextArea
+          label="About family"
+          value={aboutFamily}
+          onChangeText={setAboutFamily}
+          placeholder="Tell us about your family..."
+          maxLength={600}
+          minRows={7}
+          maxRows={12}
+        />
+      </View>
     </EditProfileShell>
   );
 }

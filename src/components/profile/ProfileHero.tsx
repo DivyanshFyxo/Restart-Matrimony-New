@@ -3,13 +3,11 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useState } from "react";
 import {
-  Pressable,
   StyleSheet,
   TouchableOpacity,
   View,
   useWindowDimensions,
 } from "react-native";
-import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/ui/AppText";
@@ -61,6 +59,8 @@ function HeroPill({ icon, label }: { icon: IconName; label: string }) {
         style={{
           fontFamily: "Poppins_500Medium",
           fontSize: ms(11),
+          // Explicit lineHeight so Poppins is never clipped on iOS
+          lineHeight: ms(16),
           color: "rgba(255,255,255,0.94)",
         }}
       >
@@ -84,12 +84,15 @@ export function ProfileHero({
   kycVerified,
   photos,
   coverGradient,
-  onEditPhoto,
+  onEditPhoto: _onEditPhoto,
 }: ProfileHeroProps) {
-  const { spacing, ms } = useAppTheme();
+  const { ms } = useAppTheme();
+  const { spacing } = useAppTheme();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const heroHeight = Math.min(height * 0.5, 340);
+
+  // Slightly taller so the avatar, name and pills never collide.
+  const heroHeight = Math.min(height * 0.52, 360);
 
   const [activeIdx, setActiveIdx] = useState(0);
   const safeIdx = Math.min(activeIdx, Math.max(photos.length - 1, 0));
@@ -97,6 +100,8 @@ export function ProfileHero({
 
   const goPrev = () => setActiveIdx((i) => Math.max(0, i - 1));
   const goNext = () => setActiveIdx((i) => Math.min(photos.length - 1, i + 1));
+
+  const AVATAR = ms(84);
 
   return (
     <View style={{ width, height: heroHeight, backgroundColor: "#120E1A" }}>
@@ -117,19 +122,27 @@ export function ProfileHero({
             end={{ x: 1, y: 1 }}
             style={StyleSheet.absoluteFill}
           />
+
+          {/* Avatar sits BELOW the floating header buttons (not behind them) */}
           <View
+            pointerEvents="box-none"
             style={{
-              ...StyleSheet.absoluteFill,
+              position: "absolute",
+              top: insets.top + ms(60),
+              left: 0,
+              right: 0,
               alignItems: "center",
-              justifyContent: "center",
-              paddingBottom: ms(100),
             }}
           >
-            <View
+            <TouchableOpacity
+              activeOpacity={0.8}
+              // onPress={onEditPhoto}
+              accessibilityRole="button"
+              accessibilityLabel="Add your photo"
               style={{
-                width: ms(104),
-                height: ms(104),
-                borderRadius: ms(52),
+                width: AVATAR,
+                height: AVATAR,
+                borderRadius: AVATAR / 2,
                 alignItems: "center",
                 justifyContent: "center",
                 backgroundColor: "rgba(255,255,255,0.14)",
@@ -140,43 +153,14 @@ export function ProfileHero({
               <AppText
                 style={{
                   fontFamily: "Poppins_700Bold",
-                  fontSize: ms(34),
+                  fontSize: ms(28),
+                  lineHeight: ms(38),
                   color: "#fff",
                 }}
               >
                 {initialsOf(name)}
               </AppText>
-            </View>
-
-            <Pressable
-              onPress={onEditPhoto}
-              accessibilityRole="button"
-              accessibilityLabel="Add your photo"
-              style={({ pressed }) => ({
-                marginTop: ms(16),
-                flexDirection: "row",
-                alignItems: "center",
-                gap: ms(7),
-                backgroundColor: "rgba(18,14,26,0.45)",
-                borderWidth: StyleSheet.hairlineWidth,
-                borderColor: "rgba(255,255,255,0.45)",
-                paddingHorizontal: spacing.md + 2,
-                paddingVertical: ms(8),
-                borderRadius: ms(99),
-                opacity: pressed ? 0.75 : 1,
-              })}
-            >
-              <Ionicons name="camera-outline" size={ms(15)} color="#fff" />
-              <AppText
-                style={{
-                  fontFamily: "Poppins_500Medium",
-                  fontSize: ms(12),
-                  color: "#fff",
-                }}
-              >
-                Add your photo
-              </AppText>
-            </Pressable>
+            </TouchableOpacity>
           </View>
         </>
       )}
@@ -243,63 +227,9 @@ export function ProfileHero({
         </>
       )}
 
-      {/* Photo progress indicators */}
-      {/* {photos.length > 1 && (
-        <View
-          style={{
-            position: "absolute",
-            top: insets.top + ms(56),
-            left: spacing.lg,
-            right: spacing.lg,
-            flexDirection: "row",
-            gap: ms(4),
-          }}
-          pointerEvents="none"
-        >
-          {photos.map((photo, index) => (
-            <View
-              key={`${photo}-${index}`}
-              style={{
-                flex: 1,
-                height: ms(2.5),
-                borderRadius: ms(99),
-                backgroundColor:
-                  index === safeIdx ? "#FFFFFF" : "rgba(255,255,255,0.35)",
-              }}
-            />
-          ))}
-        </View>
-      )} */}
-
-      {/* Photo counter (small, subtle) */}
-      {/* {photos.length > 1 && (
-        <View
-          style={{
-            position: "absolute",
-            top: insets.top + ms(72),
-            right: spacing.lg,
-            backgroundColor: "rgba(0,0,0,0.35)",
-            paddingHorizontal: ms(8),
-            paddingVertical: ms(3),
-            borderRadius: ms(99),
-          }}
-          pointerEvents="none"
-        >
-          <AppText
-            style={{
-              fontFamily: "Poppins_500Medium",
-              fontSize: ms(10),
-              color: "rgba(255,255,255,0.9)",
-            }}
-          >
-            {safeIdx + 1}/{photos.length}
-          </AppText>
-        </View>
-      )} */}
-
       {/* Identity block */}
-      <Animated.View
-        entering={FadeInDown.duration(360).delay(80)}
+      <View
+        pointerEvents="none"
         style={{
           position: "absolute",
           left: spacing.lg,
@@ -323,6 +253,8 @@ export function ProfileHero({
               flexShrink: 1,
               fontFamily: "Poppins_700Bold",
               fontSize: ms(26),
+              // FIX: explicit lineHeight stops the top of the text being cut off
+              lineHeight: ms(38),
               color: "#fff",
               letterSpacing: -0.3,
             }}
@@ -369,6 +301,7 @@ export function ProfileHero({
                 flexShrink: 1,
                 fontFamily: "Poppins_400Regular",
                 fontSize: ms(13),
+                lineHeight: ms(19),
                 color: "rgba(255,255,255,0.88)",
               }}
             >
@@ -393,7 +326,7 @@ export function ProfileHero({
             <HeroPill icon="ribbon-outline" label={`${completion}% complete`} />
           ) : null}
         </View>
-      </Animated.View>
+      </View>
     </View>
   );
 }

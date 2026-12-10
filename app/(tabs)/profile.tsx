@@ -4,7 +4,6 @@ import { StatusBar } from "expo-status-bar";
 import { useCallback, useState } from "react";
 import {
   RefreshControl,
-  Pressable,
   ScrollView,
   Share,
   View,
@@ -24,7 +23,6 @@ import {
   ProfileLifestyleCard,
   ProfilePhotosCard,
   ProfileRestartMeter,
-  ProfileStatsBar,
   type ProfileDetailItem,
   type ProfileInterestItem,
   type ProfileLifestyleItem,
@@ -86,7 +84,6 @@ export default function ProfileScreen() {
   const server = serverQuery.data;
 
   const statsQuery = useInteractionStats();
-  const stats = statsQuery.data;
 
   const meterQuery = useRestartMeter();
   const meter = meterQuery.data;
@@ -99,7 +96,8 @@ export default function ProfileScreen() {
   const city = server?.city;
   const state = server?.state;
   const occupation = server?.occupation;
-  const heightText = server?.height;
+  const heightText =
+    server?.height !== undefined ? String(server.height) : undefined;
   const education = server?.education;
   const about = server?.about ?? server?.bio;
   const completion = Math.round(server?.profileCompletion ?? 0);
@@ -134,7 +132,10 @@ export default function ProfileScreen() {
     {
       icon: "cash-outline",
       label: "Annual income",
-      value: server?.annualIncome ?? "",
+      value:
+        server?.annualIncome !== undefined && server?.annualIncome !== null
+          ? String(server.annualIncome)
+          : "",
     },
     { icon: "location-outline", label: "Location", value: locationText ?? "" },
     {
@@ -189,9 +190,11 @@ export default function ProfileScreen() {
   }, [serverQuery, statsQuery, meterQuery]);
 
   const openEditor = useCallback(
-    (step?: "photos" | "about" | "basic") => {
+    (step?: "photos" | "lifestyle" | "basic") => {
       selectionHaptic();
-      router.push(step ? `/edit-profile/${step}` : "/edit-profile");
+      router.push(
+        step ? `../../edit-profile/${step}?source=profile` : "/edit-profile",
+      );
     },
     [router],
   );
@@ -230,7 +233,11 @@ export default function ProfileScreen() {
           contentInsetAdjustmentBehavior="never"
           contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
         >
-          <Skeleton width="100%" height={Math.min(windowHeight * 0.36, 320)} radius={0} />
+          <Skeleton
+            width="100%"
+            height={Math.min(windowHeight * 0.36, 320)}
+            radius={0}
+          />
           <View style={{ marginTop: -ms(30), paddingHorizontal: spacing.lg }}>
             <View
               style={{
@@ -242,7 +249,12 @@ export default function ProfileScreen() {
                 borderColor: colors.cardBorder,
               }}
             >
-              <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                }}
+              >
                 <Skeleton width="28%" height={14} />
                 <Skeleton width="28%" height={14} />
                 <Skeleton width="28%" height={14} />
@@ -250,20 +262,44 @@ export default function ProfileScreen() {
             </View>
           </View>
 
-          <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xl, gap: spacing.lg }}>
+          <View
+            style={{
+              paddingHorizontal: spacing.lg,
+              marginTop: spacing.xl,
+              gap: spacing.lg,
+            }}
+          >
             <View style={{ gap: spacing.xs }}>
               <Skeleton width="42%" height={28} />
               <Skeleton width="58%" height={14} />
             </View>
 
-            <View style={{ backgroundColor: colors.card, borderRadius: radii.xl, padding: spacing.lg, gap: spacing.md, borderWidth: 1, borderColor: colors.cardBorder }}>
+            <View
+              style={{
+                backgroundColor: colors.card,
+                borderRadius: radii.xl,
+                padding: spacing.lg,
+                gap: spacing.md,
+                borderWidth: 1,
+                borderColor: colors.cardBorder,
+              }}
+            >
               <Skeleton width="36%" height={18} />
               <Skeleton width="100%" height={14} />
               <Skeleton width="92%" height={14} />
               <Skeleton width="74%" height={14} />
             </View>
 
-            <View style={{ backgroundColor: colors.card, borderRadius: radii.xl, padding: spacing.lg, gap: spacing.md, borderWidth: 1, borderColor: colors.cardBorder }}>
+            <View
+              style={{
+                backgroundColor: colors.card,
+                borderRadius: radii.xl,
+                padding: spacing.lg,
+                gap: spacing.md,
+                borderWidth: 1,
+                borderColor: colors.cardBorder,
+              }}
+            >
               <Skeleton width="40%" height={18} />
               <View style={{ flexDirection: "row", gap: spacing.md }}>
                 <Skeleton width={72} height={72} radius={16} />
@@ -272,7 +308,16 @@ export default function ProfileScreen() {
               </View>
             </View>
 
-            <View style={{ backgroundColor: colors.card, borderRadius: radii.xl, padding: spacing.lg, gap: spacing.md, borderWidth: 1, borderColor: colors.cardBorder }}>
+            <View
+              style={{
+                backgroundColor: colors.card,
+                borderRadius: radii.xl,
+                padding: spacing.lg,
+                gap: spacing.md,
+                borderWidth: 1,
+                borderColor: colors.cardBorder,
+              }}
+            >
               <Skeleton width="34%" height={18} />
               <Skeleton width="100%" height={14} />
               <Skeleton width="86%" height={14} />
@@ -309,7 +354,7 @@ export default function ProfileScreen() {
             colors={[colors.primary]}
           />
         }
-        contentContainerStyle={{ paddingBottom: insets.bottom + 150 }}
+        contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxxl }}
       >
         <ProfileHero
           name={name}
@@ -325,7 +370,7 @@ export default function ProfileScreen() {
         />
 
         {/* Stat strip overlaps the cover */}
-        <View
+        {/* <View
           style={{
             marginTop: -ms(30),
             paddingHorizontal: spacing.lg,
@@ -355,7 +400,7 @@ export default function ProfileScreen() {
               },
             ]}
           />
-        </View>
+        </View> */}
 
         <View
           style={{
@@ -364,7 +409,7 @@ export default function ProfileScreen() {
             gap: spacing.lg,
           }}
         >
-          <View style={{ gap: spacing.xxs, paddingHorizontal: spacing.xs }}>
+          {/* <View style={{ gap: spacing.xxs, paddingHorizontal: spacing.xs }}>
             <View
               style={{
                 flexDirection: "row",
@@ -408,7 +453,7 @@ export default function ProfileScreen() {
                 </AppText>
               </Pressable>
             </View>
-          </View>
+          </View> */}
 
           {serverQuery.isError && !server && (
             <View
@@ -456,7 +501,7 @@ export default function ProfileScreen() {
             <Reveal index={1}>
               <ProfileBioCard
                 about={about}
-                onEdit={() => openEditor("about")}
+                onEdit={() => openEditor("basic")}
               />
             </Reveal>
           )}
@@ -468,15 +513,19 @@ export default function ProfileScreen() {
             />
           </Reveal>
 
-          {lifestyleItems.length > 0 && (
-            <Reveal index={3}>
-              <ProfileLifestyleCard items={lifestyleItems} />
-            </Reveal>
-          )}
+          <Reveal index={3}>
+            <ProfileLifestyleCard
+              items={lifestyleItems}
+              onEdit={() => openEditor("lifestyle")}
+            />
+          </Reveal>
 
           {interests.length > 0 && (
             <Reveal index={4}>
-              <ProfileInterestsCard items={interests} />
+              <ProfileInterestsCard
+                items={interests}
+                onEdit={() => openEditor("lifestyle")}
+              />
             </Reveal>
           )}
 
