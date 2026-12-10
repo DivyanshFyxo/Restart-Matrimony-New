@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import {
   Platform,
   StyleSheet,
-  useColorScheme,
   type ImageStyle,
   type TextStyle,
   type ViewStyle,
@@ -12,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { darkColors, lightColors, type ThemeColors } from './colors';
 import { useMetrics, type Metrics, type ScaleFn } from './metrics';
 import { fontSize, iconSize, lineHeightRatio, radius, space } from './tokens';
+import { useThemeStore } from '@/store/themeStore';
 
 type Scaled<T extends Record<string, number>> = { [K in keyof T]: number };
 
@@ -118,7 +118,7 @@ function createTypography(fs: Metrics['fs']): Typography {
 }
 
 export function useAppTheme(): AppTheme {
-  const isDark = useColorScheme() === 'dark';
+  const isDark = useThemeStore((state) => state.isDark);
   const metrics = useMetrics();
   const { top, bottom, left, right } = useSafeAreaInsets();
 

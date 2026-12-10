@@ -1,13 +1,14 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
+import { useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 
 import { AppText } from "@/components/ui/AppText";
-import { EmptyState } from "@/components/ui/EmptyState";
 import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { useProfilePhotos } from "@/hooks/useProfilePhotos";
 import { useAppTheme } from "@/theme/useAppTheme";
-import { successNotificationHaptic } from "@/utils/haptic";
+import { selectionHaptic, successNotificationHaptic } from "@/utils/haptic";
 
 type PhotosStepProps = {
   photos: string[];
@@ -17,7 +18,10 @@ type PhotosStepProps = {
   onProfilePhotoChange: (uri: string) => void;
 };
 
-/** Real gallery/camera flow: pick, capture, set as profile photo, remove. */
+const MAX_PHOTOS = 6;
+const COLUMNS = 3;
+
+/** Gallery/camera flow: pick, capture, choose the main photo, remove. */
 export function PhotosStep({
   photos,
   profilePhoto,
@@ -34,41 +38,19 @@ export function PhotosStep({
       onProfilePhotoChange,
     });
 
+  // Measure the grid so every tile is an exact square with equal gaps.
+  const [gridWidth, setGridWidth] = useState(0);
+  const gap = spacing.sm;
+  const tileSize =
+    gridWidth > 0 ? Math.floor((gridWidth - gap * (COLUMNS - 1)) / COLUMNS) : 0;
+
+  const hasPhotos = photos.length > 0;
+  const canAddMore = remaining > 0;
+
   return (
     <View style={{ gap: spacing.xl }}>
-      {/* <LinearGradient
-        colors={[colors.primarySoft, colors.card]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: spacing.md,
-          padding: spacing.lg,
-          borderRadius: radii.lg,
-          borderWidth: 1,
-          borderColor: colors.cardBorder,
-        }}
-      >
-        <View
-          style={{
-            width: ms(46),
-            height: ms(46),
-            borderRadius: ms(23),
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: colors.primary,
-          }}
-        >
-          <Ionicons name="images-outline" size={ms(22)} color={colors.textInverse} />
-        </View>
-        <View style={{ flex: 1, gap: spacing.xxs }}>
-          <AppText variant="h2">Great choice!</AppText>
-          <AppText variant="body" color="textMuted">The more photos you have, the better.</AppText>
-        </View>
-      </LinearGradient> */}
-
-      <View>
+      {/* Section header */}
+      <View style={{ gap: spacing.xxs }}>
         <View
           style={{
             flexDirection: "row",
@@ -77,62 +59,84 @@ export function PhotosStep({
           }}
         >
           <AppText variant="h3" style={{ fontWeight: "600" }}>
-            Gallery
+            Your photos
           </AppText>
-          <AppText variant="caption" color={error ? "danger" : "textMuted"}>
-            {error ?? `${photos.length} of 6 photos`}
+          <AppText
+            variant="captionMedium"
+            color={error ? "danger" : "textMuted"}
+            accessibilityLiveRegion="polite"
+          >
+            {error ?? `${photos.length}/${MAX_PHOTOS} added`}
           </AppText>
         </View>
-        <AppText
-          variant="caption"
-          color="textMuted"
-          style={{ marginTop: spacing.xxs }}
-        >
-          Tap a photo to set it as your profile picture.
+        <AppText variant="caption" color="textMuted">
+          {hasPhotos
+            ? "Tap a photo to make it your main picture."
+            : "Clear, well-lit photos of your face get the most responses."}
         </AppText>
+      </View>
 
-        {photos.length === 0 ? (
-          <View style={{ marginTop: spacing.md, minHeight: ms(168), justifyContent: "center", borderRadius: radii.lg, borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.cardBorder, backgroundColor: colors.card }}>
-            <EmptyState compact icon="image-outline" title="No photos added yet" message="Add at least one photo so other members can see you." />
-          </View>
-        ) : (
-          <View
-            style={{
-              flexDirection: "row",
-              flexWrap: "wrap",
-              gap: spacing.sm,
-              marginTop: spacing.md,
-            }}
-          >
-            {photos.map((uri, index) => {
-              const selected = uri === profilePhoto;
+      {/* Grid / empty state */}
+      {!hasPhotos ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Add your first photo"
+          disabled={busy}
+          onPress={() => void pickFromGallery()}
+          style={({ pressed }) => ({
+            minHeight: ms(176),
+            justifyContent: "center",
+            borderRadius: radii.lg,
+            borderWidth: 1.5,
+            borderStyle: "dashed",
+            borderColor: colors.cardBorder,
+            backgroundColor: colors.card,
+            opacity: busy ? 0.5 : pressed ? 0.85 : 1,
+          })}
+        >
+          <EmptyState
+            compact
+            icon="image-outline"
+            title="No photos yet"
+            message="Add at least one photo so other members can see you."
+          />
+        </Pressable>
+      ) : (
+        <View
+          onLayout={(e) => setGridWidth(e.nativeEvent.layout.width)}
+          style={{ flexDirection: "row", flexWrap: "wrap", gap }}
+        >
+          {tileSize > 0 &&
+            photos.map((uri, index) => {
+              const isMain = uri === profilePhoto;
+
               return (
                 <View
                   key={`${uri}-${index}`}
                   style={{
-                    width: "31%",
-                    aspectRatio: 1,
+                    width: tileSize,
+                    height: tileSize,
                     borderRadius: radii.md,
-                    borderWidth: selected ? 2.5 : 0,
-                    borderColor: colors.primary,
-                    padding: selected ? 2 : 0,
                     overflow: "hidden",
+                    borderWidth: isMain ? 2.5 : 1,
+                    borderColor: isMain ? colors.primary : colors.cardBorder,
+                    backgroundColor: colors.card,
                   }}
                 >
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`Set photo ${index + 1} as profile photo`}
-                    accessibilityState={{ selected }}
+                    accessibilityLabel={
+                      isMain
+                        ? `Photo ${index + 1}, current main photo`
+                        : `Set photo ${index + 1} as main photo`
+                    }
+                    accessibilityState={{ selected: isMain }}
                     onPress={() => {
-                      if (selected) return;
+                      if (isMain) return;
                       successNotificationHaptic();
                       onProfilePhotoChange(uri);
                     }}
-                    style={{
-                      flex: 1,
-                      borderRadius: radii.sm,
-                      overflow: "hidden",
-                    }}
+                    style={{ flex: 1 }}
                   >
                     <Image
                       source={{ uri }}
@@ -140,29 +144,43 @@ export function PhotosStep({
                       style={{ flex: 1 }}
                       transition={180}
                     />
-                    {selected ? (
+
+                    {isMain ? (
                       <View
                         style={{
                           position: "absolute",
                           bottom: spacing.xs,
                           left: spacing.xs,
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 4,
                           paddingHorizontal: spacing.xs + 2,
                           paddingVertical: 2,
                           borderRadius: radii.pill,
                           backgroundColor: colors.primary,
                         }}
                       >
+                        <Ionicons
+                          name="star"
+                          size={ms(10)}
+                          color={colors.textInverse}
+                        />
                         <AppText variant="captionMedium" color="textInverse">
-                          Profile
+                          Main
                         </AppText>
                       </View>
                     ) : null}
                   </Pressable>
+
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`Remove photo ${index + 1}`}
-                    onPress={() => removePhoto(uri)}
-                    hitSlop={6}
+                    disabled={busy}
+                    onPress={() => {
+                      selectionHaptic();
+                      removePhoto(uri);
+                    }}
+                    hitSlop={8}
                     style={{
                       position: "absolute",
                       top: spacing.xs,
@@ -172,7 +190,7 @@ export function PhotosStep({
                       borderRadius: ms(12),
                       alignItems: "center",
                       justifyContent: "center",
-                      backgroundColor: "rgba(0,0,0,0.55)",
+                      backgroundColor: "rgba(0,0,0,0.6)",
                     }}
                   >
                     <Ionicons name="close" size={ms(14)} color="#fff" />
@@ -181,70 +199,73 @@ export function PhotosStep({
               );
             })}
 
-            {remaining > 0 ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Add more photos"
-                onPress={() => void pickFromGallery()}
-                disabled={busy}
-                style={{
-                  width: "31%",
-                  aspectRatio: 1,
-                  borderRadius: radii.md,
-                  borderWidth: 1.5,
-                  borderStyle: "dashed",
-                  borderColor: colors.cardBorder,
-                  backgroundColor: colors.card,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  opacity: busy ? 0.5 : 1,
-                }}
+          {tileSize > 0 && canAddMore ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Add another photo"
+              onPress={() => void pickFromGallery()}
+              disabled={busy}
+              style={({ pressed }) => ({
+                width: tileSize,
+                height: tileSize,
+                borderRadius: radii.md,
+                borderWidth: 1.5,
+                borderStyle: "dashed",
+                borderColor: colors.cardBorder,
+                backgroundColor: colors.card,
+                alignItems: "center",
+                justifyContent: "center",
+                opacity: busy ? 0.5 : pressed ? 0.8 : 1,
+              })}
+            >
+              <Ionicons
+                name="add-circle-outline"
+                size={ms(26)}
+                color={colors.primary}
+              />
+              <AppText
+                variant="caption"
+                color="textMuted"
+                style={{ marginTop: spacing.xxs }}
               >
-                <Ionicons
-                  name="add-outline"
-                  size={ms(24)}
-                  color={colors.primary}
-                />
-                <AppText
-                  variant="caption"
-                  color="textMuted"
-                  style={{ marginTop: spacing.xxs }}
-                >
-                  Add
-                </AppText>
-              </Pressable>
-            ) : null}
-          </View>
-        )}
-      </View>
+                Add
+              </AppText>
+            </Pressable>
+          ) : null}
+        </View>
+      )}
 
+      {/* Actions */}
       <View style={{ gap: spacing.sm }}>
-        <Button
-          title="Update Profile Photo"
-          variant="primary"
-          size="md"
-          shape="pill"
-          loading={busy}
-          disabled={busy}
-          leftIcon={
-            <Ionicons
-              name="camera-outline"
-              size={ms(16)}
-              color={colors.textInverse}
-            />
-          }
-          onPress={() => void pickFromGallery()}
-        />
-        {Platform.OS !== "web" ? (
+        {canAddMore ? (
           <Button
-            title="Take Photo"
+            title="Choose from gallery"
+            variant="primary"
+            size="md"
+            shape="pill"
+            loading={busy}
+            disabled={busy}
+            leftIcon={
+              <Ionicons
+                name="images-outline"
+                size={ms(16)}
+                color={colors.textInverse}
+              />
+            }
+            onPress={() => void pickFromGallery()}
+          />
+        ) : null}
+
+        {canAddMore && Platform.OS !== "web" ? (
+          <Button
+            title="Take a photo"
             variant="surface"
             size="md"
             shape="pill"
             disabled={busy}
             leftIcon={
               <Ionicons
-                name="aperture-outline"
+                name="camera-outline"
                 size={ms(16)}
                 color={colors.primary}
               />
@@ -252,8 +273,11 @@ export function PhotosStep({
             onPress={() => void takePhoto()}
           />
         ) : null}
+
         <AppText variant="caption" color="textMuted" align="center">
-          Photos are saved on this device. {remaining} remaining.
+          {canAddMore
+            ? `You can add ${remaining} more ${remaining === 1 ? "photo" : "photos"}. Photos are saved on this device.`
+            : "You have reached the 6 photo limit. Remove one to add another."}
         </AppText>
       </View>
     </View>

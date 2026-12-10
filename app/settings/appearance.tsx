@@ -1,9 +1,14 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { SettingsRow, SettingsScreen, SettingsSection } from '@/components/sidebar/screens';
-import { AppText } from '@/components/ui/AppText';
+import {
+  SettingsRow,
+  SettingsScreen,
+  SettingsSection,
+} from '@/components/sidebar/screens';
+import { AppText } from '@/components/ui';
 import { useAppTheme } from '@/theme/useAppTheme';
+import { useThemeMode } from '@/theme/ThemeProvider';
 
 const LANGUAGES = [
   'English',
@@ -24,11 +29,10 @@ const LANGUAGES = [
   'Italian',
 ];
 
-/** Theme and language preferences — preview only; system theme applied at runtime. */
 export default function AppearanceScreen() {
   const { colors, spacing, radii } = useAppTheme();
+  const { themeMode, setThemeMode } = useThemeMode();
 
-  const [theme, setTheme] = useState<'Light' | 'Dark'>('Light');
   const [language, setLanguage] = useState('English');
   const [showLanguages, setShowLanguages] = useState(false);
 
@@ -39,7 +43,7 @@ export default function AppearanceScreen() {
       menuId="appearance"
     >
       {/* Theme picker — pill segmented control */}
-      <SettingsSection title="Theme" caption="Preview only — system theme is used for now">
+      <SettingsSection title="Theme">
         <View
           style={{
             flexDirection: 'row',
@@ -48,14 +52,16 @@ export default function AppearanceScreen() {
             paddingVertical: spacing.md,
           }}
         >
-          {(['Light', 'Dark'] as const).map((option) => {
-            const active = theme === option;
+          {(['light', 'dark', 'system'] as const).map((option) => {
+            const active = themeMode === option;
+            const label = option === 'system' ? 'System' : option.charAt(0).toUpperCase() + option.slice(1);
+            const icon = option === 'light' ? '☀️ ' : option === 'dark' ? '🌙 ' : '📱 ';
             return (
               <Pressable
                 key={option}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: active }}
-                onPress={() => setTheme(option)}
+                onPress={() => setThemeMode(option)}
                 style={({ pressed }) => ({
                   flex: 1,
                   flexDirection: 'row',
@@ -75,7 +81,7 @@ export default function AppearanceScreen() {
                   variant="bodyMedium"
                   style={{ color: active ? '#FFF' : colors.text }}
                 >
-                  {option === 'Light' ? '☀️ ' : '🌙 '}{option}
+                  {icon}{label}
                 </AppText>
               </Pressable>
             );

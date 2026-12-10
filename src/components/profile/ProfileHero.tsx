@@ -92,7 +92,7 @@ export function ProfileHero({
   const { width, height } = useWindowDimensions();
 
   // Slightly taller so the avatar, name and pills never collide.
-  const heroHeight = Math.min(height * 0.52, 360);
+  const heroHeight = Math.min(height * 0.52, 450);
 
   const [activeIdx, setActiveIdx] = useState(0);
   const safeIdx = Math.min(activeIdx, Math.max(photos.length - 1, 0));
@@ -190,7 +190,7 @@ export function ProfileHero({
           bottom: 0,
           left: 0,
           right: 0,
-          height: "66%",
+          height: "60%",
         }}
         pointerEvents="none"
       />
@@ -234,7 +234,7 @@ export function ProfileHero({
           position: "absolute",
           left: spacing.lg,
           right: spacing.lg,
-          bottom: ms(52),
+          bottom: spacing.lg,
           gap: ms(8),
         }}
       >
