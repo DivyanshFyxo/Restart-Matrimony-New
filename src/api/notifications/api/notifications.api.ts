@@ -11,12 +11,15 @@ function normalizeNotification(value: unknown): Notification | null {
     const raw = asRecord(value);
     const id = raw.id ?? raw._id;
     if (id === undefined || id === null) return null;
+    const status = typeof raw.status === 'string' ? raw.status : undefined;
     return {
         id: String(id),
         type: typeof raw.type === 'string' ? raw.type.toLowerCase() : 'system',
         title: typeof raw.title === 'string' ? raw.title : 'Update',
         body: typeof raw.body === 'string' ? raw.body : typeof raw.message === 'string' ? raw.message : '',
-        isRead: raw.isRead === true || raw.read === true,
+        isRead: raw.isRead === true || raw.read === true || status?.toUpperCase() === 'READ' || Boolean(raw.readAt),
+        ...(status ? { status } : {}),
+        ...(typeof raw.readAt === 'string' || raw.readAt === null ? { readAt: raw.readAt } : {}),
         createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : '',
         ...(raw.data && typeof raw.data === 'object' && !Array.isArray(raw.data)
             ? { data: raw.data as Record<string, unknown> }

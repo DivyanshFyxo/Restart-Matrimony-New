@@ -116,50 +116,31 @@
 //   },
 // );
 
-
-
-import {
-  type AxiosInstance,
-  type CreateAxiosDefaults,
-  create,
-} from 'axios';
-import { env } from '@/config/env';
-const API_VERSION_PATH = '/api/v1';
+import { type AxiosInstance, type CreateAxiosDefaults, create } from "axios";
+import { env } from "@/config/env";
+const API_VERSION_PATH = "/api/v1";
 
 function normalizeBaseURL(url: string): string {
-  return url.replace(/\/+$/, '');
+  return url.replace(/\/+$/, "");
 }
 
-const API_BASE_URL = `${normalizeBaseURL(
-  env.apiUrl,
-)}${API_VERSION_PATH}`;
+const API_BASE_URL = `${normalizeBaseURL(env.apiUrl)}${API_VERSION_PATH}`;
 
 const commonAxiosConfig: CreateAxiosDefaults = {
   timeout: env.requestTimeoutMs,
 
   headers: {
-    Accept: 'application/json',
-    'Content-Type': 'application/json',
+    Accept: "application/json",
+    "Content-Type": "application/json",
   },
-
-  /**
-   * Do not send browser cookies automatically.
-   * Authentication will use Bearer tokens.
-   */
   withCredentials: false,
-
-  /**
-   * Keep response data in its original format.
-   */
-  responseType: 'json',
+  responseType: "json",
 };
 
 /**
  * Create an Axios instance with the common configuration.
  */
-function createApiClient(
-  baseURL: string,
-): AxiosInstance {
+function createApiClient(baseURL: string): AxiosInstance {
   return create({
     ...commonAxiosConfig,
     baseURL,
@@ -198,7 +179,5 @@ export const chatbotClient = env.chatBotApiUrl
  */
 export const API_URLS = {
   main: API_BASE_URL,
-  chatbot: chatbotClient
-    ? normalizeBaseURL(env.chatBotApiUrl!)
-    : undefined,
+  chatbot: chatbotClient ? normalizeBaseURL(env.chatBotApiUrl!) : undefined,
 } as const;

@@ -136,11 +136,13 @@ export function useSentInterests(page = 1) {
   });
 }
 
-export function useReceivedInterests(page = 1) {
+export function useReceivedInterests(page = 1, enabled = true, refreshOnMount = false) {
   return useQuery<PaginatedResponse<InterestItem>, Error>({
     queryKey: queryKeys.interests.received(page),
     queryFn: () => profileFeatureApi.getReceivedInterests(page),
     staleTime: 1000 * 60 * 3,
+    enabled,
+    ...(refreshOnMount ? { refetchOnMount: 'always' as const } : {}),
   });
 }
 

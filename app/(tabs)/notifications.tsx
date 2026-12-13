@@ -21,6 +21,8 @@ import {getNotificationDay, type NotificationItem as NotificationItemType} from 
 import {matchesQuery} from '@/utils/search';
 import {useAppTheme} from '@/theme/useAppTheme';
 import {useNotificationsStore} from '@/api/notifications/store/notifications.store';
+import {useReceivedInterests} from '@/api/profile/hooks/useProfile';
+import {useRouter} from 'expo-router';
 
 type NotificationSection = {title: string; data: NotificationItemType[]};
 
@@ -36,6 +38,9 @@ export default function NotificationsScreen() {
   const [activeTab, setActiveTab] = useState<NotificationTabKey>('all');
   const [query, setQuery] = useState('');
   const notificationsQuery = useNotifications({page: 1, limit: 20, unreadOnly: false});
+  const hasInterestNotifications = notificationsQuery.data?.items.some((item) => item.type === 'interest_received') ?? false;
+  const receivedInterestsQuery = useReceivedInterests(1, hasInterestNotifications, hasInterestNotifications);
+  const router = useRouter();
   const unreadQuery = useNotificationUnreadCount();
   const markReadMutation = useMarkNotificationRead();
   const markAllMutation = useMarkAllNotificationsRead();
@@ -43,11 +48,18 @@ export default function NotificationsScreen() {
   const normalizedQuery = query.trim().toLowerCase();
 
   const notificationItems = notificationsQuery.data?.items ?? storedNotifications;
+  const receivedInterests = receivedInterestsQuery.data?.items;
   const notifications = useMemo(() => notificationItems.map((item) => {
     const detail = item.data ?? {};
     const type = item.type.startsWith('interest') ? 'interest'
-      : item.type.startsWith('like') ? 'like'
-        : item.type === 'match' ? 'match' : 'system';
+      : item.type.startsWith('like') || item.type === 'profile_liked' ? 'like'
+        : item.type.startsWith('match') ? 'match' : 'system';
+    const interestId = typeof detail.interestId === 'string' ? detail.interestId : undefined;
+    const receivedInterest = interestId ? receivedInterests?.find((interest) => interest.id === interestId) : undefined;
+    const profileId = (typeof detail.fromUserId === 'string' ? detail.fromUserId
+      : typeof detail.userId === 'string' ? detail.userId
+        : typeof detail.profileId === 'string' ? detail.profileId
+          : receivedInterest?.sender?.id);
     const createdAt = new Date(item.createdAt);
     const day = Number.isNaN(createdAt.getTime()) ? 'Earlier'
       : createdAt.toDateString() === calendarDays.today ? 'Today'
@@ -57,13 +69,15 @@ export default function NotificationsScreen() {
     return {
       id: item.id,
       type,
-      name: typeof detail.name === 'string' ? detail.name : item.title,
+      name: typeof detail.name === 'string' ? detail.name : receivedInterest?.sender?.name ?? item.title,
       description: item.body,
       timestamp: time ? `${day} at ${time}` : day,
       isRead: item.isRead,
-      ...(typeof detail.profilePhoto === 'string' ? {avatarUri: detail.profilePhoto} : {}),
+      ...(typeof detail.profilePhoto === 'string' ? {avatarUri: detail.profilePhoto} : receivedInterest?.sender?.profilePhoto ? {avatarUri: receivedInterest.sender.profilePhoto} : {}),
+      ...(profileId ? {profileId} : {}),
+      ...(interestId ? {interestId} : {}),
     } satisfies NotificationItemType;
-  }), [calendarDays, notificationItems]);
+  }), [calendarDays, notificationItems, receivedInterests]);
 
   const filtered = useMemo(
     () => notifications.filter((item) => matchesQuery(item, normalizedQuery, { textKey: "description" })),
@@ -96,6 +110,14 @@ export default function NotificationsScreen() {
   const markAsRead = (item: NotificationItemType) => {
     if (item.isRead) return;
     markReadMutation.mutate(item.id);
+  };
+
+  const openNotification = (item: NotificationItemType) => {
+    markAsRead(item);
+    if (item.profileId) router.push({
+      pathname: '/screen/profile/[id]',
+      params: { id: item.profileId, ...(item.interestId ? { interestId: item.interestId } : {}) },
+    });
   };
 
   const markAllRead = () => {
@@ -169,7 +191,7 @@ export default function NotificationsScreen() {
           sections={sections}
           keyExtractor={(item) => item.id}
           renderItem={({item, index}) => (
-            <NotificationItem item={item} index={index} onPress={markAsRead} />
+            <NotificationItem item={item} index={index} onPress={openNotification} />
           )}
           renderSectionHeader={({section}) => (
             <NotificationSectionHeader title={section.title} count={section.data.length} />

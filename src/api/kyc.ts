@@ -1,14 +1,14 @@
-import { extractApiData } from '@/api/client/apiResponse';
-import { apiClient } from '@/api/client/client';
-import { API_ENDPOINTS } from '@/api/client/endpoints';
+import { extractApiData } from "@/api/client/apiResponse";
+import { apiClient } from "@/api/client/client";
+import { API_ENDPOINTS } from "@/api/client/endpoints";
 
 export type KycDocument = {
-  type: 'front' | 'back';
+  type: "front" | "back";
   mediaId: string;
 };
 
 export type KycSubmission = {
-  kycType: 'AADHAAR' | 'PAN' | 'PASSPORT' | 'DRIVING_LICENSE';
+  kycType: "AADHAAR" | "PAN" | "PASSPORT" | "DRIVING_LICENSE";
   documents: KycDocument[];
   metadata?: {
     number?: string;
@@ -18,7 +18,7 @@ export type KycSubmission = {
 
 export type KycStatus = {
   kycType: string;
-  status: 'pending' | 'verified' | 'rejected' | 'in_progress';
+  status: "pending" | "verified" | "rejected" | "in_progress";
   submittedAt?: string;
   verifiedAt?: string;
   rejectionReason?: string;
@@ -31,17 +31,19 @@ export const kycApi = {
     number: string;
   }) {
     const { data } = await apiClient.post(API_ENDPOINTS.KYC, {
-      kycType: 'AADHAAR',
+      kycType: "AADHAAR",
       documents: [
-        { type: 'front', mediaId: payload.frontMediaId },
-        { type: 'back', mediaId: payload.backMediaId },
+        { type: "front", mediaId: payload.frontMediaId },
+        { type: "back", mediaId: payload.backMediaId },
       ],
       metadata: { number: payload.number },
     });
     return extractApiData(data);
   },
   async verifyPan(pan: string) {
-    const { data } = await apiClient.post(API_ENDPOINTS.KYC_VERIFY_PAN, { pan });
+    const { data } = await apiClient.post(API_ENDPOINTS.KYC_VERIFY_PAN, {
+      pan,
+    });
     return extractApiData(data);
   },
   async getStatus() {

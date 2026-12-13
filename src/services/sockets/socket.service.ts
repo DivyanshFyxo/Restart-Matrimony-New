@@ -1,39 +1,142 @@
-// src/services/socket/socketClient.ts
+import { io, type Socket } from "socket.io-client";
 
-import { io, Socket } from "socket.io-client";
+import { env } from "@/config/env";
+import { tokenManager } from "@/api/client/tokenManager";
+import { useAuthStore } from "@/store/authStore";
+import { logSocketEvent } from "./socket.logger";
 
-let socket: Socket | null = null;
+import type {
+  ClientToServerEvents,
+  ServerToClientEvents,
+  SocketAck,
+} from "./socket.types";
 
-export const connectSocket = (token: string) => {
-  if (socket?.connected) {
+export type AppSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
+
+let socket: AppSocket | null = null;
+let activeToken: string | null = null;
+let socketConnected = false;
+const connectionListeners = new Set<() => void>();
+
+function setConnectionState(connected: boolean): void {
+  if (socketConnected === connected) return;
+  socketConnected = connected;
+  connectionListeners.forEach((listener) => listener());
+}
+
+export function subscribeSocketConnection(listener: () => void): () => void {
+  connectionListeners.add(listener);
+  return () => connectionListeners.delete(listener);
+}
+
+export function getSocketConnectionSnapshot(): boolean {
+  return socketConnected;
+}
+
+function createSocketAuth(fallbackToken: string) {
+  return (callback: (auth: { token: string }) => void) => {
+    void tokenManager
+      .getAccessToken()
+      .then((token) => callback({ token: token ?? fallbackToken }))
+      .catch(() => callback({ token: fallbackToken }));
+  };
+}
+
+/** Create or reuse the authenticated app socket. */
+export function connectSocket(token: string): AppSocket {
+  const nextToken = token.trim();
+  if (!nextToken)
+    throw new Error("A valid access token is required to connect the socket.");
+
+  if (!socket) {
+    socket = io(env.apiUrl, {
+      autoConnect: false,
+      auth: createSocketAuth(nextToken),
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
+    });
+    socket.onAny((event, ...args) => logSocketEvent('INCOMING', String(event), args));
+    socket.on('connect', () => {
+      setConnectionState(true);
+      logSocketEvent('CONNECTION', 'connect', { socketId: socket?.id });
+    });
+    socket.on('disconnect', (reason) => {
+      setConnectionState(false);
+      logSocketEvent('CONNECTION', 'disconnect', { reason });
+      if (reason === 'io server disconnect') {
+        socket?.io.reconnection(false);
+        void useAuthStore.getState().logout();
+      }
+    });
+    socket.on('connect_error', (error) => logSocketEvent('CONNECTION', 'connect_error', { message: error.message }));
+    activeToken = nextToken;
+    socket.connect();
     return socket;
   }
 
-  if (!socket) {
-    socket = io(process.env.EXPO_PUBLIC_API_URL!, {
-      autoConnect: false,
-      transports: ["websocket"],
-      auth: {
-        token,
-      },
-      reconnection: true,
-      reconnectionAttempts: Infinity,
-      reconnectionDelay: 2000,
-    });
+  if (activeToken !== nextToken) {
+    activeToken = nextToken;
+    socket.auth = createSocketAuth(nextToken);
+    if (socket.connected) {
+      // Re-authenticate an existing connection after token rotation/account switch.
+      socket.disconnect().connect();
+    } else {
+      socket.connect();
+    }
+    return socket;
   }
 
-  socket.auth = { token };
-
-  socket.connect();
-
+  if (!socket.connected && !socket.active) socket.connect();
   return socket;
-};
+}
 
-export const getSocket = () => socket;
+export function getSocket(): AppSocket | null {
+  return socket;
+}
 
-export const disconnectSocket = () => {
-  if (socket) {
-    socket.disconnect();
-    socket = null;
-  }
-};
+export function isSocketConnected(): boolean {
+  return socket?.connected ?? false;
+}
+
+/** Emit only on a live connection so callers can report offline send failures. */
+export function emitSocketEvent<K extends keyof ClientToServerEvents>(
+  event: K,
+  payload: Parameters<ClientToServerEvents[K]>[0],
+): Promise<SocketAck<unknown>> {
+  const activeSocket = socket;
+  if (!activeSocket?.connected)
+    throw new Error("You are offline. Reconnect and try again.");
+  logSocketEvent("OUTGOING", String(event), payload);
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      reject(new Error("The server did not acknowledge this event."));
+    }, 15_000);
+    const acknowledge = (response: SocketAck<unknown>) => {
+      clearTimeout(timeout);
+      logSocketEvent("ACK", String(event), response);
+      if (!response?.success) {
+        reject(new Error(response?.message ?? "The socket event failed."));
+        return;
+      }
+      resolve(response);
+    };
+    (activeSocket.emit as unknown as (
+      eventName: string,
+      eventPayload: unknown,
+      callback: (response: SocketAck<unknown>) => void,
+    ) => void)(String(event), payload, acknowledge);
+  });
+}
+
+/** Close the socket and drop listeners when the authenticated session ends. */
+export function disconnectSocket(): void {
+  if (!socket) return;
+  logSocketEvent('CONNECTION', 'disconnect', { reason: 'session-ended' });
+  setConnectionState(false);
+  socket.removeAllListeners();
+  socket.disconnect();
+  socket = null;
+  activeToken = null;
+}

@@ -1,8 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import { type ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 import {
+  ActivityIndicator,
   Alert,
+  Animated,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -12,7 +14,6 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/ui/AppText";
-import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { useAppTheme, useThemedStyles } from "@/theme/useAppTheme";
 import { selectionHaptic } from "@/utils/haptic";
@@ -26,7 +27,7 @@ type EditProfileShellProps = {
   subtitle: string;
   nextLabel: string;
   nextLoading?: boolean;
-  /** Shows a "Skip this step" link under the main button when provided. */
+  /** Shows a "Skip" button next to the main button when provided. */
   onSkip?: () => void;
   onBack: () => void;
   /** Called after the user confirms discarding. Defaults to the profile tab. */
@@ -51,6 +52,9 @@ export function EditProfileShell({
   children,
 }: EditProfileShellProps) {
   const t = useAppTheme();
+  const scale = useRef(new Animated.Value(1)).current;
+  const canGoBack = stepIndex > 0;
+  const isLastStep = stepIndex + 1 === totalSteps;
 
   const styles = useThemedStyles((th) => ({
     root: {
@@ -61,14 +65,12 @@ export function EditProfileShell({
       flex: 1,
     },
 
-    /* Header */
+    /* ── Header ────────────────────────────────────────────────── */
     header: {
       paddingHorizontal: th.spacing.lg,
       paddingTop: th.spacing.sm,
       paddingBottom: th.spacing.md,
       gap: th.spacing.md,
-      borderBottomWidth: 1,
-      borderBottomColor: th.colors.cardBorder,
       backgroundColor: th.colors.background,
     },
     headerRow: {
@@ -87,18 +89,39 @@ export function EditProfileShell({
     },
     headerTitle: {
       fontWeight: "700",
+      letterSpacing: -0.2,
+    },
+    headerStepBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      paddingHorizontal: th.spacing.sm,
+      paddingVertical: 2,
+      borderRadius: th.radii.pill,
+      backgroundColor: th.colors.primarySoft,
+    },
+    headerStepText: {
+      fontWeight: "600",
+      fontSize: th.ms(11),
+      letterSpacing: 0.3,
+    },
+
+    /* ── Progress ──────────────────────────────────────────────── */
+    progressWrap: {
+      gap: 6,
     },
     progressRow: {
       flexDirection: "row",
-      gap: th.spacing.xs,
+      gap: 6,
     },
     segment: {
       flex: 1,
       height: th.ms(4),
       borderRadius: th.radii.pill,
+      overflow: "hidden",
     },
 
-    /* Content */
+    /* ── Content ───────────────────────────────────────────────── */
     scrollContent: {
       flexGrow: 1,
       paddingHorizontal: th.spacing.lg,
@@ -126,33 +149,68 @@ export function EditProfileShell({
     title: {
       fontWeight: "800",
       flexShrink: 1,
+      letterSpacing: -0.4,
     },
     subtitle: {
       lineHeight: th.ms(22),
       marginBottom: th.spacing.xl,
     },
 
-    /* Footer */
+    /* ── Footer ────────────────────────────────────────────────── */
     footer: {
       paddingHorizontal: th.spacing.lg,
       paddingTop: th.spacing.md,
-      paddingBottom: th.spacing.sm,
+      paddingBottom: th.spacing.md,
       borderTopWidth: 1,
       borderTopColor: th.colors.cardBorder,
       backgroundColor: th.colors.background,
     },
-    nextButtonWrapper: {
+    footerRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: th.spacing.md,
       width: "100%",
+      maxWidth: th.ms(460),
       alignSelf: "center",
-      maxWidth: th.ms(420),
     },
-    skipButton: {
-      alignSelf: "center",
+    actionBase: {
+      height: th.ms(56),
+      borderRadius: th.radii.pill,
+      flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
-      minHeight: th.ms(44),
-      marginTop: th.spacing.xs,
+      gap: th.spacing.sm,
+    },
+    nextButton: {
       paddingHorizontal: th.spacing.lg,
+      backgroundColor: th.colors.primary,
+      shadowColor: th.colors.primary,
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.28,
+      shadowRadius: 12,
+      elevation: 6,
+    },
+    nextLabel: {
+      fontWeight: "700",
+      fontSize: th.fs(16),
+    },
+    nextArrow: {
+      width: th.ms(28),
+      height: th.ms(28),
+      borderRadius: th.ms(14),
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: "rgba(255,255,255,0.22)",
+    },
+    skipButton: {
+      paddingHorizontal: th.spacing.lg,
+      borderWidth: 1.5,
+      borderColor: th.colors.cardBorder,
+      backgroundColor: th.colors.card,
+    },
+    skipLabel: {
+      fontWeight: "600",
+      fontSize: th.fs(15),
     },
   }));
 
@@ -181,33 +239,78 @@ export function EditProfileShell({
     onBack();
   };
 
+  const animateScale = (to: number) =>
+    Animated.spring(scale, {
+      toValue: to,
+      useNativeDriver: true,
+      speed: 40,
+      bounciness: 0,
+    }).start();
+
+  const handleNext = () => {
+    if (nextLoading) return;
+    selectionHaptic();
+    onNext();
+  };
+
   return (
     <SafeAreaView edges={["top", "bottom"]} style={styles.root}>
       <KeyboardAvoidingView
         style={styles.keyboard}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        {/* Header */}
+        {/* ── Header ───────────────────────────────────────────── */}
         <View style={styles.header}>
           <View style={styles.headerRow}>
             <View style={styles.headerSide}>
-              <IconButton
-                icon="arrow-back"
-                tone="ghost"
-                size={40}
-                accessibilityLabel="Go back to previous step"
-                disabled={nextLoading}
-                onPress={handleBack}
-              />
+              {canGoBack ? (
+                <IconButton
+                  icon="arrow-back"
+                  tone="ghost"
+                  size={40}
+                  accessibilityLabel="Go back to previous step"
+                  disabled={nextLoading}
+                  onPress={handleBack}
+                />
+              ) : (
+                <IconButton
+                  icon="arrow-back"
+                  tone="ghost"
+                  size={40}
+                  accessibilityLabel="Go back to profile"
+                  disabled={nextLoading}
+                  onPress={handleCancel}
+                />
+              )}
             </View>
 
             <View style={styles.headerCenter}>
-              <AppText variant="h2" align="center" style={styles.headerTitle}>
+              <AppText
+                variant="h2"
+                align="center"
+                style={styles.headerTitle}
+                accessibilityRole="header"
+              >
                 Update profile
               </AppText>
-              <AppText variant="caption" color="textMuted" align="center">
-                Step {stepIndex + 1} of {totalSteps}
-              </AppText>
+
+              <View style={styles.headerStepBadge}>
+                <View
+                  style={{
+                    width: 5,
+                    height: 5,
+                    borderRadius: 3,
+                    backgroundColor: t.colors.primary,
+                  }}
+                />
+                <AppText
+                  color="primary"
+                  style={styles.headerStepText}
+                  accessibilityLabel={`Step ${stepIndex + 1} of ${totalSteps}`}
+                >
+                  STEP {stepIndex + 1} OF {totalSteps}
+                </AppText>
+              </View>
             </View>
 
             <View style={[styles.headerSide, { alignItems: "flex-end" }]}>
@@ -222,8 +325,10 @@ export function EditProfileShell({
             </View>
           </View>
 
+          {/* Segmented progress — completed segments fill instantly,
+              the "current" one animates in via width override */}
           <View
-            style={styles.progressRow}
+            style={styles.progressWrap}
             accessible
             accessibilityRole="progressbar"
             accessibilityLabel="Profile editing progress"
@@ -234,25 +339,49 @@ export function EditProfileShell({
               text: `Step ${stepIndex + 1} of ${totalSteps}`,
             }}
           >
-            {Array.from({ length: totalSteps }).map((_, index) => (
-              <View
-                key={index}
-                style={[
-                  styles.segment,
-                  {
-                    backgroundColor:
-                      index <= stepIndex
-                        ? t.colors.primary
-                        : t.colors.cardBorder,
-                    opacity: index < stepIndex ? 0.55 : 1,
-                  },
-                ]}
-              />
-            ))}
+            <View style={styles.progressRow}>
+              {Array.from({ length: totalSteps }).map((_, index) => {
+                const state =
+                  index < stepIndex
+                    ? "done"
+                    : index === stepIndex
+                      ? "active"
+                      : "idle";
+                return (
+                  <View
+                    key={index}
+                    style={[
+                      styles.segment,
+                      {
+                        backgroundColor:
+                          state === "done"
+                            ? t.colors.primary
+                            : state === "active"
+                              ? t.colors.primary
+                              : t.colors.cardBorder,
+                        opacity:
+                          state === "done" ? 0.55 : state === "active" ? 1 : 1,
+                      },
+                    ]}
+                  >
+                    {/* Subtle shine on the current segment */}
+                    {state === "active" && (
+                      <View
+                        style={{
+                          position: "absolute",
+                          inset: 0,
+                          backgroundColor: "rgba(255,255,255,0.3)",
+                        }}
+                      />
+                    )}
+                  </View>
+                );
+              })}
+            </View>
           </View>
         </View>
 
-        {/* Content */}
+        {/* ── Content ──────────────────────────────────────────── */}
         <ScrollView
           key={stepIndex}
           style={{ flex: 1 }}
@@ -296,48 +425,92 @@ export function EditProfileShell({
           {children}
         </ScrollView>
 
-        {/* Sticky footer */}
+        {/* ── Sticky footer ────────────────────────────────────── */}
         <View style={styles.footer}>
-          <View style={styles.nextButtonWrapper}>
-            <Button
-              title={nextLabel}
-              size="md"
-              shape="pill"
-              loading={nextLoading}
-              disabled={nextLoading}
-              rightIcon={
-                nextLoading ? undefined : (
-                  <Ionicons
-                    name="arrow-forward"
-                    size={t.ms(18)}
-                    color={t.colors.textInverse}
-                  />
-                )
-              }
-              onPress={onNext}
-            />
-          </View>
+          <View style={styles.footerRow}>
+            {onSkip ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Skip this step"
+                disabled={nextLoading}
+                onPress={() => {
+                  selectionHaptic();
+                  onSkip();
+                }}
+                style={({ pressed }) => [
+                  styles.actionBase,
+                  styles.skipButton,
+                  {
+                    flex: 1,
+                    opacity: nextLoading ? 0.45 : pressed ? 0.7 : 1,
+                  },
+                ]}
+              >
+                <AppText
+                  variant="bodyMedium"
+                  color="textMuted"
+                  style={styles.skipLabel}
+                >
+                  Skip
+                </AppText>
+              </Pressable>
+            ) : null}
 
-          {onSkip ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Skip this step"
-              disabled={nextLoading}
-              hitSlop={8}
-              onPress={() => {
-                selectionHaptic();
-                onSkip();
-              }}
-              style={({ pressed }) => [
-                styles.skipButton,
-                { opacity: nextLoading ? 0.45 : pressed ? 0.5 : 1 },
-              ]}
+            <Animated.View
+              style={{ flex: onSkip ? 2 : 1, transform: [{ scale }] }}
             >
-              <AppText variant="bodyMedium" color="primary">
-                Skip for now
-              </AppText>
-            </Pressable>
-          ) : null}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  nextLoading
+                    ? `${nextLabel} in progress`
+                    : isLastStep
+                      ? `${nextLabel} — finish profile setup`
+                      : nextLabel
+                }
+                accessibilityState={{
+                  disabled: nextLoading,
+                  busy: nextLoading,
+                }}
+                disabled={nextLoading}
+                onPress={handleNext}
+                onPressIn={() => animateScale(0.97)}
+                onPressOut={() => animateScale(1)}
+                style={[
+                  styles.actionBase,
+                  styles.nextButton,
+                  { opacity: nextLoading ? 0.85 : 1 },
+                ]}
+              >
+                <AppText
+                  variant="bodyMedium"
+                  color="textInverse"
+                  style={styles.nextLabel}
+                >
+                  {nextLoading
+                    ? "Saving..."
+                    : isLastStep
+                      ? "Finish"
+                      : nextLabel}
+                </AppText>
+
+                <View style={styles.nextArrow}>
+                  {nextLoading ? (
+                    <ActivityIndicator
+                      size="small"
+                      color={t.colors.textInverse}
+                    />
+                  ) : (
+                    <Ionicons
+                      name={isLastStep ? "checkmark" : "arrow-forward"}
+                      size={t.ms(16)}
+                      color={t.colors.textInverse}
+                    />
+                  )}
+                </View>
+              </Pressable>
+            </Animated.View>
+          </View>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>

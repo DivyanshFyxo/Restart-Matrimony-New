@@ -1,5 +1,4 @@
-
-import { z } from 'zod';
+import { z } from "zod";
 
 /**
  * ============================================================
@@ -24,7 +23,7 @@ import { z } from 'zod';
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 
-const MOCK_API_URL = 'http://localhost';
+const MOCK_API_URL = "http://localhost";
 
 const MAX_TIMEOUT_MS = 120_000;
 
@@ -32,22 +31,17 @@ const MAX_TIMEOUT_MS = 120_000;
 // 2. BOOLEAN CONFIGURATION
 // ------------------------------------------------------------
 
-const TRUE_VALUES = new Set([
-  'true',
-  '1',
-  'yes',
-  'on',
-]);
+const TRUE_VALUES = new Set(["true", "1", "yes", "on"]);
 
 const BOOLEAN_VALUES = [
-  'true',
-  'false',
-  '1',
-  '0',
-  'yes',
-  'no',
-  'on',
-  'off',
+  "true",
+  "false",
+  "1",
+  "0",
+  "yes",
+  "no",
+  "on",
+  "off",
 ] as const;
 
 // ------------------------------------------------------------
@@ -63,7 +57,7 @@ const BOOLEAN_VALUES = [
  * 'hello'  -> 'hello'
  */
 const blankToUndefined = (value: unknown): unknown => {
-  if (typeof value === 'string' && value.trim() === '') {
+  if (typeof value === "string" && value.trim() === "") {
     return undefined;
   }
 
@@ -79,7 +73,7 @@ const blankToUndefined = (value: unknown): unknown => {
  * https://example.com
  */
 function normalizeUrl(url: string): string {
-  return url.replace(/\/+$/, '');
+  return url.replace(/\/+$/, "");
 }
 
 /**
@@ -93,13 +87,13 @@ function normalizeUrl(url: string): string {
  * Values that already declare a scheme are left untouched.
  */
 function ensureUrlScheme(value: unknown): unknown {
-  if (typeof value !== 'string') {
+  if (typeof value !== "string") {
     return value;
   }
 
   const trimmed = value.trim();
 
-  if (trimmed === '') {
+  if (trimmed === "") {
     return trimmed;
   }
 
@@ -131,14 +125,13 @@ const optionalUrl = z.preprocess(
         (value) => {
           const isHttps = /^https:\/\//i.test(value);
 
-          const isDevelopmentHttp =
-            __DEV__ && /^http:\/\//i.test(value);
+          const isDevelopmentHttp = __DEV__ && /^http:\/\//i.test(value);
 
           return isHttps || isDevelopmentHttp;
         },
         {
           message:
-            'Use a valid HTTPS URL. HTTP is allowed only in development.',
+            "Use a valid HTTPS URL. HTTP is allowed only in development.",
         },
       )
       .optional(),
@@ -181,12 +174,7 @@ const optionalFlag = z.preprocess(
  */
 const optionalPositiveInt = z.preprocess(
   blankToUndefined,
-  z.coerce
-    .number()
-    .int()
-    .positive()
-    .max(MAX_TIMEOUT_MS)
-    .optional(),
+  z.coerce.number().int().positive().max(MAX_TIMEOUT_MS).optional(),
 );
 
 // ------------------------------------------------------------
@@ -203,17 +191,9 @@ const envSchema = z.object({
 
   chatBotApiUrl: optionalUrl,
 
-  applicationName: z
-    .string()
-    .trim()
-    .min(1)
-    .default('Restart Matrimony'),
+  applicationName: z.string().trim().min(1).default("Restart Matrimony"),
 
-  applicationVersion: z
-    .string()
-    .trim()
-    .min(1)
-    .default('1.0.0'),
+  applicationVersion: z.string().trim().min(1).default("1.0.0"),
 
   mockApi: optionalFlag,
 
@@ -224,7 +204,7 @@ const envSchema = z.object({
 // 8. ENVIRONMENT TYPES
 // ------------------------------------------------------------
 
-export type AppEnvironment = 'development' | 'production';
+export type AppEnvironment = "development" | "production";
 
 /**
  * Application environment type.
@@ -261,11 +241,11 @@ export type Env = {
 function formatIssues(error: z.ZodError): string {
   return error.issues
     .map((issue) => {
-      const field = issue.path.join('.') || 'environment';
+      const field = issue.path.join(".") || "environment";
 
       return `  - ${field}: ${issue.message}`;
     })
-    .join('\n');
+    .join("\n");
 }
 
 // ------------------------------------------------------------
@@ -276,12 +256,8 @@ function formatIssues(error: z.ZodError): string {
  * Convert validated environment variables into
  * the final application configuration.
  */
-function resolveEnv(
-  input: z.output<typeof envSchema>,
-): Env {
-  const appEnv: AppEnvironment = __DEV__
-    ? 'development'
-    : 'production';
+function resolveEnv(input: z.output<typeof envSchema>): Env {
+  const appEnv: AppEnvironment = __DEV__ ? "development" : "production";
 
   /**
    * Mock API is automatically enabled in development
@@ -290,17 +266,13 @@ function resolveEnv(
    * An explicit EXPO_PUBLIC_MOCK_API value overrides
    * this default.
    */
-  const mockApi =
-    input.mockApi ??
-    (appEnv === 'development' && !input.apiUrl);
+  const mockApi = input.mockApi ?? (appEnv === "development" && !input.apiUrl);
 
   /**
    * Never allow mock mode in production.
    */
-  if (appEnv === 'production' && mockApi) {
-    throw new Error(
-      '[env] Mock API mode is not allowed in production.',
-    );
+  if (appEnv === "production" && mockApi) {
+    throw new Error("[env] Mock API mode is not allowed in production.");
   }
 
   /**
@@ -308,8 +280,8 @@ function resolveEnv(
    */
   if (!input.apiUrl && !mockApi) {
     throw new Error(
-      '[env] EXPO_PUBLIC_API_URL is required. ' +
-      'Configure your backend URL in the environment.',
+      "[env] EXPO_PUBLIC_API_URL is required. " +
+        "Configure your backend URL in the environment.",
     );
   }
 
@@ -318,8 +290,8 @@ function resolveEnv(
    */
   if (mockApi) {
     console.warn(
-      '[env] Mock API mode is enabled. ' +
-      'Real backend requests will not be used.',
+      "[env] Mock API mode is enabled. " +
+        "Real backend requests will not be used.",
     );
   }
 
@@ -327,9 +299,7 @@ function resolveEnv(
    * Return the final typed configuration.
    */
   return {
-    apiUrl: input.apiUrl
-      ? normalizeUrl(input.apiUrl)
-      : MOCK_API_URL,
+    apiUrl: input.apiUrl ? normalizeUrl(input.apiUrl) : MOCK_API_URL,
 
     chatBotApiUrl: input.chatBotApiUrl
       ? normalizeUrl(input.chatBotApiUrl)
@@ -341,14 +311,13 @@ function resolveEnv(
 
     mockApi,
 
-    requestTimeoutMs:
-      input.requestTimeoutMs ?? DEFAULT_TIMEOUT_MS,
+    requestTimeoutMs: input.requestTimeoutMs ?? DEFAULT_TIMEOUT_MS,
 
     appEnv,
 
-    isDevelopment: appEnv === 'development',
+    isDevelopment: appEnv === "development",
 
-    isProduction: appEnv === 'production',
+    isProduction: appEnv === "production",
   };
 }
 
@@ -371,17 +340,13 @@ const parsed = envSchema.safeParse({
 
   chatBotApiUrl: process.env.EXPO_PUBLIC_CHATBOT_URL,
 
-  applicationName:
-    process.env.EXPO_PUBLIC_APPLICATION_NAME,
+  applicationName: process.env.EXPO_PUBLIC_APPLICATION_NAME,
 
-  applicationVersion:
-    process.env.EXPO_PUBLIC_APPLICATION_VERSION,
+  applicationVersion: process.env.EXPO_PUBLIC_APPLICATION_VERSION,
 
-  mockApi:
-    process.env.EXPO_PUBLIC_MOCK_API,
+  mockApi: process.env.EXPO_PUBLIC_MOCK_API,
 
-  requestTimeoutMs:
-    process.env.EXPO_PUBLIC_API_TIMEOUT_MS,
+  requestTimeoutMs: process.env.EXPO_PUBLIC_API_TIMEOUT_MS,
 });
 
 // ------------------------------------------------------------
@@ -393,9 +358,9 @@ const parsed = envSchema.safeParse({
  */
 if (!parsed.success) {
   throw new Error(
-    '[env] Invalid environment configuration:\n' +
-    formatIssues(parsed.error) +
-    '\nCheck your .env file and .env.example.',
+    "[env] Invalid environment configuration:\n" +
+      formatIssues(parsed.error) +
+      "\nCheck your .env file and .env.example.",
   );
 }
 

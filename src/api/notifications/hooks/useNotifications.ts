@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { notificationsApi } from '../api/notifications.api';
-import type { NotificationsParams } from '../api/notifications.type';
+import type { Notification, NotificationsParams, NotificationsResponse } from '../api/notifications.type';
 import { useAuthStore } from '@/store/authStore';
 import { useNotificationsStore } from '../store/notifications.store';
 
@@ -51,8 +51,46 @@ export function useNotificationUnreadCount() {
 export function useMarkNotificationRead() {
   const queryClient = useQueryClient();
   const markRead = useNotificationsStore((state) => state.markRead);
-  return useMutation({
+  const userId = useAuthStore((state) => state.user?.id ?? 'anonymous');
+  return useMutation<void, Error, string, {
+    lists: [readonly unknown[], NotificationsResponse | undefined][];
+    count: number | undefined;
+    store: { items: Notification[]; total: number; unreadCount: number };
+  }>({
     mutationFn: (id: string) => notificationsApi.markAsRead(id),
+    onMutate: async (id) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.notifications.all });
+      const lists = queryClient.getQueriesData<NotificationsResponse>({ queryKey: [...queryKeys.notifications.all, 'list'] });
+      const countKey = [...queryKeys.notifications.unreadCount(), userId] as const;
+      const count = queryClient.getQueryData<number>(countKey);
+      const store = useNotificationsStore.getState();
+      const target = store.items.find((item) => item.id === id);
+      const wasUnread = Boolean(target && !target.isRead);
+
+      for (const [key, response] of lists) {
+        if (!response?.items) continue;
+        const item = response.items.find((notification) => notification.id === id);
+        if (!item || item.isRead) continue;
+        queryClient.setQueryData<NotificationsResponse>(key, {
+          ...response,
+          items: response.items.map((notification) => notification.id === id ? { ...notification, isRead: true, status: 'READ' } : notification),
+          ...(typeof response.unreadCount === 'number' ? { unreadCount: Math.max(0, response.unreadCount - 1) } : {}),
+        });
+      }
+      if (wasUnread) {
+        if (typeof count === 'number') queryClient.setQueryData(countKey, Math.max(0, count - 1));
+        markRead(id);
+      }
+
+      return { lists, count, store: { items: store.items, total: store.total, unreadCount: store.unreadCount } };
+    },
+    onError: (_error, _id, context) => {
+      if (!context) return;
+      for (const [key, response] of context.lists) queryClient.setQueryData(key, response);
+      const countKey = [...queryKeys.notifications.unreadCount(), userId] as const;
+      queryClient.setQueryData(countKey, context.count);
+      useNotificationsStore.getState().setNotifications({ ...context.store });
+    },
     onSuccess: (_data, id) => {
       markRead(id);
       void queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all });

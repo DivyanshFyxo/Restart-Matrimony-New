@@ -8,6 +8,7 @@ export interface ChatProfile {
   lastName?: string;
   name?: string;
   profilePhoto?: string | null;
+  displayPicture?: string | null;
   [key: string]: unknown;
 }
 
@@ -19,8 +20,19 @@ export interface ChatConversation {
   user?: ChatProfile;
   otherUser?: ChatProfile;
   profile?: ChatProfile;
-  lastMessage?: { id?: string; text?: string; message?: string; createdAt?: string } | string | null;
+  lastMessage?:
+    | {
+        id?: string;
+        text?: string;
+        message?: string;
+        content?: string;
+        createdAt?: string;
+        updatedAt?: string;
+      }
+    | string
+    | null;
   unreadCount?: number;
+  lastMessageAt?: string;
   updatedAt?: string;
   [key: string]: unknown;
 }
@@ -39,7 +51,11 @@ export interface ChatMessageRecord {
 
 export interface ChatPage<T> {
   items: T[];
-  pagination?: { page?: number; limit?: number; total?: number; totalPages?: number };
+  pagination?: {
+    page?: number;
+    limit?: number;
+    total?: number;
+    totalPages?: number;
+  };
   [key: string]: unknown;
 }
-

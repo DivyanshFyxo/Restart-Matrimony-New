@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { interactionsApi } from "@/api/interactions";
 import {
   useProfileById,
+  useReceivedInterests,
   useSaveProfile,
   useSendInterest,
   useUnsaveProfile,
@@ -158,31 +159,64 @@ function toDetailRows(
 }
 
 export default function MemberProfileScreen() {
-  const params = useLocalSearchParams<{ id?: string | string[] }>();
+  const params = useLocalSearchParams<{
+    id?: string | string[];
+    interestId?: string | string[];
+  }>();
   const profileId = Array.isArray(params.id)
     ? (params.id[0] ?? "")
     : (params.id ?? "");
+  const notificationInterestId = Array.isArray(params.interestId)
+    ? (params.interestId[0] ?? "")
+    : (params.interestId ?? "");
 
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors, spacing, radii, ms, width, isDark } = useAppTheme();
 
   const profileQuery = useProfileById(profileId);
+  const receivedInterestsQuery = useReceivedInterests(
+    1,
+    Boolean(profileId),
+    Boolean(notificationInterestId),
+  );
   const sendInterest = useSendInterest();
   const saveProfile = useSaveProfile();
   const unsaveProfile = useUnsaveProfile();
 
   const profile = profileQuery.data;
+  console.log({ profile });
+  const receivedInterest = receivedInterestsQuery.data?.items.find(
+    (interest) =>
+      notificationInterestId
+        ? interest.id === notificationInterestId &&
+          interest.sender?.id === profileId
+        : interest.sender?.id === profileId &&
+          String(interest.status).toLowerCase() === "pending",
+  );
   const viewLogged = useRef(false);
   const [photoIndex, setPhotoIndex] = useState(0);
   const [localSaved, setLocalSaved] = useState<boolean | null>(null);
   const [interestSent, setInterestSent] = useState(false);
 
   const isSaved = localSaved ?? Boolean(profile?.isSaved);
+  const receivedInterestStatus = String(
+    receivedInterest?.status ?? "",
+  ).toUpperCase();
+  const interestStatus = profile?.interestStatus?.toUpperCase();
+  const hasAcceptedInterest =
+    receivedInterestStatus === "ACCEPTED" || interestStatus === "ACCEPTED";
+  const hasReceivedInterest =
+    receivedInterestStatus === "PENDING" ||
+    (!receivedInterest && Boolean(notificationInterestId)) ||
+    interestStatus === "RECEIVED" ||
+    interestStatus === "INTEREST_RECEIVED";
   const hasSentInterest =
     interestSent ||
-    profile?.interestStatus === "PENDING" ||
-    profile?.interestStatus === "ACCEPTED";
+    interestStatus === "SENT" ||
+    interestStatus === "PENDING_SENT" ||
+    hasAcceptedInterest ||
+    (interestStatus === "PENDING" && !hasReceivedInterest);
 
   const photos = useMemo(() => getProfilePhotos(profile ?? {}), [profile]);
 
@@ -230,7 +264,13 @@ export default function MemberProfileScreen() {
   };
 
   const handleSendInterest = () => {
-    if (!profileId || hasSentInterest || sendInterest.isPending) return;
+    if (
+      !profileId ||
+      hasSentInterest ||
+      hasReceivedInterest ||
+      sendInterest.isPending
+    )
+      return;
     sendInterest.mutate(profileId, {
       onSuccess: () => {
         successNotificationHaptic();
@@ -247,12 +287,6 @@ export default function MemberProfileScreen() {
     if (next !== photoIndex) setPhotoIndex(next);
   };
 
-  /**
-   * Floating header.
-   * `overPhoto` = true  -> soft dark fade so buttons stay readable on the photo
-   * `overPhoto` = false -> plain (loading / error screens)
-   * It no longer uses a solid overlay colour, which made the top of the photo look brown.
-   */
   const renderHeader = (overPhoto: boolean) => (
     <View
       pointerEvents="box-none"
@@ -293,7 +327,7 @@ export default function MemberProfileScreen() {
             {/* <IconButton
               icon="ellipsis-vertical-outline"
               tone="glass"
-              iconColor={colors.primary}
+              iconColor={colors.primar
               size={44}
               accessibilityLabel="More options"
               onPress={() => notify("More options coming soon")}
@@ -904,13 +938,19 @@ export default function MemberProfileScreen() {
           <View style={{ flex: 1 }}>
             <Button
               title={
-                hasSentInterest
-                  ? "Interest Sent"
-                  : sendInterest.isPending
-                    ? "Sending…"
-                    : "Send Interest"
+                hasAcceptedInterest
+                  ? "Interest Accepted"
+                  : hasReceivedInterest
+                    ? "Interest Received"
+                    : hasSentInterest
+                      ? "Interest Sent"
+                      : sendInterest.isPending
+                        ? "Sending…"
+                        : "Send Interest"
               }
-              disabled={hasSentInterest}
+              disabled={
+                hasSentInterest || hasReceivedInterest || hasAcceptedInterest
+              }
               loading={sendInterest.isPending}
               onPress={handleSendInterest}
               shape="pill"

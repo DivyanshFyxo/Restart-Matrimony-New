@@ -7,6 +7,8 @@ export interface NotificationItem {
   description: string;
   timestamp: string;
   isRead: boolean;
+  profileId?: string;
+  interestId?: string;
 }
 
 export function getNotificationDay(timestamp: string): string {

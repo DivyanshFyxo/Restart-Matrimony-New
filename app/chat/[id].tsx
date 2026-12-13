@@ -1,75 +1,549 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { router, useLocalSearchParams } from "expo-router";
+import { useQuery } from "@tanstack/react-query";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FlatList,
+  Image,
+  Keyboard,
   KeyboardAvoidingView,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  Platform,
   Pressable,
   StyleSheet,
   TextInput,
   View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { FadeInUp } from 'react-native-reanimated';
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Animated, {
+  FadeIn,
+  FadeInUp,
+  FadeOut,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from "react-native-reanimated";
 
-import { getAvatarPalette, getInitials } from '@/components/messages';
-import { AppText } from '@/components/ui/AppText';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { Skeleton } from '@/components/ui/Skeleton';
-import {useChatMessages} from '@/api/chat/hooks/useChat';
-import {profileFeatureApi} from '@/api/profile/api/profile.api';
-import type {ChatMessage, MessageItem} from '@/components/messages/message.types';
-import { fonts } from '@/theme/tokens';
-import { useAppTheme } from '@/theme/useAppTheme';
+import { getAvatarPalette, getInitials } from "@/components/messages";
+import { AppText } from "@/components/ui/AppText";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { useChatMessages, useConversations } from "@/api/chat/hooks/useChat";
+import { useReadReceipts } from "@/api/chat/hooks/useReadReceipts";
+import { useSendMessage } from "@/api/chat/hooks/useSendMessage";
+import { useSocketMessages } from "@/api/chat/hooks/useSocketMessages";
+import { useTyping } from "@/api/chat/hooks/useTyping";
+import { usePresence } from "@/api/chat/hooks/usePresence";
+import { useSocketStatus } from "@/api/chat/hooks/useSocketStatus";
+import { profileFeatureApi } from "@/api/profile/api/profile.api";
+import type {
+  ChatMessage,
+  MessageItem,
+} from "@/components/messages/message.types";
+import { fonts } from "@/theme/tokens";
+import { useAppTheme } from "@/theme/useAppTheme";
 import { getDisplayName } from "@/utils/format";
 import { navigateBack } from "@/utils/navigation";
-import { lightImpactHaptic, selectionHaptic } from '@/utils/haptic';
-import {useAuthStore} from '@/store/authStore';
-import {notify} from '@/utils/notify';
+import { lightImpactHaptic, selectionHaptic } from "@/utils/haptic";
+import { useAuthStore } from "@/store/authStore";
+import { useProfileStore } from "@/api/profile/store/profile.store";
+import { notify } from "@/utils/notify";
+
+/* -------------------------------------------------------------------------- */
+/* Helpers                                                                    */
+/* -------------------------------------------------------------------------- */
+
+const SCROLL_BUTTON_THRESHOLD = 280;
+const MAX_MESSAGE_LENGTH = 2000;
+
+type ChatRow = ChatMessage & {
+  showDay: boolean;
+  groupedWithPrev: boolean;
+  groupedWithNext: boolean;
+};
+
+const isSameDay = (left: Date, right: Date) =>
+  left.toDateString() === right.toDateString();
+
+function formatDayLabel(date: Date): string {
+  const today = new Date();
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  if (isSameDay(date, today)) return "Today";
+  if (isSameDay(date, yesterday)) return "Yesterday";
+  return date.toLocaleDateString(undefined, {
+    month: "long",
+    day: "numeric",
+    year: date.getFullYear() === today.getFullYear() ? undefined : "numeric",
+  });
+}
+
+function extractRows(response: unknown): unknown[] {
+  if (Array.isArray(response)) return response;
+  if (response && typeof response === "object" && "items" in response) {
+    const items = (response as { items?: unknown }).items;
+    if (Array.isArray(items)) return items;
+  }
+  return [];
+}
+
+function parseMessages(
+  response: unknown,
+  chatId: string,
+  userId?: string | number,
+): ChatMessage[] {
+  const seenIds = new Set<string>();
+  return extractRows(response).flatMap((row, index) => {
+    if (!row || typeof row !== "object") return [];
+    const item = row as Record<string, unknown>;
+    const sender =
+      item.fromUserId ??
+      item.senderId ??
+      item.userId ??
+      (item.sender as Record<string, unknown> | undefined)?.userId ??
+      (item.sender as Record<string, unknown> | undefined)?.id;
+    const text = item.message ?? item.text ?? item.content;
+    if (typeof text !== "string") return [];
+    const date = new Date(String(item.createdAt ?? item.sentAt ?? ""));
+    const validDate = !Number.isNaN(date.getTime());
+    const id = String(item.id ?? item.messageId ?? item._id ?? `${chatId}-${index}`);
+    if (seenIds.has(id)) return [];
+    seenIds.add(id);
+    return [
+      {
+        id,
+        text,
+        time: validDate
+          ? date.toLocaleTimeString(undefined, {
+              hour: "numeric",
+              minute: "2-digit",
+            })
+          : "",
+        dayLabel: validDate ? formatDayLabel(date) : "Earlier",
+        from:
+          userId != null &&
+          String(userId).length > 0 &&
+          sender != null &&
+          String(sender) === String(userId)
+            ? "me"
+            : "them",
+        isRead: item.isRead === true || typeof item.readAt === "string",
+      },
+    ];
+  });
+}
+
+/** Adds grouping info, then reverses the list because the FlatList is inverted (newest first). */
+function buildRows(messages: ChatMessage[]): ChatRow[] {
+  const rows = messages.map<ChatRow>((message, index) => {
+    const prev = messages[index - 1];
+    const next = messages[index + 1];
+    const showDay = !prev || prev.dayLabel !== message.dayLabel;
+    return {
+      ...message,
+      showDay,
+      groupedWithPrev: Boolean(prev) && !showDay && prev!.from === message.from,
+      groupedWithNext:
+        Boolean(next) &&
+        next!.dayLabel === message.dayLabel &&
+        next!.from === message.from,
+    };
+  });
+  return rows.reverse();
+}
+
+/* -------------------------------------------------------------------------- */
+/* Small components                                                           */
+/* -------------------------------------------------------------------------- */
+
+const TypingDot = memo(function TypingDot({
+  delay,
+  color,
+}: {
+  delay: number;
+  color: string;
+}) {
+  const opacity = useSharedValue(0.3);
+
+  useEffect(() => {
+    opacity.value = withDelay(
+      delay,
+      withRepeat(
+        withSequence(
+          withTiming(1, { duration: 380 }),
+          withTiming(0.3, { duration: 380 }),
+        ),
+        -1,
+        false,
+      ),
+    );
+  }, [delay, opacity]);
+
+  const style = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  return (
+    <Animated.View
+      style={[
+        { width: 7, height: 7, borderRadius: 4, backgroundColor: color },
+        style,
+      ]}
+    />
+  );
+});
+
+const TypingBubble = memo(function TypingBubble() {
+  const { colors, spacing, radii, ms } = useAppTheme();
+  return (
+    <Animated.View
+      entering={FadeIn.duration(180)}
+      exiting={FadeOut.duration(120)}
+      style={{
+        flexDirection: "row",
+        paddingHorizontal: spacing.lg,
+        paddingVertical: spacing.xs,
+      }}
+    >
+      <View
+        accessibilityLabel="Typing"
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: ms(4),
+          paddingHorizontal: spacing.md,
+          paddingVertical: ms(13),
+          borderRadius: radii.lg,
+          borderBottomLeftRadius: ms(4),
+          backgroundColor: colors.card,
+          borderWidth: 1,
+          borderColor: colors.cardBorder,
+        }}
+      >
+        <TypingDot delay={0} color={colors.textMuted} />
+        <TypingDot delay={150} color={colors.textMuted} />
+        <TypingDot delay={300} color={colors.textMuted} />
+      </View>
+    </Animated.View>
+  );
+});
+
+const Avatar = memo(function Avatar({
+  name,
+  uri,
+  isOnline,
+  size: sizeValue = 40,
+}: {
+  name: string;
+  uri?: string;
+  isOnline: boolean;
+  size?: number;
+}) {
+  const { colors, ms, isDark } = useAppTheme();
+  const palette = getAvatarPalette(name, isDark);
+  const size = ms(sizeValue);
+
+  return (
+    <View style={{ width: size, height: size }}>
+      {uri ? (
+        <Image
+          source={{ uri }}
+          style={{
+            width: size,
+            height: size,
+            borderRadius: size / 2,
+            backgroundColor: palette.bg,
+          }}
+        />
+      ) : (
+        <View
+          style={{
+            width: size,
+            height: size,
+            borderRadius: size / 2,
+            backgroundColor: palette.bg,
+            borderWidth: 1,
+            borderColor: palette.fg + "55",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <AppText
+            style={{ color: palette.fg, fontSize: ms(13), fontWeight: "600" }}
+          >
+            {getInitials(name)}
+          </AppText>
+        </View>
+      )}
+      {isOnline ? (
+        <View
+          style={{
+            position: "absolute",
+            right: -1,
+            bottom: -1,
+            width: ms(11),
+            height: ms(11),
+            borderRadius: ms(6),
+            backgroundColor: colors.success,
+            borderWidth: 2,
+            borderColor: colors.background,
+          }}
+        />
+      ) : null}
+    </View>
+  );
+});
+
+const MessageBubble = memo(function MessageBubble({
+  item,
+  animate,
+  contactName,
+  contactAvatar,
+}: {
+  item: ChatRow;
+  animate: boolean;
+  contactName: string;
+  contactAvatar?: string;
+}) {
+  const { colors, spacing, radii, ms } = useAppTheme();
+  const mine = item.from === "me";
+  const joinedTop = item.groupedWithPrev;
+  const joinedBottom = item.groupedWithNext;
+  const tight = ms(5);
+
+  return (
+    <View>
+      {item.showDay ? (
+        <View style={{ alignItems: "center", paddingVertical: spacing.md }}>
+          <View
+            style={{
+              paddingHorizontal: spacing.md,
+              paddingVertical: ms(4),
+              borderRadius: radii.lg,
+              backgroundColor: colors.card,
+            }}
+          >
+            <AppText
+              variant="caption"
+              color="textMuted"
+              style={{ fontSize: ms(10), fontWeight: "600" }}
+            >
+              {item.dayLabel ?? "Earlier"}
+            </AppText>
+          </View>
+        </View>
+      ) : null}
+
+      <Animated.View
+        entering={animate ? FadeInUp.duration(220) : undefined}
+        style={{
+          flexDirection: "row",
+          justifyContent: mine ? "flex-end" : "flex-start",
+          alignItems: "flex-end",
+          paddingHorizontal: spacing.lg,
+          paddingTop: joinedTop ? ms(2) : spacing.xs + 2,
+          paddingBottom: joinedBottom ? ms(2) : spacing.xs,
+        }}
+      >
+        {!mine ? (
+          <View
+            style={{
+              width: ms(27),
+              marginRight: ms(6),
+              alignItems: "center",
+            }}
+          >
+            {!joinedBottom ? (
+              <Avatar
+                name={contactName}
+                uri={contactAvatar}
+                isOnline={false}
+                size={25}
+              />
+            ) : null}
+          </View>
+        ) : null}
+        <View
+          style={{
+            maxWidth: "80%",
+            borderRadius: radii.lg,
+            // Connected corners for grouped messages, small "tail" on the last one
+            ...(mine
+              ? {
+                  borderTopRightRadius: joinedTop ? tight : radii.lg,
+                  borderBottomRightRadius: joinedBottom ? tight : ms(4),
+                }
+              : {
+                  borderTopLeftRadius: joinedTop ? tight : radii.lg,
+                  borderBottomLeftRadius: joinedBottom ? tight : ms(4),
+                }),
+            paddingHorizontal: spacing.md,
+            paddingVertical: spacing.sm,
+            backgroundColor: mine ? colors.primary : colors.card,
+            borderWidth: mine ? 0 : 1,
+            borderColor: colors.cardBorder,
+            shadowColor: colors.shadow,
+            shadowOpacity: mine ? 0.14 : 0.06,
+            shadowOffset: { width: 0, height: 3 },
+            shadowRadius: ms(6),
+          }}
+        >
+          <AppText
+            style={{
+              color: mine ? colors.textInverse : colors.text,
+              fontSize: ms(13),
+              lineHeight: ms(19),
+            }}
+          >
+            {item.text}
+          </AppText>
+
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              alignSelf: "flex-end",
+              gap: ms(3),
+              marginTop: ms(3),
+            }}
+          >
+            <AppText
+              variant="caption"
+              style={{
+                fontSize: ms(10),
+                color: mine ? "rgba(255,255,255,0.82)" : colors.textMuted,
+              }}
+            >
+              {item.time}
+            </AppText>
+            {mine ? (
+              <Ionicons
+                name={item.isRead ? "checkmark-done" : "checkmark"}
+                size={ms(13)}
+                color={
+                  item.isRead ? colors.textInverse : "rgba(255,255,255,0.7)"
+                }
+                accessibilityLabel={item.isRead ? "Read" : "Sent"}
+              />
+            ) : null}
+          </View>
+        </View>
+      </Animated.View>
+    </View>
+  );
+});
+
+/* -------------------------------------------------------------------------- */
+/* Screen                                                                     */
+/* -------------------------------------------------------------------------- */
 
 export default function ChatScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const { colors, spacing, radii, ms, isDark, isTablet } = useAppTheme();
+  const params = useLocalSearchParams<{
+    id: string;
+    conversationId?: string | string[];
+  }>();
+  const profileId = Array.isArray(params.id) ? params.id[0] : params.id;
+  const [createdConversationId, setCreatedConversationId] = useState("");
+  const routeConversationId = Array.isArray(params.conversationId)
+    ? params.conversationId[0] ?? ""
+    : params.conversationId ?? "";
+  const needsConversationLookup =
+    !routeConversationId || routeConversationId === profileId;
+  const conversationsQuery = useConversations(
+    { page: 1, limit: 20, unreadOnly: false },
+    needsConversationLookup,
+  );
+  const existingConversation = conversationsQuery.data?.items.find((item) => {
+    const partnerId =
+      item.user?.userId ??
+      item.user?.id ??
+      item.otherUser?.userId ??
+      item.otherUser?.id ??
+      item.profile?.userId ??
+      item.profile?.id ??
+      item.otherUserId ??
+      item.userId;
+    return String(partnerId ?? "") === String(profileId ?? "");
+  });
+  const conversationId =
+    (routeConversationId && routeConversationId !== profileId
+      ? routeConversationId
+      : "") ||
+    createdConversationId ||
+    String(existingConversation?.conversationId ?? existingConversation?.id ?? "");
+  const localConversationId = conversationId || profileId;
+  const { colors, spacing, radii, ms, isTablet } = useAppTheme();
   const insets = useSafeAreaInsets();
-  const userId = useAuthStore((state) => state.user?.id);
+  const authUserId = useAuthStore((state) => state.user?.id);
+  const profileUserId = useProfileStore((state) => state.profile?.id);
+  const userId = authUserId && authUserId !== "undefined" ? authUserId : profileUserId;
 
   const profileQuery = useQuery({
-    queryKey: ['profile', 'by-id', id],
-    queryFn: () => profileFeatureApi.getProfileById(id),
-    enabled: Boolean(id),
+    queryKey: ["profile", "by-id", profileId],
+    queryFn: () => profileFeatureApi.getProfileById(profileId),
+    enabled: Boolean(profileId),
   });
-  const historyQuery = useChatMessages(id, {page: 1, limit: 50});
+  const historyQuery = useChatMessages(conversationId, { page: 1, limit: 50 });
+  useSocketMessages(conversationId);
+  useReadReceipts(conversationId, profileId);
+  const sendMessage = useSendMessage(localConversationId, profileId);
+  const typing = useTyping(localConversationId, profileId);
+  const presence = usePresence(profileId);
+  const socketConnected = useSocketStatus();
+  const startTyping = typing.startTyping;
+  const stopTyping = typing.stopTyping;
+
+  const [draft, setDraft] = useState("");
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const [showScrollDown, setShowScrollDown] = useState(false);
+  const listRef = useRef<FlatList<ChatRow>>(null);
+  const seenIdsRef = useRef<Set<string> | null>(null);
+  const sendLockRef = useRef(false);
+
   const contact = useMemo<MessageItem | undefined>(() => {
     const profile = profileQuery.data;
     if (!profile) return undefined;
     return {
-      id,
+      id: profileId,
       name: getDisplayName(profile),
-      lastMessage: '', timestamp: '', unreadCount: 0,
-      ...(profile.profilePhoto ? {avatarUri: profile.profilePhoto} : {}),
+      lastMessage: "",
+      timestamp: "",
+      unreadCount: 0,
+      isOnline: presence?.isOnline ?? false,
+      ...(profile.profilePhoto ? { avatarUri: profile.profilePhoto } : {}),
     };
-  }, [id, profileQuery.data]);
-  const messages = useMemo<ChatMessage[]>(() => {
-    const response = historyQuery.data;
-    const rows = Array.isArray(response) ? response : response && typeof response === 'object' && 'items' in response && Array.isArray(response.items) ? response.items : [];
-    return rows.flatMap((row, index) => {
-      if (!row || typeof row !== 'object') return [];
-      const item = row as Record<string, unknown>;
-      const sender = item.senderId ?? (item.sender as Record<string, unknown> | undefined)?.id;
-      const text = item.message ?? item.text ?? item.content;
-      if (typeof text !== 'string') return [];
-      const date = new Date(String(item.createdAt ?? item.sentAt ?? ''));
-      return [{
-        id: String(item.id ?? item._id ?? `${id}-${index}`),
-        text,
-        time: Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'}),
-        from: String(sender) === String(userId) ? 'me' : 'them',
-      }];
-    });
-  }, [historyQuery.data, id, userId]);
-  const [draft, setDraft] = useState('');
-  const listRef = useRef<FlatList<ChatMessage>>(null);
+  }, [profileId, presence?.isOnline, profileQuery.data]);
+
+  const rows = useMemo(
+    () => buildRows(parseMessages(historyQuery.data, conversationId, userId)),
+    [historyQuery.data, conversationId, userId],
+  );
+
+  // Remember which messages came with the first load, so only NEW messages animate in.
+  useEffect(() => {
+    if (seenIdsRef.current === null && historyQuery.isSuccess) {
+      seenIdsRef.current = new Set(rows.map((row) => row.id));
+    }
+  }, [historyQuery.isSuccess, rows]);
+
+  // Drop the bottom safe-area padding while the keyboard is open (avoids a gap above the keyboard).
+  useEffect(() => {
+    const showEvent =
+      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent =
+      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const showSub = Keyboard.addListener(showEvent, () =>
+      setKeyboardOpen(true),
+    );
+    const hideSub = Keyboard.addListener(hideEvent, () =>
+      setKeyboardOpen(false),
+    );
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   const goBack = useCallback(() => {
     selectionHaptic();
@@ -78,15 +552,90 @@ export default function ChatScreen() {
 
   const send = useCallback(() => {
     const text = draft.trim();
-    if (!text) return;
+    if (!text || sendLockRef.current || sendMessage.isPending) return;
+    sendLockRef.current = true;
     lightImpactHaptic();
-    notify('Chat is read only for now', 'Messages load from your account. Real-time sending will be connected separately.');
-  }, [draft]);
+    // Clear right away so the input feels instant, and restore the text if sending fails.
+    setDraft("");
+    stopTyping();
+    sendMessage.mutate(text, {
+      onError: (error) => {
+        setDraft((current) => (current ? current : text));
+        notify(
+          "Could not send message",
+          error.message || "Check your connection and try again.",
+        );
+      },
+      onSuccess: (message) => {
+        if (message.conversationId)
+          setCreatedConversationId(String(message.conversationId));
+      },
+      onSettled: () => {
+        sendLockRef.current = false;
+      },
+    });
+  }, [draft, sendMessage, stopTyping]);
+
+  const updateDraft = useCallback(
+    (value: string) => {
+      setDraft(value);
+      if (value.trim()) startTyping();
+      else stopTyping();
+    },
+    [startTyping, stopTyping],
+  );
+
+  const onScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const away = event.nativeEvent.contentOffset.y > SCROLL_BUTTON_THRESHOLD;
+      setShowScrollDown((current) => (current === away ? current : away));
+    },
+    [],
+  );
+
+  const scrollToLatest = useCallback(() => {
+    selectionHaptic();
+    listRef.current?.scrollToOffset({ offset: 0, animated: true });
+  }, []);
+
+  const renderItem = useCallback(
+    ({ item }: { item: ChatRow }) => (
+      <MessageBubble
+        item={item}
+        contactName={contact?.name ?? "Member"}
+        contactAvatar={contact?.avatarUri}
+        animate={
+          seenIdsRef.current !== null && !seenIdsRef.current.has(item.id)
+        }
+      />
+    ),
+    [contact?.avatarUri, contact?.name],
+  );
+
+  const keyExtractor = useCallback((item: ChatRow) => item.id, []);
+
+  const canSend = draft.trim().length > 0 && !sendMessage.isPending;
+
+  /* ----------------------------- Loading state ----------------------------- */
 
   if (profileQuery.isPending) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top + spacing.xl, paddingHorizontal: spacing.lg, gap: spacing.lg }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: colors.background,
+          paddingTop: insets.top + spacing.xl,
+          paddingHorizontal: spacing.lg,
+          gap: spacing.lg,
+        }}
+      >
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: spacing.md,
+          }}
+        >
           <Skeleton width={ms(42)} height={ms(42)} radius={ms(21)} />
           <View style={{ flex: 1, gap: spacing.sm }}>
             <Skeleton width="46%" height={spacing.md} />
@@ -94,19 +643,35 @@ export default function ChatScreen() {
           </View>
         </View>
         <Skeleton width="72%" height={ms(54)} />
-        <Skeleton width="58%" height={ms(48)} style={{ alignSelf: 'flex-end' }} />
+        <Skeleton
+          width="58%"
+          height={ms(48)}
+          style={{ alignSelf: "flex-end" }}
+        />
         <Skeleton width="66%" height={ms(50)} />
       </View>
     );
   }
 
+  /* ------------------------------ Not found state ------------------------------ */
+
   if (!contact) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', backgroundColor: colors.background }}>
+      <View
+        style={{
+          flex: 1,
+          justifyContent: "center",
+          backgroundColor: colors.background,
+        }}
+      >
         <EmptyState
           icon="chatbubbles-outline"
           title="Conversation not found"
-          message={profileQuery.isError ? 'Could not load this profile.' : 'This chat is no longer available.'}
+          message={
+            profileQuery.isError
+              ? "Could not load this profile."
+              : "This chat is no longer available."
+          }
           actionLabel="Back to messages"
           onAction={goBack}
         />
@@ -114,25 +679,69 @@ export default function ChatScreen() {
     );
   }
 
-  const palette = getAvatarPalette(contact.name, isDark);
+  /* ---------------------------- Thread placeholders ---------------------------- */
+
+  // An inverted list also flips its empty component, so flip it back.
+  const flipBack =
+    Platform.OS === "android" ? undefined : { transform: [{ scaleY: -1 }] } as const;
+  const isHistoryLoading =
+    (Boolean(conversationId) && historyQuery.isPending) ||
+    (!conversationId && conversationsQuery.isPending);
+
+  const emptyContent = historyQuery.isError ? (
+    <View style={flipBack}>
+      <EmptyState
+        icon="cloud-offline-outline"
+        title="Could not load messages"
+        message="Check your connection and try again."
+        actionLabel="Try again"
+        onAction={() => void historyQuery.refetch()}
+      />
+    </View>
+  ) : isHistoryLoading ? (
+    <View style={[{ padding: spacing.lg, gap: spacing.md }, flipBack]}>
+      <Skeleton width="68%" height={ms(52)} />
+      <Skeleton width="54%" height={ms(48)} style={{ alignSelf: "flex-end" }} />
+      <Skeleton width="74%" height={ms(52)} />
+    </View>
+  ) : (
+    <View style={flipBack}>
+      <EmptyState
+        icon="chatbubbles-outline"
+        title={`Start a conversation with ${contact.name.split(" ")[0]}`}
+        message="A thoughtful hello is a great start. Visit their profile for something personal to ask about."
+        actionLabel="View profile"
+        onAction={() =>
+          router.push({
+            pathname: "/screen/profile/[id]",
+            params: { id: profileId },
+          })
+        }
+      />
+    </View>
+  );
+
+  /* --------------------------------- Screen --------------------------------- */
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surface }}>
       <View
         style={{
           flex: 1,
-          width: '100%',
+          width: "100%",
           maxWidth: isTablet ? 720 : undefined,
-          alignSelf: 'center',
+          alignSelf: "center",
         }}
       >
-        {/* Chat header */}
-        <View style={{ backgroundColor: colors.background, paddingTop: insets.top }}>
+        {/* Header */}
+        <View
+          style={{ backgroundColor: colors.background, paddingTop: insets.top }}
+        >
           <View
             style={{
               height: ms(60),
-              flexDirection: 'row',
-              alignItems: 'center',
+              flexDirection: "row",
+              alignItems: "center",
               gap: spacing.sm,
               paddingHorizontal: spacing.md,
               borderBottomWidth: StyleSheet.hairlineWidth,
@@ -146,172 +755,209 @@ export default function ChatScreen() {
               onPress={goBack}
               style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
             >
-              <Ionicons name="arrow-back-outline" size={ms(23)} color={colors.text} />
+              <Ionicons
+                name="arrow-back-outline"
+                size={ms(23)}
+                color={colors.text}
+              />
             </Pressable>
 
-            <View
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`View ${contact.name}'s profile`}
+              onPress={() =>
+                router.push({
+                  pathname: "/screen/profile/[id]",
+                  params: { id: profileId },
+                })
+              }
               style={{
-                width: ms(38),
-                height: ms(38),
-                borderRadius: ms(19),
-                backgroundColor: palette.bg,
-                borderWidth: 1,
-                borderColor: palette.fg + '55',
-                alignItems: 'center',
-                justifyContent: 'center',
+                flex: 1,
+                minWidth: 0,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: spacing.sm,
               }}
             >
-              <AppText style={{ color: palette.fg, fontSize: ms(13), fontWeight: '600' }}>
-                {getInitials(contact.name)}
-              </AppText>
-            </View>
-
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <AppText
-                variant="bodyMedium"
-                numberOfLines={1}
-                style={{ fontSize: ms(14), fontWeight: '600' }}
-              >
-                {contact.name}
-              </AppText>
-              <AppText
-                variant="caption"
-                color={contact.isOnline ? 'success' : 'textMuted'}
-                numberOfLines={1}
-                style={{ fontSize: ms(10) }}
-              >
-                {contact.isOnline ? 'Online now' : 'Last seen recently'}
-              </AppText>
-            </View>
+              <Avatar
+                name={contact.name}
+                uri={contact.avatarUri}
+                isOnline={Boolean(contact.isOnline)}
+              />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <AppText
+                  variant="bodyMedium"
+                  numberOfLines={1}
+                  style={{ fontSize: ms(14), fontWeight: "600" }}
+                >
+                  {contact.name}
+                </AppText>
+                <AppText
+                  variant="caption"
+                  color={
+                    typing.isOtherTyping || contact.isOnline
+                      ? "success"
+                      : "textMuted"
+                  }
+                  numberOfLines={1}
+                  style={{ fontSize: ms(10) }}
+                >
+                  {typing.isOtherTyping
+                    ? "Typing…"
+                    : contact.isOnline
+                      ? "Online now"
+                      : "Offline"}
+                </AppText>
+              </View>
+            </Pressable>
 
             <Pressable
               hitSlop={8}
               accessibilityRole="button"
               accessibilityLabel={`Call ${contact.name}`}
               onPress={() => lightImpactHaptic()}
-              style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, padding: spacing.xs })}
+              style={({ pressed }) => ({
+                opacity: pressed ? 0.6 : 1,
+                padding: spacing.xs,
+              })}
             >
-              <Ionicons name="call-outline" size={ms(20)} color={colors.primary} />
+              <Ionicons
+                name="call-outline"
+                size={ms(20)}
+                color={colors.primary}
+              />
             </Pressable>
             <Pressable
               hitSlop={8}
               accessibilityRole="button"
               accessibilityLabel={`Video call ${contact.name}`}
               onPress={() => lightImpactHaptic()}
-              style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, padding: spacing.xs })}
+              style={({ pressed }) => ({
+                opacity: pressed ? 0.6 : 1,
+                padding: spacing.xs,
+              })}
             >
-              <Ionicons name="videocam-outline" size={ms(21)} color={colors.primary} />
+              <Ionicons
+                name="videocam-outline"
+                size={ms(21)}
+                color={colors.primary}
+              />
             </Pressable>
           </View>
+
+          {/* Connection banner sits under the header so it never scrolls away */}
+          {!socketConnected ? (
+            <Animated.View
+              entering={FadeIn.duration(200)}
+              exiting={FadeOut.duration(150)}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: spacing.xs,
+                paddingVertical: spacing.xs + 2,
+                backgroundColor: colors.card,
+              }}
+            >
+              <Ionicons
+                name="cloud-offline-outline"
+                size={ms(14)}
+                color={colors.textMuted}
+              />
+              <AppText variant="caption" color="textMuted">
+                Reconnecting… messages may be delayed.
+              </AppText>
+            </Animated.View>
+          ) : null}
         </View>
 
         <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-          {/* Thread */}
-          <FlatList<ChatMessage>
-            ref={listRef}
-            data={messages}
-            keyExtractor={(item) => item.id}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingVertical: spacing.sm, gap: spacing.xs }}
-            onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
-            ListHeaderComponent={
-              <View style={{ alignItems: 'center', paddingVertical: spacing.sm }}>
-                <View
+          {/* Thread: inverted, so the newest message stays at the bottom without manual scrolling */}
+          <View style={{ flex: 1 }}>
+            <FlatList<ChatRow>
+              ref={listRef}
+              inverted
+              data={rows}
+              keyExtractor={keyExtractor}
+              renderItem={renderItem}
+              onScroll={onScroll}
+              scrollEventThrottle={64}
+              showsVerticalScrollIndicator={false}
+              keyboardDismissMode={
+                Platform.OS === "ios" ? "interactive" : "on-drag"
+              }
+              keyboardShouldPersistTaps="handled"
+              maintainVisibleContentPosition={
+                rows.length > 0 ? { minIndexForVisible: 0 } : undefined
+              }
+              initialNumToRender={18}
+              windowSize={9}
+              removeClippedSubviews={Platform.OS === "android"}
+              contentContainerStyle={{
+                paddingVertical: spacing.sm,
+                ...(rows.length === 0
+                  ? { flexGrow: 1, justifyContent: "center" }
+                  : {}),
+              }}
+              // In an inverted list the header renders at the bottom: perfect spot for the typing bubble.
+              ListHeaderComponent={
+                typing.isOtherTyping ? <TypingBubble /> : undefined
+              }
+              ListEmptyComponent={emptyContent}
+            />
+
+            {showScrollDown ? (
+              <Animated.View
+                entering={FadeIn.duration(160)}
+                exiting={FadeOut.duration(120)}
+                style={{
+                  position: "absolute",
+                  right: spacing.lg,
+                  bottom: spacing.md,
+                }}
+              >
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Scroll to latest message"
+                  onPress={scrollToLatest}
                   style={{
-                    paddingHorizontal: spacing.md,
-                    paddingVertical: spacing.xs,
-                    borderRadius: radii.pill,
-                    backgroundColor: colors.primarySoft,
+                    width: ms(38),
+                    height: ms(38),
+                    borderRadius: ms(19),
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: colors.background,
+                    borderWidth: 1,
+                    borderColor: colors.cardBorder,
+                    shadowColor: colors.shadow,
+                    shadowOpacity: 0.18,
+                    shadowOffset: { width: 0, height: 3 },
+                    shadowRadius: ms(6),
+                    elevation: 4,
+                    // opacity: pressed ? 0.75 : 1,
                   }}
                 >
-                  <AppText
-                    variant="caption"
-                    color="primary"
-                    style={{ fontSize: ms(10), fontWeight: '600' }}
-                  >
-                    TODAY
-                  </AppText>
-                </View>
-              </View>
-            }
-            ListEmptyComponent={
-              historyQuery.isError ? (
-                <EmptyState icon="cloud-offline-outline" title="Could not load messages" message="Check your connection and try again." actionLabel="Try again" onAction={() => void historyQuery.refetch()} />
-              ) : historyQuery.isPending ? (
-                <View style={{ padding: spacing.lg, gap: spacing.md }}>
-                  <Skeleton width="68%" height={ms(52)} />
-                  <Skeleton width="54%" height={ms(48)} style={{ alignSelf: 'flex-end' }} />
-                  <Skeleton width="74%" height={ms(52)} />
-                </View>
-              ) : (
-                <EmptyState icon="chatbubbles-outline" title="No messages yet" message="Your conversation history will appear here." />
-              )
-            }
-            renderItem={({ item, index }) => {
-              const mine = item.from === 'me';
-              return (
-                <Animated.View
-                  entering={FadeInUp.delay(Math.min(index, 10) * 25).duration(260)}
-                  style={{
-                    flexDirection: 'row',
-                    justifyContent: mine ? 'flex-end' : 'flex-start',
-                    paddingHorizontal: spacing.lg,
-                    paddingVertical: spacing.xs,
-                  }}
-                >
-                  <View
-                    style={{
-                      maxWidth: ms(262),
-                      borderRadius: radii.lg,
-                      borderBottomRightRadius: mine ? ms(4) : radii.lg,
-                      borderBottomLeftRadius: mine ? radii.lg : ms(4),
-                      paddingHorizontal: spacing.md,
-                      paddingVertical: spacing.sm,
-                      backgroundColor: mine ? colors.primary : colors.card,
-                      borderWidth: mine ? 0 : 1,
-                      borderColor: colors.cardBorder,
-                      shadowColor: colors.shadow,
-                      shadowOpacity: mine ? 0.14 : 0.06,
-                      shadowOffset: { width: 0, height: 3 },
-                      shadowRadius: ms(6),
-                    }}
-                  >
-                    <AppText
-                      style={{
-                        color: mine ? colors.textInverse : colors.text,
-                        fontSize: ms(13),
-                        lineHeight: ms(19),
-                      }}
-                    >
-                      {item.text}
-                    </AppText>
-                    <AppText
-                      variant="caption"
-                      style={{
-                        alignSelf: 'flex-end',
-                        marginTop: ms(3),
-                        fontSize: ms(10),
-                        color: mine ? 'rgba(255,255,255,0.82)' : colors.textMuted,
-                      }}
-                    >
-                      {item.time}
-                      {mine ? '  ✓✓' : ''}
-                    </AppText>
-                  </View>
-                </Animated.View>
-              );
-            }}
-          />
+                  <Ionicons
+                    name="chevron-down"
+                    size={ms(20)}
+                    color={colors.text}
+                  />
+                </Pressable>
+              </Animated.View>
+            ) : null}
+          </View>
 
           {/* Composer */}
           <View
             style={{
-              flexDirection: 'row',
-              alignItems: 'flex-end',
+              flexDirection: "row",
+              alignItems: "flex-end",
               gap: spacing.sm,
               paddingHorizontal: spacing.lg,
               paddingTop: spacing.sm,
-              paddingBottom: insets.bottom + spacing.sm,
+              paddingBottom: keyboardOpen
+                ? spacing.sm
+                : insets.bottom + spacing.sm,
               backgroundColor: colors.background,
               borderTopWidth: StyleSheet.hairlineWidth,
               borderTopColor: colors.border,
@@ -322,49 +968,55 @@ export default function ChatScreen() {
               accessibilityRole="button"
               accessibilityLabel="Attach a file"
               onPress={() => lightImpactHaptic()}
-              style={({ pressed }) => ({
+              style={{
                 width: ms(40),
                 height: ms(40),
                 borderRadius: ms(20),
                 backgroundColor: colors.card,
                 borderWidth: 1,
                 borderColor: colors.cardBorder,
-                alignItems: 'center',
-                justifyContent: 'center',
-                opacity: pressed ? 0.7 : 1,
-              })}
+                alignItems: "center",
+                justifyContent: "center",
+                // opacity: pressed ? 0.7 : 1,
+              }}
             >
-              <Ionicons name="add-outline" size={ms(22)} color={colors.textMuted} />
+              <Ionicons
+                name="add-outline"
+                size={ms(22)}
+                color={colors.textMuted}
+              />
             </Pressable>
 
             <View
               style={{
                 flex: 1,
                 minHeight: ms(40),
-                maxHeight: ms(88),
+                maxHeight: ms(110),
                 borderRadius: radii.lg,
                 backgroundColor: colors.card,
                 borderWidth: 1,
                 borderColor: colors.cardBorder,
                 paddingHorizontal: spacing.md,
-                justifyContent: 'center',
+                justifyContent: "center",
               }}
             >
               <TextInput
                 value={draft}
-                onChangeText={setDraft}
+                onChangeText={updateDraft}
                 placeholder="Type a message…"
                 placeholderTextColor={colors.textMuted}
                 accessibilityLabel="Message text"
+                maxLength={MAX_MESSAGE_LENGTH}
                 multiline
-                returnKeyType="send"
-                onSubmitEditing={send}
+                // Multiline inputs add a new line on "return", so sending happens with the button only.
                 style={{
                   fontFamily: fonts.regular,
                   fontSize: ms(13),
                   color: colors.text,
-                  maxHeight: ms(80),
-                  paddingVertical: spacing.sm,
+                  maxHeight: ms(100),
+                  paddingTop:
+                    Platform.OS === "ios" ? spacing.sm + 1 : spacing.sm,
+                  paddingBottom: spacing.sm,
                 }}
               />
             </View>
@@ -372,22 +1024,23 @@ export default function ChatScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Send message"
-              disabled={draft.trim().length === 0}
+              accessibilityState={{ disabled: !canSend }}
+              disabled={!canSend}
               onPress={send}
-              style={({ pressed }) => ({
+              style={{
                 width: ms(42),
                 height: ms(42),
                 borderRadius: ms(21),
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: draft.trim() ? colors.primary : colors.cardBorder,
-                opacity: pressed ? 0.75 : 1,
-              })}
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: canSend ? colors.primary : colors.cardBorder,
+                // transform: [{ scale: pressed && canSend ? 0.92 : 1 }],
+              }}
             >
               <Ionicons
-                name="send-outline"
-                size={ms(18)}
-                color={draft.trim() ? colors.textInverse : colors.textMuted}
+                name="send"
+                size={ms(17)}
+                color={canSend ? colors.textInverse : colors.textMuted}
               />
             </Pressable>
           </View>

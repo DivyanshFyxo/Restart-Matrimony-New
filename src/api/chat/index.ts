@@ -1,4 +1,10 @@
 export { chatApi } from './api/chat.api';
 export type { ChatConversation, ChatMessageRecord, ChatPage, ChatPageParams, ChatProfile, ConversationsParams } from './api/chat.type';
 export { useChatMessages, useChatStats, useChatUnreadCount, useConversations, useSearchChatMessages, useSearchChatProfiles } from './hooks/useChat';
+export { useDeleteMessage, useEditMessage, useSendMessage } from './hooks/useSendMessage';
+export { useReadReceipts } from './hooks/useReadReceipts';
+export { useSocketMessages } from './hooks/useSocketMessages';
+export { useConversationPresence, usePresence } from './hooks/usePresence';
+export { useSocketStatus } from './hooks/useSocketStatus';
+export { useTyping } from './hooks/useTyping';
 export { useChatStore } from './store/chat.store';

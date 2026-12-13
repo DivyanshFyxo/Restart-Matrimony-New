@@ -13,6 +13,8 @@ export interface Notification {
   title: string;
   body: string;
   isRead: boolean;
+  status?: string;
+  readAt?: string | null;
   createdAt: string;
   data?: Record<string, unknown>;
 }

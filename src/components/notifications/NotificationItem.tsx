@@ -133,7 +133,7 @@ export function NotificationItem({ item, index = 0, onPress }: NotificationItemP
             scale.set(withSpring(1, SPRING));
           }}
           accessibilityRole="button"
-          accessibilityLabel={`${item.name}, ${item.description}${unread ? ', unread' : ''}`}
+          accessibilityLabel={`${item.name}, ${item.description}${unread ? ', unread' : ''}${item.profileId ? ', View profile' : ''}`}
           style={staticStyles.fullWidth}
         >
           <View
@@ -319,6 +319,12 @@ export function NotificationItem({ item, index = 0, onPress }: NotificationItemP
                   {presentation.label}
                 </AppText>
               </View>
+              {item.profileId ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: ms(5), marginTop: ms(5), paddingHorizontal: ms(10), paddingVertical: ms(5), borderRadius: ms(14), backgroundColor: colors.primarySoft }}>
+                  <AppText variant="caption" color="primary" style={{ fontSize: ms(11), fontWeight: '600' }}>View profile</AppText>
+                  <Ionicons name="arrow-forward" size={ms(12)} color={colors.primary} />
+                </View>
+              ) : null}
             </View>
           </View>
         </Pressable>

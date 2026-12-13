@@ -4,7 +4,6 @@ import {
   memo,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -55,7 +54,7 @@ const FadeIn = memo(function FadeIn({
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
 }) {
-  const progress = useRef(new Animated.Value(0)).current;
+  const progress = useMemo(() => new Animated.Value(0), []);
 
   useEffect(() => {
     Animated.timing(progress, {
@@ -100,7 +99,7 @@ const PulseBlock = memo(function PulseBlock({
   radius: number;
 }) {
   const { colors } = useAppTheme();
-  const opacity = useRef(new Animated.Value(0.45)).current;
+  const opacity = useMemo(() => new Animated.Value(0.45), []);
 
   useEffect(() => {
     const loop = Animated.loop(
@@ -154,7 +153,7 @@ const AnimatedBar = memo(function AnimatedBar({
   thumbColor?: string;
 }) {
   const [width, setWidth] = useState(0);
-  const value = useRef(new Animated.Value(0)).current;
+  const value = useMemo(() => new Animated.Value(0), []);
   const thumb = height + 8;
 
   useEffect(() => {

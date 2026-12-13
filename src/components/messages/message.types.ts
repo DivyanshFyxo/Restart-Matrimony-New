@@ -4,6 +4,8 @@ export type MessageTabType = 'all' | 'unread' | 'calls';
 
 export interface MessageItem {
   id: string;
+  /** Backend conversation ID used by history and socket message events. */
+  conversationId?: string;
   avatarUri?: string;
   name: string;
   lastMessage: string;
@@ -16,7 +18,7 @@ export interface MessageItem {
   callDuration?: string;
 }
 
-export type ChatMessage = { id: string; text: string; time: string; from: 'me' | 'them' };
+export type ChatMessage = { id: string; text: string; time: string; dayLabel?: string; from: 'me' | 'them'; isRead?: boolean };
 
 export function getDayLabel(timestamp: string): string {
   return timestamp.split('·')[0]?.trim() || 'Earlier';
