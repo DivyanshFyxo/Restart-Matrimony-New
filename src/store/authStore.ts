@@ -13,6 +13,7 @@ import type {
     AuthSession as BackendAuthSession,
 } from '@/api/auth/api/auth.type';
 import type { User } from '@/schemas/auth';
+import { tokenStorage } from '@/utils/storage';
 
 export type AuthSession = Omit<BackendAuthSession, 'user'> & {
     user: User | null;
@@ -75,6 +76,7 @@ const toUser = (value?: AuthUser | User | null): User | null => {
         name: fullName || 'Member',
         ...('phone' in value && typeof value.phone === 'string' ? { phone: value.phone } : {}),
         ...('mobile' in value && typeof value.mobile === 'string' ? { phone: value.mobile } : {}),
+        ...('phoneNumber' in value && typeof value.phoneNumber === 'string' ? { phone: value.phoneNumber } : {}),
         ...('email' in value && typeof value.email === 'string' ? { email: value.email } : {}),
     };
 };
@@ -90,6 +92,30 @@ export const useAuthStore = create<AuthStoreState>()((set, get) => {
             isReady: true,
         });
 
+    /**
+     * A cold start restores tokens but not the user object. Fetch the profile
+     * once so identity-dependent features (chat bubble ownership, message
+     * participant matching) know who is signed in.
+     */
+    const hydrateUserFromProfile = async (accessToken: string): Promise<void> => {
+        try {
+            const { profileFeatureApi } = await import('@/api/profile/api/profile.api');
+            const profile = await profileFeatureApi.getMyProfile();
+
+            if (get().session.accessToken !== accessToken) return;
+
+            get().setUser({
+                id: profile.id,
+                firstName: profile.firstName,
+                lastName: profile.lastName,
+                email: profile.email,
+                phone: profile.phoneNumber,
+            });
+        } catch {
+            // Keep the valid session; the next profile fetch will retry.
+        }
+    };
+
     return {
         session: emptySession,
         user: null,
@@ -102,17 +128,24 @@ export const useAuthStore = create<AuthStoreState>()((set, get) => {
 
             bootstrapPromise = (async () => {
                 try {
-                    const [accessToken, refreshToken] = await Promise.all([
+                    const [accessToken, refreshToken, cachedUser] = await Promise.all([
                         tokenManager.getAccessToken(),
                         tokenManager.getRefreshToken(),
+                        tokenStorage.readUser(),
                     ]);
 
                     applySession({
-                        user: get().session.user,
+                        user: get().session.user ?? cachedUser,
                         accessToken,
                         refreshToken,
                         isAuthenticated: Boolean(accessToken),
                     });
+
+                    // Older sessions have no cached user; fetch it in the
+                    // background so the splash screen never waits on the network.
+                    if (accessToken && !get().session.user?.id) {
+                        void hydrateUserFromProfile(accessToken);
+                    }
                 } catch {
                     applySession(emptySession);
                 } finally {
@@ -125,7 +158,8 @@ export const useAuthStore = create<AuthStoreState>()((set, get) => {
 
         signIn: async ({ accessToken, refreshToken, user }) => {
             const previousUserId = get().session.user?.id;
-            const nextUserId = user?.id;
+            const normalizedUser = toUser(user);
+            const nextUserId = normalizedUser?.id;
             if (previousUserId && previousUserId !== nextUserId) {
                 queryClient.clear();
                 useServerProfileStore.getState().clearProfile();
@@ -135,8 +169,9 @@ export const useAuthStore = create<AuthStoreState>()((set, get) => {
                 useNotificationsStore.getState().clear();
             }
             await tokenManager.saveTokens({ accessToken, refreshToken });
+            if (normalizedUser) await tokenStorage.saveUser(normalizedUser);
             applySession({
-                user,
+                user: normalizedUser,
                 accessToken,
                 refreshToken,
                 isAuthenticated: true,
@@ -160,6 +195,7 @@ export const useAuthStore = create<AuthStoreState>()((set, get) => {
                 useChatStore.getState().clear();
                 useNotificationsStore.getState().clear();
                 await tokenManager.clearTokens();
+                await tokenStorage.clearUser();
                 applySession(emptySession);
             }
         },
@@ -170,6 +206,7 @@ export const useAuthStore = create<AuthStoreState>()((set, get) => {
                 user,
                 session: { ...state.session, user },
             }));
+            if (user) void tokenStorage.saveUser(user);
         },
 
         initialize: () => get().bootstrap(),

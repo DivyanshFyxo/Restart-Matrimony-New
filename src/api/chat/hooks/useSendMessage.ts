@@ -41,7 +41,7 @@ function withMessage(
     String(item.senderId ?? item.userId ?? "") ===
       String(message.senderId ?? message.userId ?? ""),
   );
-  if (optimisticIndex < 0) return { ...page, items: [...page.items, message] };
+  if (optimisticIndex < 0) return { ...page, items: [message, ...page.items] };
   const items = [...page.items];
   items[optimisticIndex] = message;
   return { ...page, items };
@@ -70,7 +70,7 @@ function reconcilePage(
     }
     return [item];
   });
-  if (!placed) items.push(message);
+  if (!placed) items.unshift(message);
   return { ...page, items };
 }
 

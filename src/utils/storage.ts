@@ -81,6 +81,10 @@ export const tokenStorage = {
     }
   },
 
+  async clearUser(): Promise<void> {
+    await removeItem(USER_KEY);
+  },
+
   async clear(): Promise<void> {
     await Promise.allSettled([
       removeItem(ACCESS_TOKEN_KEY),

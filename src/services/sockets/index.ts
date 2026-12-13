@@ -9,6 +9,11 @@ export {
 } from "./socket.service";
 export { onSocketEvent, registerSocketListeners } from "./socket.listeners";
 export { logSocketEvent } from "./socket.logger";
+export type {
+  SocketDirection,
+  SocketLogHandle,
+  SocketLogMeta,
+} from "./socket.logger";
 export { useSocketEvents } from "./useSocketEvents";
 export type {
   ClientToServerEvents,

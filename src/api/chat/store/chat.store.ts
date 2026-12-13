@@ -49,7 +49,7 @@ export const useChatStore = create<ChatState>((set) => ({
     );
     const next = [...current];
     if (optimisticIndex >= 0) next[optimisticIndex] = message;
-    else next.push(message);
+    else next.unshift(message);
     return { messagesByConversation: { ...state.messagesByConversation, [conversationId]: next } };
   }),
   reconcileMessage: (conversationId, optimisticId, message) => set((state) => {
@@ -71,7 +71,7 @@ export const useChatStore = create<ChatState>((set) => ({
       }
       return [item];
     });
-    if (!placed) next.push(message);
+    if (!placed) next.unshift(message);
     return { messagesByConversation: { ...state.messagesByConversation, [conversationId]: next } };
   }),
   updateMessage: (conversationId, messageId, patch) => set((state) => ({

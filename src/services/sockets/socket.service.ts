@@ -57,14 +57,22 @@ export function connectSocket(token: string): AppSocket {
       reconnectionDelay: 1000,
       reconnectionDelayMax: 5000,
     });
-    socket.onAny((event, ...args) => logSocketEvent('INCOMING', String(event), args));
+    socket.onAny((event, ...args) => {
+      const payload = args.length === 1 ? args[0] : args;
+      logSocketEvent('INCOMING', String(event), payload);
+    });
     socket.on('connect', () => {
       setConnectionState(true);
       logSocketEvent('CONNECTION', 'connect', { socketId: socket?.id });
     });
     socket.on('disconnect', (reason) => {
       setConnectionState(false);
-      logSocketEvent('CONNECTION', 'disconnect', { reason });
+      // `io client disconnect` means this app closed the socket on purpose
+      // (sign-out, token change, app reload). It is expected, not a failure,
+      // so it should not show up as a dropped connection in the logs.
+      if (reason !== 'io client disconnect') {
+        logSocketEvent('CONNECTION', 'disconnect', { reason });
+      }
       if (reason === 'io server disconnect') {
         socket?.io.reconnection(false);
         void useAuthStore.getState().logout();
@@ -108,14 +116,23 @@ export function emitSocketEvent<K extends keyof ClientToServerEvents>(
   const activeSocket = socket;
   if (!activeSocket?.connected)
     throw new Error("You are offline. Reconnect and try again.");
-  logSocketEvent("OUTGOING", String(event), payload);
+  const request = logSocketEvent("OUTGOING", String(event), payload);
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => {
+      logSocketEvent(
+        "ACK",
+        String(event),
+        { success: false, message: "Timed out waiting for the server acknowledgement." },
+        { requestId: request.id, durationMs: Date.now() - request.startedAt },
+      );
       reject(new Error("The server did not acknowledge this event."));
     }, 15_000);
     const acknowledge = (response: SocketAck<unknown>) => {
       clearTimeout(timeout);
-      logSocketEvent("ACK", String(event), response);
+      logSocketEvent("ACK", String(event), response, {
+        requestId: request.id,
+        durationMs: Date.now() - request.startedAt,
+      });
       if (!response?.success) {
         reject(new Error(response?.message ?? "The socket event failed."));
         return;
@@ -130,13 +147,23 @@ export function emitSocketEvent<K extends keyof ClientToServerEvents>(
   });
 }
 
-/** Close the socket and drop listeners when the authenticated session ends. */
+/**
+ * Close the socket and drop listeners when the authenticated session ends.
+ *
+ * This is an intentional shutdown, so it is not logged as a disconnect. Only
+ * unexpected drops (server disconnect, network loss, ping timeout) are logged
+ * by the `disconnect` handler.
+ */
 export function disconnectSocket(): void {
   if (!socket) return;
-  logSocketEvent('CONNECTION', 'disconnect', { reason: 'session-ended' });
-  setConnectionState(false);
-  socket.removeAllListeners();
-  socket.disconnect();
+
+  const closedSocket = socket;
+
   socket = null;
   activeToken = null;
+  setConnectionState(false);
+
+  // Detach first so `disconnect()` cannot re-enter the lifecycle handlers.
+  closedSocket.removeAllListeners();
+  closedSocket.disconnect();
 }

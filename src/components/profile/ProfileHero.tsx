@@ -17,9 +17,9 @@ import { useAppTheme } from "@/theme/useAppTheme";
 export type ProfileHeroProps = {
   name: string;
   age?: number;
-  location?: string;
-  occupation?: string;
-  maritalStatus?: string;
+  phone?: string;
+  email?: string;
+  gender?: string;
   /** 0–100 profile completion, shown as a pill. */
   completion: number;
   kycVerified: boolean;
@@ -77,9 +77,8 @@ function HeroPill({ icon, label }: { icon: IconName; label: string }) {
 export function ProfileHero({
   name,
   age,
-  location,
-  occupation,
-  maritalStatus,
+  gender,
+
   completion,
   kycVerified,
   photos,
@@ -259,8 +258,16 @@ export function ProfileHero({
               letterSpacing: -0.3,
             }}
           >
+            {gender ? (
+              <Ionicons
+                name={gender === "Male" ? "male" : "female"}
+                size={ms(13)}
+                color="rgba(255,255,255,0.78)"
+              />
+            ) : null}
             {name}
             {age ? `, ${age}` : ""}
+            <Ionicons name="pencil-outline" size={ms(13)} color="#fff" />
           </AppText>
 
           {kycVerified && (
@@ -281,35 +288,6 @@ export function ProfileHero({
           )}
         </View>
 
-        {/* Location / occupation */}
-        {(location || occupation) && (
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: ms(6),
-            }}
-          >
-            <Ionicons
-              name={location ? "location-outline" : "briefcase-outline"}
-              size={ms(13)}
-              color="rgba(255,255,255,0.78)"
-            />
-            <AppText
-              numberOfLines={1}
-              style={{
-                flexShrink: 1,
-                fontFamily: "Poppins_400Regular",
-                fontSize: ms(13),
-                lineHeight: ms(19),
-                color: "rgba(255,255,255,0.88)",
-              }}
-            >
-              {[location, occupation].filter(Boolean).join(" · ")}
-            </AppText>
-          </View>
-        )}
-
         {/* Pills */}
         <View
           style={{
@@ -319,9 +297,6 @@ export function ProfileHero({
             marginTop: ms(2),
           }}
         >
-          {maritalStatus ? (
-            <HeroPill icon="diamond-outline" label={maritalStatus} />
-          ) : null}
           {completion > 0 ? (
             <HeroPill icon="ribbon-outline" label={`${completion}% complete`} />
           ) : null}

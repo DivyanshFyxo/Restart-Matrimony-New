@@ -58,13 +58,11 @@ export const chatApi = {
   },
 
   async messages(
-    conversationId: string,
+    userId: string,
     params: ChatPageParams = {},
   ): Promise<ChatPage<ChatMessageRecord>> {
     const { data } = await apiClient.get<unknown>(
-      API_ENDPOINTS.CHAT.CONVERSATION_MESSAGES(
-        encodeURIComponent(conversationId),
-      ),
+      API_ENDPOINTS.CHAT.CONVERSATION_MESSAGES(encodeURIComponent(userId)),
       {
         params: { page: 1, limit: 50, ...params },
       },

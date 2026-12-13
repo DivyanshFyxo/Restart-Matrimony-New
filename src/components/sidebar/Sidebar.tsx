@@ -1,31 +1,46 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import Constants from "expo-constants";
 import { LinearGradient } from "expo-linear-gradient";
-import { router, type Href } from "expo-router";
-import { useCallback, useEffect } from "react";
-import { Modal, Pressable, ScrollView, View } from "react-native";
+import { router, usePathname, type Href } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import { Alert, Modal, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
   interpolate,
+  runOnJS,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
 
+import { Logo } from "@/components/brand/Logo";
 import { AppText } from "@/components/ui/AppText";
 import { useAuthStore } from "@/store/authStore";
 import { useSideNavStore } from "@/store/sideNavStore";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { selectionHaptic } from "@/utils/haptic";
+import { comingSoon } from "@/utils/notify";
 
 import { SidebarMenuItem } from "./SidebarMenuItem";
 import { SidebarPressable } from "./SidebarPressable";
 import { SidebarProfileCard } from "./SidebarProfileCard";
 import { SIDEBAR_MENU_GROUPS, type SidebarMenuId } from "./menu";
-import { Logo } from "@/components/brand/Logo";
 
-/** 1 = full screen (like Figma). Use 0.88 for a partial drawer with the dim background visible. */
 const DRAWER_WIDTH_RATIO = 1;
+const OPEN_MS = 260;
+const CLOSE_MS = 200;
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+const APP_VERSION = Constants.expoConfig?.version;
+
+/** Route prefixes for each drawer section, so re-tapping a section is a no-op. */
+const SECTION_PATHS: Partial<Record<SidebarMenuId, string[]>> = {
+  kyc: ["/settings/kyc"],
+  help: ["/settings/help", "/settings/helpAndSupport"],
+  rate: ["/settings/rate"],
+};
 
 /** Slide-in drawer rendered once in the root layout and opened from any header. */
 export function Sidebar() {
@@ -38,16 +53,41 @@ export function Sidebar() {
   const setActiveMenu = useSideNavStore((state) => state.setActiveMenu);
   const logout = useAuthStore((state) => state.logout);
 
+  const pathname = usePathname();
+
+  // Once the user leaves the settings area, stop highlighting the last row.
+  // Otherwise the drawer still marks KYC/Help as "current" after going Home.
+  useEffect(() => {
+    if (!pathname.startsWith("/settings/")) setActiveMenu(null);
+  }, [pathname, setActiveMenu]);
+
   const drawerWidth =
     DRAWER_WIDTH_RATIO >= 1
       ? width
       : Math.min(width * DRAWER_WIDTH_RATIO, ms(340));
+
   const slide = useSharedValue(0);
   const scrim = useSharedValue(0);
 
+  // Keep the Modal mounted until the close animation has finished,
+  // otherwise the drawer disappears instantly instead of sliding out.
+  const [mounted, setMounted] = useState(open);
+
   useEffect(() => {
-    slide.set(withTiming(open ? 1 : 0, { duration: open ? 260 : 200 }));
-    scrim.set(withTiming(open ? 1 : 0, { duration: open ? 220 : 180 }));
+    if (open) {
+      // The native Modal must be mounted before its slide-in can run.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setMounted(true);
+      slide.set(withTiming(1, { duration: OPEN_MS }));
+      scrim.set(withTiming(1, { duration: OPEN_MS - 40 }));
+    } else {
+      scrim.set(withTiming(0, { duration: CLOSE_MS - 20 }));
+      slide.set(
+        withTiming(0, { duration: CLOSE_MS }, (finished) => {
+          if (finished) runOnJS(setMounted)(false);
+        }),
+      );
+    }
   }, [open, scrim, slide]);
 
   const slideStyle = useAnimatedStyle(() => ({
@@ -59,30 +99,56 @@ export function Sidebar() {
 
   const navigate = useCallback(
     (href: Href, menuId?: SidebarMenuId) => {
+      selectionHaptic();
       closeSideNav();
       if (menuId) setActiveMenu(menuId);
+
+      // Re-tapping the section you are already in should just close the
+      // drawer, not stack a second copy that makes Back look broken.
+      const sections = menuId ? SECTION_PATHS[menuId] : undefined;
+      const inSection = sections?.some(
+        (section) => pathname === section || pathname.startsWith(`${section}/`),
+      );
+      if (inSection) return;
+
+      // The profile card points at the current tab; don't duplicate it either.
+      const target = typeof href === "string" ? href.split("?")[0] : href.pathname;
+      if (target === pathname) return;
+
       router.push(href);
     },
-    [closeSideNav, setActiveMenu],
+    [closeSideNav, pathname, setActiveMenu],
   );
 
-  const handleLogout = () => {
+  const handleLogout = useCallback(() => {
     selectionHaptic();
-    closeSideNav();
-    void logout();
-  };
+    Alert.alert("Log out?", "You will need to sign in again to continue.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Log out",
+        style: "destructive",
+        onPress: () => {
+          closeSideNav();
+          void logout();
+        },
+      },
+    ]);
+  }, [closeSideNav, logout]);
 
   return (
     <Modal
-      visible={open}
+      visible={mounted}
       transparent
       animationType="none"
       statusBarTranslucent
       onRequestClose={closeSideNav}
     >
-      <View style={{ flex: 1 }}>
-        {/* Scrim */}
-        <Animated.View
+      <View style={{ flex: 1 }} accessibilityViewIsModal>
+        {/* Scrim: dims the app and closes the drawer when tapped */}
+        <AnimatedPressable
+          accessibilityRole="button"
+          accessibilityLabel="Close menu"
+          onPress={closeSideNav}
           style={[
             {
               position: "absolute",
@@ -94,12 +160,6 @@ export function Sidebar() {
             },
             scrimStyle,
           ]}
-        />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Close menu"
-          onPress={closeSideNav}
-          style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
         />
 
         {/* Drawer panel */}
@@ -122,7 +182,7 @@ export function Sidebar() {
             slideStyle,
           ]}
         >
-          {/* Top bar: brand heart + close */}
+          {/* Top bar: brand + close */}
           <View
             style={{
               flexDirection: "row",
@@ -133,6 +193,8 @@ export function Sidebar() {
             }}
           >
             <View
+              accessibilityRole="image"
+              accessibilityLabel="Restart Matrimony"
               style={{
                 width: ms(42),
                 height: ms(42),
@@ -170,13 +232,16 @@ export function Sidebar() {
             contentContainerStyle={{ paddingBottom: spacing.lg }}
           >
             {/* Profile card */}
-            <SidebarProfileCard onPress={() => navigate("/settings/account")} />
+            <SidebarProfileCard onPress={() => navigate("/profile")} />
 
             {/* Premium banner */}
             <SidebarPressable
               accessibilityRole="button"
               accessibilityLabel="Upgrade your plan"
-              onPress={() => navigate("/home")}
+              onPress={() => {
+                selectionHaptic();
+                comingSoon("Upgrade your plan");
+              }}
               style={{
                 marginHorizontal: spacing.lg,
                 marginTop: spacing.md,
@@ -240,6 +305,7 @@ export function Sidebar() {
                 <AppText
                   variant="caption"
                   color="textMuted"
+                  accessibilityRole="header"
                   style={{
                     paddingHorizontal: spacing.lg + spacing.md,
                     paddingBottom: spacing.xs,
@@ -272,6 +338,7 @@ export function Sidebar() {
               paddingBottom: insets.bottom + spacing.md,
               borderTopWidth: 1,
               borderTopColor: colors.cardBorder,
+              gap: spacing.sm,
             }}
           >
             <SidebarPressable
@@ -300,6 +367,16 @@ export function Sidebar() {
                 Logout
               </AppText>
             </SidebarPressable>
+
+            {APP_VERSION ? (
+              <AppText
+                variant="caption"
+                color="textMuted"
+                style={{ textAlign: "center" }}
+              >
+                Restart Matrimony v{APP_VERSION}
+              </AppText>
+            ) : null}
           </View>
         </Animated.View>
       </View>

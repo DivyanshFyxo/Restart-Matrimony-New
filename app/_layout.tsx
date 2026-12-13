@@ -82,7 +82,6 @@ function RootNavigator() {
           <Stack.Protected guard={isLoggedIn} redirectTo={hasOnboarded ? '/welcome' : '/intro'}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="chat/[id]" options={{ headerShown: false }} />
-            <Stack.Screen name="edit-profile" options={{ headerShown: false }} />
             <Stack.Screen name="screen/profile/[id]" options={{ headerShown: false, animation: 'slide_from_right' }} />
             <Stack.Screen name="screen/home/recent-activity" options={{ headerShown: false, animation: 'slide_from_right' }} />
             <Stack.Screen name="settings" />

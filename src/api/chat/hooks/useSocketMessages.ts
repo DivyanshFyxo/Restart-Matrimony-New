@@ -31,7 +31,8 @@ function upsertMessage(page: ChatPage<ChatMessageRecord> | undefined, message: C
     items[replacementIndex] = message;
     return { ...page, items };
   }
-  return { ...page, items: [...page.items, message] };
+  // Newest-first to match the inverted list, which renders index 0 at the bottom.
+  return { ...page, items: [message, ...page.items] };
 }
 
 export function useSocketMessages(conversationId: string, page = 1, limit = 50) {

@@ -70,8 +70,8 @@ export const API_ENDPOINTS = {
   CHAT: {
     BASE: `${USER}/chat`,
     CONVERSATIONS: `${USER}/chat/conversations`,
-    CONVERSATION_MESSAGES: (conversationId: string) =>
-      `${USER}/chat/conversations/${conversationId}/messages`,
+    CONVERSATION_MESSAGES: (userId: string) =>
+      `${USER}/chat/conversations/${userId}/messages`,
     UNREAD_COUNT: `${USER}/chat/unread-count`,
     SEARCH_MESSAGES: `${USER}/chat/messages/search`,
     STATS: `${USER}/chat/stats`,

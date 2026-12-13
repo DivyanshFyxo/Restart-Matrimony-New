@@ -10,9 +10,7 @@ import {
 import * as ImagePicker from "expo-image-picker";
 import { Ionicons } from "@expo/vector-icons";
 
-import {
-  SettingsScreen,
-} from "@/components/sidebar/screens";
+import { SettingsScreen } from "@/components/sidebar/screens";
 
 import { AppText, Input, Button } from "@/components/ui";
 import { useAppTheme } from "@/theme/useAppTheme";
@@ -95,7 +93,6 @@ function extractMediaId(response: unknown): string | null {
   const id = data.mediaId ?? data.media_id ?? data.id;
   return typeof id === "string" && id.length > 0 ? id : null;
 }
-
 const validatePan = (v: string) => /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(v);
 const validateAadhaar = (v: string) => /^\d{12}$/.test(v.replace(/\D/g, ""));
 const getErrorMessage = (e: unknown, fb: string) =>
@@ -391,21 +388,21 @@ export default function KycScreen() {
     );
   };
 
-const DocumentUploadCard = ({
-  title,
-  subtitle,
-  uri,
-  mediaId,
-  uploadKey,
-  onPress,
-}: {
-  title: string;
-  subtitle: string;
-  uri: string | null;
-  mediaId: string | null;
-  uploadKey: string;
-  onPress: () => void;
-}) => {
+  const DocumentUploadCard = ({
+    title,
+    subtitle,
+    uri,
+    mediaId,
+    uploadKey,
+    onPress,
+  }: {
+    title: string;
+    subtitle: string;
+    uri: string | null;
+    mediaId: string | null;
+    uploadKey: string;
+    onPress: () => void;
+  }) => {
     const isUploading = uploading === uploadKey;
     const uploaded = !!mediaId;
 
@@ -861,131 +858,8 @@ const DocumentUploadCard = ({
         </View>
       </View>
 
-      {/* Journey overview */}
-      <View
-        style={{
-          gap: spacing.md,
-          marginTop: spacing.md,
-          padding: spacing.lg,
-          borderRadius: radii.xl,
-          backgroundColor: colors.card,
-          borderWidth: 1,
-          borderColor: colors.cardBorder,
-        }}
-      >
-        <View
-          style={{
-            flexDirection: "row",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
-          <AppText variant="bodyMedium" style={{ fontWeight: "700" }}>
-            Verification Journey
-          </AppText>
-          <AppText variant="caption" color="textMuted">
-            {completedSteps} of {STEPS.length} done
-          </AppText>
-        </View>
-
-        {STEPS.map((step, index) => {
-          const status = getStepStatus(step.key);
-          const done = status === "Done";
-          const ready = status === "Ready";
-          const isLast = index === STEPS.length - 1;
-
-          return (
-            <View
-              key={step.key}
-              style={{ flexDirection: "row", gap: spacing.md }}
-            >
-              {/* Timeline rail */}
-              <View style={{ alignItems: "center", width: ms(34) }}>
-                <View
-                  style={{
-                    width: ms(34),
-                    height: ms(34),
-                    borderRadius: radii.pill,
-                    justifyContent: "center",
-                    alignItems: "center",
-                    backgroundColor: done
-                      ? colors.success
-                      : ready
-                        ? colors.primary + "15"
-                        : colors.surface,
-                    borderWidth: 1.5,
-                    borderColor: done
-                      ? colors.success
-                      : ready
-                        ? colors.primary
-                        : colors.border,
-                  }}
-                >
-                  {done ? (
-                    <Ionicons name="checkmark" size={ms(16)} color="#FFF" />
-                  ) : (
-                    <AppText
-                      style={{
-                        fontSize: ms(12),
-                        fontWeight: "700",
-                        color: ready ? colors.primary : colors.textMuted,
-                      }}
-                    >
-                      {index + 1}
-                    </AppText>
-                  )}
-                </View>
-                {!isLast && (
-                  <View
-                    style={{
-                      flex: 1,
-                      width: 2,
-                      minHeight: ms(20),
-                      backgroundColor: done
-                        ? colors.success + "60"
-                        : colors.border,
-                      marginVertical: 4,
-                    }}
-                  />
-                )}
-              </View>
-
-              {/* Content */}
-              <View
-                style={{
-                  flex: 1,
-                  gap: 4,
-                  paddingBottom: isLast ? 0 : spacing.sm,
-                }}
-              >
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: spacing.sm,
-                  }}
-                >
-                  <AppText variant="bodyMedium" style={{ fontWeight: "600" }}>
-                    {step.label}
-                  </AppText>
-                  <StatusPill status={status} />
-                </View>
-                <AppText variant="caption" color="textMuted">
-                  {done
-                    ? "Verified successfully"
-                    : ready
-                      ? "Ready for verification"
-                      : step.description}
-                </AppText>
-              </View>
-            </View>
-          );
-        })}
-      </View>
-
       {/* Step forms */}
-      {STEPS.map((step) => {
+      {STEPS?.map((step) => {
         const status = getStepStatus(step.key);
         const done = status === "Done";
 

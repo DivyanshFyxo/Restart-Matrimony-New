@@ -85,6 +85,10 @@ const maskSensitiveValues = (
 };
 
 const formatValue = (value: unknown): string => {
+  if (value === undefined || value === null) {
+    return '(none)';
+  }
+
   try {
     const serialized = JSON.stringify(
       maskSensitiveValues(value),
@@ -150,16 +154,21 @@ const resolveUrl = (
   }
 
   const requestUrl = config.url ?? '';
-  const baseUrl = config.baseURL;
+  const baseUrl = config.baseURL?.replace(/\/+$/, '');
   const isAbsoluteUrl = /^[a-z][a-z\d+\-.]*:\/\//i.test(
     requestUrl,
   );
 
+  // Match Axios' own URL joining. `new URL('/path', baseUrl)` would drop a
+  // version prefix such as `/api/v1`, which made logged URLs misleading.
+  const fullUrl = isAbsoluteUrl
+    ? requestUrl
+    : baseUrl
+      ? `${baseUrl}/${requestUrl.replace(/^\/+/, '')}`
+      : requestUrl;
+
   try {
-    const url = new URL(
-      requestUrl,
-      baseUrl ?? 'http://logger.local',
-    );
+    const url = new URL(fullUrl, 'http://logger.local');
 
     appendQueryParams(url, config.params);
 
@@ -248,8 +257,12 @@ export const logApiResponse = (
     | undefined;
   const { id, screen, duration } = getLogIdentity(config);
 
+  const status = [String(response.status), response.statusText?.trim()]
+    .filter(Boolean)
+    .join(' ');
+
   printApiBlock(
-    `API RESPONSE ${id} ${response.status} ${response.statusText} (${duration})`,
+    `API RESPONSE ${id} ${status} (${duration})`,
     [
       `Screen  : ${screen}`,
       `Method  : ${resolveMethod(config)}`,

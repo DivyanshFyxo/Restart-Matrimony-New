@@ -56,6 +56,7 @@ export function useConversations(params: ConversationsParams = {}, enabled = tru
 export function useChatMessages(
   conversationId: string,
   params: ChatPageParams = {},
+  recipientUserId?: string,
 ) {
   const userId = useAuthStore((state) => state.user?.id ?? "anonymous");
   const setMessages = useChatStore((state) => state.setMessages);
@@ -72,7 +73,12 @@ export function useChatMessages(
       setLoading(true);
       setError(null);
       try {
-        const response = await chatApi.messages(conversationId, params);
+        // The messages endpoint is addressed by the other participant's user id,
+        // not by the conversation id returned in each message.
+        const response = await chatApi.messages(
+          recipientUserId || conversationId,
+          params,
+        );
         if (useAuthStore.getState().user?.id === userId)
           setMessages(conversationId, response.items);
         return response;

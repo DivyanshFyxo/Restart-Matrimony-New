@@ -111,6 +111,9 @@ export default function ProfileScreen() {
         label,
       }))
     : [];
+  const gender = server?.gender;
+  const phone = server?.phoneNumber;
+  const email = server?.email;
 
   const locationText = [city, state].filter(Boolean).join(", ") || city;
 
@@ -359,9 +362,9 @@ export default function ProfileScreen() {
         <ProfileHero
           name={name}
           age={age}
-          location={locationText}
-          occupation={occupation}
-          maritalStatus={maritalStatus}
+          gender={gender}
+          phone={phone}
+          email={email}
           completion={completion}
           kycVerified={kycVerified}
           photos={photos}
