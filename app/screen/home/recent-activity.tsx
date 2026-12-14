@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { RefreshControl, View } from "react-native";
 import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -13,21 +13,12 @@ import { useHomeFeed } from "@/hooks/queries/useHomeFeed";
 import { useHomeActions } from "@/hooks/useHomeActions";
 import type { ProfileSummary } from "@/schemas/home";
 import { useAppTheme } from "@/theme/useAppTheme";
-import { selectionHaptic } from "@/utils/haptic";
 import { navigateBack } from "@/utils/navigation";
 import { calculateCardWidth } from "@/utils/layout";
 
 const COLUMNS = 2;
 
 type FilterId = "ALL" | "LIKE" | "VIEW" | "SAVE" | "INTEREST";
-
-const FILTERS: { id: FilterId; label: string }[] = [
-  { id: "ALL", label: "All" },
-  { id: "LIKE", label: "Likes" },
-  { id: "VIEW", label: "Views" },
-  { id: "SAVE", label: "Saved" },
-  { id: "INTEREST", label: "Interests" },
-];
 
 function matchesFilter(profile: ProfileSummary, filter: FilterId) {
   const type = profile.interactionType ?? "";
@@ -44,7 +35,7 @@ function matchesFilter(profile: ProfileSummary, filter: FilterId) {
 }
 
 export default function RecentActivityScreen() {
-  const { colors, spacing, radii, ms, isDark, width } = useAppTheme();
+  const { colors, spacing, radii, ms, width } = useAppTheme();
   const insets = useSafeAreaInsets();
 
   const actions = useHomeActions();
@@ -63,38 +54,10 @@ export default function RecentActivityScreen() {
 
   const cardHeight = Math.round(cardWidth * 1.28);
 
-  const interactions = data?.recentInteractions ?? [];
-
-  const counts = useMemo(() => {
-    const result: Record<FilterId, number> = {
-      ALL: interactions.length,
-      LIKE: 0,
-      VIEW: 0,
-      SAVE: 0,
-      INTEREST: 0,
-    };
-
-    interactions.forEach((item) => {
-      switch (item.interactionType) {
-        case "LIKE":
-          result.LIKE++;
-          break;
-        case "VIEW":
-          result.VIEW++;
-          break;
-        case "SAVE":
-          result.SAVE++;
-          break;
-        case "INTEREST_SENT":
-        case "INTEREST_RECEIVED":
-        case "INTEREST_ACCEPTED":
-          result.INTEREST++;
-          break;
-      }
-    });
-
-    return result;
-  }, [interactions]);
+  const interactions = useMemo(
+    () => data?.recentInteractions ?? [],
+    [data?.recentInteractions],
+  );
 
   const filtered = useMemo(
     () => interactions.filter((item) => matchesFilter(item, activeFilter)),
@@ -102,11 +65,6 @@ export default function RecentActivityScreen() {
   );
 
   const goBack = () => navigateBack(router);
-
-  const handleFilter = (filter: FilterId) => {
-    selectionHaptic();
-    setActiveFilter(filter);
-  };
 
   // Header
   const header = (

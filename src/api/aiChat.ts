@@ -1,6 +1,7 @@
 import { extractApiData } from '@/api/client/apiResponse';
 import { chatbotClient as _chatbotClient } from '@/api/client/client';
 import { API_ENDPOINTS } from '@/api/client/endpoints';
+import { useAuthStore } from '@/store/authStore';
 
 function getClient() {
   if (!_chatbotClient) throw new Error('AI chatbot service is not configured');
@@ -66,6 +67,24 @@ export interface RestartMeterAssessment {
   readinessLevel?: string;
 }
 
+export interface CompatibilityDimension {
+  compatibilityScore: number;
+  userAScore: number;
+  userBScore: number;
+  weight: number;
+  growthAreas?: string[];
+  considerations?: string[];
+}
+
+export interface RestartMeterCompatibilityResult {
+  userAId: string;
+  userBId: string;
+  overallScore: number;
+  compatibilityTier: string;
+  dimensionalBreakdown: Record<string, CompatibilityDimension>;
+  calculatedAt?: string;
+}
+
 export interface AiProfileSummary {
   summary: string;
   traits?: string[];
@@ -121,8 +140,29 @@ export const aiChatApi = {
   },
 
   async getRestartMeterScore(): Promise<RestartMeterAssessment> {
-    const response = await getClient().get<unknown>(API_ENDPOINTS.AI.RESTART_METER_SCORE);
+    // The score route is POST-only on the chatbot service (GET returns 404).
+    // Body userId is the target profile; for the signed-in user's own meter
+    // it is their own id (omitted when unknown — the token identifies them).
+    const userId = useAuthStore.getState().user?.id;
+    const response = await getClient().post<unknown>(API_ENDPOINTS.AI.RESTART_METER_SCORE, {
+      ...(userId ? { userId } : {}),
+      forceRecompute: false,
+      dummyProfiles: false,
+    });
     return extractApiData(response.data) as RestartMeterAssessment;
+  },
+
+  /** Compatibility score between the signed-in user and `userId`. */
+  async getCompatibilityScore(
+    userId: string,
+    forceRecompute = false,
+  ): Promise<RestartMeterCompatibilityResult> {
+    const response = await getClient().post<unknown>(API_ENDPOINTS.AI.RESTART_METER_SCORE, {
+      userId,
+      forceRecompute,
+      dummyProfiles: false,
+    });
+    return extractApiData(response.data) as RestartMeterCompatibilityResult;
   },
 
   async getProfileSummary(regenerate = false): Promise<AiProfileSummary> {

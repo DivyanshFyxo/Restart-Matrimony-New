@@ -221,6 +221,7 @@ export interface RestartMeterScore {
   assessmentCompleted: boolean;
   lastAssessedAt?: string;
   breakdown?: Record<string, number>;
+  summary?: string;
 }
 
 // ─── Paginated wrapper ────────────────────────────────────────────────────────

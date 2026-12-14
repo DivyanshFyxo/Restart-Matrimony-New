@@ -183,7 +183,14 @@ export default function MessagesScreen() {
         ),
       );
       if (!normalizedQuery) return conversationMatches;
-      return [...conversationMatches, ...profileSearchResults];
+      // Search also returns people already in the conversation list
+      // (the API's "messaged" group) — drop those duplicates, the
+      // conversation row (with its real conversationId) wins.
+      const existingIds = new Set(conversationMatches.map((item) => item.id));
+      return [
+        ...conversationMatches,
+        ...profileSearchResults.filter((item) => !existingIds.has(item.id)),
+      ];
     },
     [conversationsWithPresence, normalizedQuery, profileSearchResults],
   );

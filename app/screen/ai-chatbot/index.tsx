@@ -777,8 +777,14 @@ export default function AiChatbotScreen() {
   }, [startSession]);
 
   useEffect(() => {
-    void connect();
-    // Start the session once when the screen opens.
+    // Start the session once when the screen opens (`connectFailed` starts false).
+    void startSession("english").catch(() => {
+      setConnectFailed(true);
+      notify(
+        "Could not connect",
+        "Please check your connection and try again.",
+      );
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

@@ -1,9 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Animated,
   KeyboardAvoidingView,
   Platform,
@@ -52,7 +51,9 @@ export function EditProfileShell({
   children,
 }: EditProfileShellProps) {
   const t = useAppTheme();
-  const scale = useRef(new Animated.Value(1)).current;
+  // Stable Animated.Value via lazy state initializer: reading
+  // `useRef(...).current` during render trips the React Compiler.
+  const [scale] = useState(() => new Animated.Value(1));
   const canGoBack = stepIndex > 0;
   const isLastStep = stepIndex + 1 === totalSteps;
 

@@ -62,9 +62,13 @@ export function useChatMessages(
   const setMessages = useChatStore((state) => state.setMessages);
   const setLoading = useChatStore((state) => state.setLoading);
   const setError = useChatStore((state) => state.setError);
+  // No conversation yet (e.g. opened from search results): the endpoint is
+  // addressed by recipient user id, so load/key by that instead of staying
+  // disabled forever on an empty conversationId.
+  const effectiveConversationId = conversationId || recipientUserId || "";
   return useQuery({
     queryKey: chatMessagesQueryKey(
-      conversationId,
+      effectiveConversationId,
       params.page ?? 1,
       params.limit ?? 50,
       userId,
@@ -80,7 +84,7 @@ export function useChatMessages(
           params,
         );
         if (useAuthStore.getState().user?.id === userId)
-          setMessages(conversationId, response.items);
+          setMessages(effectiveConversationId, response.items);
         return response;
       } catch (error) {
         if (useAuthStore.getState().user?.id === userId) {
@@ -93,7 +97,7 @@ export function useChatMessages(
         if (useAuthStore.getState().user?.id === userId) setLoading(false);
       }
     },
-    enabled: Boolean(conversationId),
+    enabled: Boolean(effectiveConversationId),
     staleTime: 0,
   });
 }
@@ -152,6 +156,7 @@ export function useSearchChatProfiles(
       userId,
     ],
     queryFn: () => chatApi.searchProfiles(keyword, params),
-    enabled: keyword.trim().length > 0,
+    // API requires at least 2 characters — don't fire (and 400) below that.
+    enabled: keyword.trim().length >= 2,
   });
 }

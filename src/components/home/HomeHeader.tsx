@@ -14,13 +14,9 @@ type HomeHeaderProps = {
 
 export function HomeHeader({
   onMenuPress,
-  notificationCount = 0,
-  onNotificationPress,
 }: HomeHeaderProps) {
-  const { colors, spacing, ms, radii, shadows } = useAppTheme();
+  const { colors, spacing, ms, shadows } = useAppTheme();
   const insets = useSafeAreaInsets();
-
-  const hasNotifications = notificationCount > 0;
 
   return (
     <View

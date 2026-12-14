@@ -46,4 +46,8 @@ export const queryKeys = {
     sent: (page?: number) => [...queryKeys.interests.all, 'sent', page ?? 1] as const,
     received: (page?: number) => [...queryKeys.interests.all, 'received', page ?? 1] as const,
   },
+  compatibility: {
+    all: ['compatibility'] as const,
+    byUser: (userId: string) => ['compatibility', userId] as const,
+  },
 };

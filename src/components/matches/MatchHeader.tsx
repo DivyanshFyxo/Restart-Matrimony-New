@@ -1,19 +1,17 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Logo } from "@/components/brand/Logo";
 import { AppText } from "@/components/ui/AppText";
 import { useAppTheme } from "@/theme/useAppTheme";
-import { lightImpactHaptic } from "@/utils/haptic";
 
 type MatchHeaderProps = {
   count: number;
   onFilterPress?: () => void;
 };
 
-export function MatchHeader({ count, onFilterPress }: MatchHeaderProps) {
-  const { colors, spacing, radii, ms } = useAppTheme();
+export function MatchHeader({ count }: MatchHeaderProps) {
+  const { colors, spacing, ms } = useAppTheme();
   const insets = useSafeAreaInsets();
 
   return (

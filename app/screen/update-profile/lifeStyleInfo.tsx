@@ -4,7 +4,6 @@ import { router } from "expo-router";
 
 import { useDropdownOptions } from "@/api/dropdown/useDropdown";
 import { useMyProfile, useUpdateProfile } from "@/api/profile/hooks/useProfile";
-import { CustomInput } from "@/components/ui/CustomInput";
 import { SelectField } from "@/components/ui/SelectField";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { successNotificationHaptic } from "@/utils/haptic";

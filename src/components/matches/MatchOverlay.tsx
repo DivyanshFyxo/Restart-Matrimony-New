@@ -10,12 +10,21 @@ import { lightImpactHaptic } from '@/utils/haptic';
 
 type MatchOverlayProps = {
   profile: MatchProfile;
+  /** Restart-meter compatibility with this profile, when already fetched. */
+  compatibilityPercent?: number;
   onKeepSwiping: () => void;
   onMessages: () => void;
+  onViewCompatibility?: () => void;
 };
 
 /** Celebration shown after a right swipe, with a shortcut into messages. */
-export function MatchOverlay({ profile, onKeepSwiping, onMessages }: MatchOverlayProps) {
+export function MatchOverlay({
+  profile,
+  compatibilityPercent,
+  onKeepSwiping,
+  onMessages,
+  onViewCompatibility,
+}: MatchOverlayProps) {
   const { colors, spacing, radii, ms } = useAppTheme();
 
   return (
@@ -73,6 +82,26 @@ export function MatchOverlay({ profile, onKeepSwiping, onMessages }: MatchOverla
           You liked {profile.name}. Say hello and start something real.
         </AppText>
 
+        {compatibilityPercent !== undefined ? (
+          <View
+            accessibilityLabel={`Compatibility ${compatibilityPercent}%`}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: spacing.xs,
+              paddingHorizontal: spacing.md,
+              paddingVertical: spacing.xs,
+              borderRadius: radii.pill,
+              backgroundColor: colors.primarySoft,
+            }}
+          >
+            <Ionicons name="pulse" size={ms(14)} color={colors.primary} />
+            <AppText variant="captionMedium" style={{ fontSize: ms(12), fontWeight: '700', color: colors.primary }}>
+              {compatibilityPercent}% Compatible
+            </AppText>
+          </View>
+        ) : null}
+
         {/* Profile snapshot */}
         <View
           style={{
@@ -116,6 +145,14 @@ export function MatchOverlay({ profile, onKeepSwiping, onMessages }: MatchOverla
 
         <View style={{ width: '100%', marginTop: spacing.sm, gap: spacing.xs }}>
           <Button title="Go to Messages" size="md" onPress={onMessages} />
+          {onViewCompatibility ? (
+            <Button
+              title="View Compatibility"
+              variant="outline"
+              size="md"
+              onPress={onViewCompatibility}
+            />
+          ) : null}
           <Pressable
             accessibilityRole="button"
             onPress={() => {

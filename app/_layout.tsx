@@ -108,6 +108,7 @@ function RootNavigator() {
             <Stack.Screen name="screen/update-profile/careerLocationInfo" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
             <Stack.Screen name="screen/update-profile/FamilyInfo" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
             <Stack.Screen name="screen/ai-chatbot" options={{ headerShown: false, animation: 'fade' }} />
+            <Stack.Screen name="screen/restart-meter" options={{ headerShown: false, animation: 'slide_from_right' }} />
             <Stack.Screen name="screen/saved-profiles" options={{ headerShown: false, animation: 'slide_from_right' }} />
             <Stack.Screen name="screen/liked-profiles" options={{ headerShown: false, animation: 'slide_from_right' }} />
             <Stack.Screen name="screen/favorites" options={{ headerShown: false, animation: 'slide_from_right' }} />

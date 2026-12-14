@@ -110,10 +110,28 @@ export const chatApi = {
     keyword: string,
     params: { page?: number; limit?: number } = {},
   ) {
+    const trimmed = keyword.trim();
+    // API rejects keywords shorter than 2 characters with 400.
+    if (trimmed.length < 2) return { items: [] as ChatProfile[] };
     const { data } = await apiClient.get<unknown>(
       API_ENDPOINTS.CHAT.SEARCH_PROFILES,
-      { params: { keyword, ...params } },
+      { params: { keyword: trimmed, ...params } },
     );
-    return asPage<ChatProfile>(extractApiData<unknown>(data));
+    const extracted = extractApiData<unknown>(data);
+    // Grouped shape: { messaged: [...], notMessaged: [...], pagination } —
+    // asPage() only understands items-shaped payloads, so merge the groups
+    // (people already messaged first) into a single items list.
+    if (extracted && typeof extracted === "object" && !Array.isArray(extracted)) {
+      const raw = extracted as Record<string, unknown>;
+      if (Array.isArray(raw.messaged) || Array.isArray(raw.notMessaged)) {
+        const messaged = Array.isArray(raw.messaged) ? raw.messaged : [];
+        const notMessaged = Array.isArray(raw.notMessaged) ? raw.notMessaged : [];
+        return {
+          ...raw,
+          items: [...messaged, ...notMessaged] as ChatProfile[],
+        };
+      }
+    }
+    return asPage<ChatProfile>(extracted);
   },
 };

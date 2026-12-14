@@ -1,9 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import { type ReactNode, useCallback, useEffect, useRef } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Animated,
   BackHandler,
   Keyboard,
@@ -51,8 +50,7 @@ export function UpdateProfileShell({
   children,
 }: UpdateProfileShellProps) {
   const t = useAppTheme();
-  // eslint-disable-next-line react-hooks/refs
-  const scale = useRef(new Animated.Value(1)).current;
+  const [scale] = useState(() => new Animated.Value(1));
 
   const blocked = nextLoading || submitDisabled;
 

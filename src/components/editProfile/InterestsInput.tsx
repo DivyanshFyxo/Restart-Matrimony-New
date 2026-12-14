@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   Animated,
   Pressable,
@@ -25,17 +25,6 @@ type InterestsInputProps = {
   suggestions?: string[];
 };
 
-const DEFAULT_SUGGESTIONS = [
-  "Travel",
-  "Music",
-  "Cooking",
-  "Reading",
-  "Fitness",
-  "Movies",
-  "Photography",
-  "Yoga",
-];
-
 const normalize = (text: string) => text.trim().replace(/\s+/g, " ");
 const sameInterest = (a: string, b: string) =>
   normalize(a).toLocaleLowerCase() === normalize(b).toLocaleLowerCase();
@@ -51,16 +40,17 @@ export function InterestsInput({
   placeholder = "Add an interest",
   helperText,
   maxCount,
-  suggestions = DEFAULT_SUGGESTIONS,
 }: InterestsInputProps) {
   const t = useAppTheme();
   const field = useFieldColors();
   const [draft, setDraft] = useState("");
   const [focused, setFocused] = useState(false);
 
-  // Animated ring for the add button when a valid token is present
-  const addScale = useRef(new Animated.Value(1)).current;
-  const addPulse = useRef(new Animated.Value(0)).current;
+  // Animated ring for the add button when a valid token is present.
+  // Lazy useState initializers keep stable instances without reading refs
+  // during render (React Compiler rejects `useRef(...).current` here).
+  const [addScale] = useState(() => new Animated.Value(1));
+  const [addPulse] = useState(() => new Animated.Value(0));
   const inputRef = useRef<TextInputInstance>(null);
 
   const styles = useThemedStyles((th) => ({
@@ -134,14 +124,6 @@ export function InterestsInput({
   const trimmed = normalize(draft);
   const isDuplicate = value.some((item) => sameInterest(item, trimmed));
   const canAdd = trimmed.length > 0 && !isDuplicate && !atMax;
-
-  const visibleSuggestions = useMemo(
-    () =>
-      suggestions
-        .filter((s) => !value.some((item) => sameInterest(item, s)))
-        .slice(0, 6),
-    [suggestions, value],
-  );
 
   const addItems = (rawItems: string[]) => {
     const additions: string[] = [];

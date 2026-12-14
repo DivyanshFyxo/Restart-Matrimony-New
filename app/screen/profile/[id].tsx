@@ -245,7 +245,7 @@ export default function MemberProfileScreen() {
 
   const goBack = () => {
     navigateBack(router);
-  };``
+  };
 
   const handleToggleSave = () => {
     if (!profileId || saveProfile.isPending || unsaveProfile.isPending) return;

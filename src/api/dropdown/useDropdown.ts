@@ -9,7 +9,7 @@ export const dropdownKeys = {
     byKey: (key: string) => [...dropdownKeys.all, 'by-key', key] as const,
 };
 
-export function useDropdownOptions<const T extends string[]>(keys: T): Record<T[number], ChoiceOption[]>;
+export function useDropdownOptions<const T extends readonly string[]>(keys: T): Record<T[number], ChoiceOption[]>;
 export function useDropdownOptions(key: string | undefined): ChoiceOption[];
 export function useDropdownOptions(
     keyOrKeys: string | string[] | undefined,

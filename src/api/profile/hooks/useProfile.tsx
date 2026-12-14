@@ -7,7 +7,7 @@ import {
 
 import { queryKeys } from "@/hooks/queries/queryKeys";
 import { useAuthStore } from "@/store/authStore";
-import { aiChatApi } from "@/api/aiChat";
+import { aiChatApi, type RestartMeterCompatibilityResult } from "@/api/aiChat";
 
 import { profileFeatureApi } from "../api/profile.api";
 import type {
@@ -117,22 +117,35 @@ export function useRestartMeter() {
   return useQuery<RestartMeterScore, Error>({
     queryKey: queryKeys.matches.restartMeter(),
     queryFn: async () => {
-      const result = await aiChatApi.getRestartMeterScore();
+      const result = await aiChatApi.getAssessment();
+      const computedLevel =
+        result.percentage >= 70
+          ? "high"
+          : result.percentage >= 40
+            ? "medium"
+            : "low";
       return {
         score: result.percentage,
         level:
-          result.percentage >= 70
-            ? "high"
-            : result.percentage >= 40
-              ? "medium"
-              : "low",
+          (result.readinessLevel as "low" | "medium" | "high") ?? computedLevel,
         assessmentCompleted: true,
         breakdown: result.dimensions,
+        summary: result.summary,
       };
     },
     staleTime: 1000 * 60 * 15,
     // New users get a 404 until they complete the assessment; retrying adds nothing.
     retry: false,
+  });
+}
+
+export function useCompatibilityScore(userId?: string) {
+  return useQuery<RestartMeterCompatibilityResult, Error>({
+    queryKey: queryKeys.compatibility.byUser(userId ?? ""),
+    queryFn: () => aiChatApi.getCompatibilityScore(userId ?? ""),
+    enabled: Boolean(userId),
+    staleTime: 1000 * 60 * 10,
+    retry: 1,
   });
 }
 

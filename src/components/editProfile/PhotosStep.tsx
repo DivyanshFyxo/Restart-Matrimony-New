@@ -21,15 +21,6 @@ type PhotosStepProps = {
 const MAX_PHOTOS = 6;
 const COLUMNS = 3;
 
-const TIPS: { icon: string; text: string }[] = [
-  { icon: "happy-outline", text: "Show your face clearly in the main photo" },
-  { icon: "sunny-outline", text: "Use natural light and a plain background" },
-  {
-    icon: "person-outline",
-    text: "Keep solo photos first, group photos later",
-  },
-];
-
 export function PhotosStep({
   photos,
   profilePhoto,
