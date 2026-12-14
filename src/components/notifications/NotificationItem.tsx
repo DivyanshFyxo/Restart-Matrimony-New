@@ -18,6 +18,7 @@ import {
 } from '@/components/notifications/notification.types';
 import { useAppTheme } from '@/theme/useAppTheme';
 import { lightImpactHaptic } from '@/utils/haptic';
+import { profileImageSource } from '@/utils/image';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -71,17 +72,6 @@ function getPresentation(
         label: 'Update',
       };
   }
-}
-
-function getInitials(name: string) {
-  return name
-    .trim()
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part.charAt(0))
-    .join('')
-    .toUpperCase();
 }
 
 type NotificationItemProps = {
@@ -196,25 +186,12 @@ export function NotificationItem({ item, index = 0, onPress }: NotificationItemP
                       overflow: 'hidden',
                     }}
                   >
-                    {item.avatarUri ? (
-                      <Image
-                        source={item.avatarUri}
-                        contentFit="cover"
-                        transition={180}
-                        style={StyleSheet.absoluteFill}
-                      />
-                    ) : (
-                      <AppText
-                        variant="bodyMedium"
-                        style={{
-                          color: presentation.tint,
-                          fontSize: ms(16),
-                          fontWeight: '600',
-                        }}
-                      >
-                        {getInitials(item.name)}
-                      </AppText>
-                    )}
+                    <Image
+                      source={profileImageSource(item.avatarUri)}
+                      contentFit="cover"
+                      transition={180}
+                      style={StyleSheet.absoluteFill}
+                    />
                   </View>
 
                   {/* Type badge */}

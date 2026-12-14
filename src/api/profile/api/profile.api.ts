@@ -26,6 +26,14 @@ function toProfileSummary(raw: Record<string, unknown>): ProfileSummary {
     id: (raw.userId as string | undefined) ?? (raw.id as string | undefined) ?? (raw._id as string | undefined) ?? '',
     name: joined || ((raw.name as string | undefined) ?? 'User'),
     age: raw.age as number | undefined,
+    gender: typeof raw.gender === 'string' ? raw.gender : undefined,
+    zodiac: titleCase(
+      typeof raw.zodiac === 'string'
+        ? raw.zodiac
+        : typeof raw.starSign === 'string'
+          ? raw.starSign
+          : undefined,
+    ),
     city: raw.city as string | undefined,
     occupation: (raw.occupation as string | undefined) ?? (raw.profession as string | undefined),
     profilePhoto: typeof photoRaw === 'string' && photoRaw ? photoRaw : undefined,
@@ -39,6 +47,7 @@ function toProfileSummary(raw: Record<string, unknown>): ProfileSummary {
     religion: raw.religion as string | undefined,
     maritalStatus: raw.maritalStatus as string | undefined,
     completeness: raw.completeness as number | undefined,
+    interestStatus: typeof raw.interestStatus === 'string' ? raw.interestStatus.toUpperCase() : undefined,
   };
 }
 

@@ -240,12 +240,16 @@ export type ProfileDetailItem = {
   icon: IconName;
   label: string;
   value: string;
+  /** Full-width row for long values such as "About family". */
+  wide?: boolean;
 };
 
 const DetailCell = memo(function DetailCell({
   item,
+  wide = false,
 }: {
   item: ProfileDetailItem;
+  wide?: boolean;
 }) {
   const t = useAppTheme();
   const styles = useThemedStyles((th) => ({
@@ -254,6 +258,9 @@ const DetailCell = memo(function DetailCell({
       flexDirection: "row",
       alignItems: "center",
       gap: th.spacing.sm + 1,
+    },
+    cellWide: {
+      alignItems: "flex-start",
     },
     iconBox: {
       width: th.ms(32),
@@ -272,13 +279,14 @@ const DetailCell = memo(function DetailCell({
     value: {
       fontFamily: "Poppins_500Medium",
       fontSize: th.fs(13),
+      lineHeight: Math.round(th.fs(13) * 1.35),
       color: th.colors.text,
     },
   }));
 
   return (
     <View
-      style={styles.cell}
+      style={[styles.cell, wide && styles.cellWide]}
       accessible
       accessibilityLabel={`${item.label}: ${item.value}`}
     >
@@ -299,7 +307,7 @@ const DetailCell = memo(function DetailCell({
         </AppText>
         <AppText
           style={styles.value}
-          numberOfLines={2}
+          numberOfLines={wide ? undefined : 2}
           maxFontSizeMultiplier={t.maxFontScale}
         >
           {item.value}
@@ -319,9 +327,14 @@ export const ProfileDetailsCard = memo(function ProfileDetailsCard({
   items,
   onEdit,
 }: ProfileDetailsCardProps) {
+  // Wide items get their own row; everything else fills a two-column grid.
   const rows: ProfileDetailItem[][] = [];
-  for (let index = 0; index < items.length; index += 2) {
-    rows.push(items.slice(index, index + 2));
+  for (const item of items) {
+    const lastRow = rows[rows.length - 1];
+    const canFillLastRow =
+      !item.wide && lastRow && lastRow.length === 1 && !lastRow[0]?.wide;
+    if (canFillLastRow) lastRow.push(item);
+    else rows.push([item]);
   }
 
   const styles = useThemedStyles((th) => ({
@@ -367,9 +380,9 @@ export const ProfileDetailsCard = memo(function ProfileDetailsCard({
               style={[styles.row, index > 0 && styles.rowDivider]}
             >
               {row.map((item) => (
-                <DetailCell key={item.label} item={item} />
+                <DetailCell key={item.label} item={item} wide={item.wide} />
               ))}
-              {row.length === 1 && <View style={{ flex: 1 }} />}
+              {row.length === 1 && !row[0]?.wide && <View style={{ flex: 1 }} />}
             </View>
           ))}
         </View>

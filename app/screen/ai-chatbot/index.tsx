@@ -737,6 +737,7 @@ export default function AiChatbotScreen() {
   const insets = useSafeAreaInsets();
   const { colors } = useAppTheme();
   const setPendingChatbot = useChatbotStore((s) => s.setPendingChatbot);
+  const setSessionId = useChatbotStore((s) => s.setSessionId);
   const accent = colors.accent;
 
   const [inputText, setInputText] = useState("");
@@ -745,6 +746,7 @@ export default function AiChatbotScreen() {
   const {
     messages,
     listRef,
+    sessionId: aiSessionId,
     currentQuestion,
     progress,
     isComplete,
@@ -754,6 +756,12 @@ export default function AiChatbotScreen() {
     submitAnswer,
     skipQuestion,
   } = useAiChat();
+
+  // Persist the sessionId to storage the first time it is set so the app can
+  // resume or check completion status after a cold restart.
+  useEffect(() => {
+    if (aiSessionId) setSessionId(aiSessionId);
+  }, [aiSessionId, setSessionId]);
 
   const connect = useCallback(async () => {
     setConnectFailed(false);
@@ -946,10 +954,10 @@ export default function AiChatbotScreen() {
                 </>
               ) : (
                 <>
-                  <ActivityIndicator color={accent} />
-                  <AppText style={{ color: colors.textMuted }}>
+                  {/* <ActivityIndicator color={accent} /> */}
+                  {/* <AppText style={{ color: colors.textMuted }}>
                     Connecting to Restart AI…
-                  </AppText>
+                  </AppText> */}
                 </>
               )}
             </View>

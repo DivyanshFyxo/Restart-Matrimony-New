@@ -19,6 +19,7 @@ import {
 } from '@/components/messages/message.types';
 import { useAppTheme } from '@/theme/useAppTheme';
 import { lightImpactHaptic } from '@/utils/haptic';
+import { profileImageSource } from '@/utils/image';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -163,21 +164,12 @@ function Avatar({
           borderColor: isUnread ? colors.primary : colors.cardBorder,
         }}
       >
-        {item.avatarUri ? (
-          <Image
-            source={item.avatarUri}
-            contentFit="cover"
-            transition={180}
-            style={StyleSheet.absoluteFill}
-          />
-        ) : (
-          <AppText
-            variant="bodyMedium"
-            style={{ color: palette.fg, fontSize: ms(17), fontWeight: '600' }}
-          >
-            {getInitials(item.name)}
-          </AppText>
-        )}
+        <Image
+          source={profileImageSource(item.avatarUri)}
+          contentFit="cover"
+          transition={180}
+          style={StyleSheet.absoluteFill}
+        />
       </View>
 
       {call ? (

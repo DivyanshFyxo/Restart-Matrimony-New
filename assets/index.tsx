@@ -11,7 +11,9 @@ import profileActiveIcon from "./icons/tab-icons/profile-active.svg";
 
 import LikeIcon from "./icons/like-icon.svg";
 import DislikeIcon from "./icons/dislike-icon.svg";
+import EmptyProfile from "./images/profile-placeholder.png";
 export {
+  EmptyProfile,
   LikeIcon,
   DislikeIcon,
   homeIcon,

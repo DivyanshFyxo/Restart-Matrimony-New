@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
-import { RefreshControl, View } from 'react-native';
+import { RefreshControl, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { FavoriteCard } from '@/components/profile/FavoriteCard';
+import { FavoriteCard, FAVORITE_CARD_RATIO } from '@/components/profile/FavoriteCard';
 import { AppText } from '@/components/ui/AppText';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { IconButton } from '@/components/ui/IconButton';
@@ -19,7 +19,7 @@ import { comingSoon } from '@/utils/notify';
 const COLUMNS = 2;
 
 export default function FavoritesScreen() {
-  const { colors, spacing, width, scale } = useAppTheme();
+  const { colors, spacing, width } = useAppTheme();
   const insets = useSafeAreaInsets();
   const actions = useHomeActions();
   const { data, isPending, isError, refetch, isRefetching } = useFavorites();
@@ -45,10 +45,16 @@ export default function FavoritesScreen() {
         alignItems: 'center',
         gap: spacing.xs,
         backgroundColor: colors.background,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: colors.cardBorder,
       }}
     >
       <IconButton icon="chevron-back" tone="ghost" accessibilityLabel="Go back" onPress={goBack} />
-      <AppText variant="h3" accessibilityRole="header" style={{ flex: 1 }}>
+      <AppText
+        variant="h3"
+        accessibilityRole="header"
+        style={{ flex: 1, fontFamily: 'Poppins_700Bold' }}
+      >
         Favorite
       </AppText>
       <IconButton icon="ellipsis-horizontal" tone="ghost" accessibilityLabel="More options" onPress={() => comingSoon('Favourite options')} />
@@ -61,7 +67,12 @@ export default function FavoritesScreen() {
         {header}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap, paddingHorizontal: spacing.lg }}>
           {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton key={i} width={cardWidth} height={scale(214)} />
+            <Skeleton
+              key={i}
+              width={cardWidth}
+              height={cardWidth * FAVORITE_CARD_RATIO}
+              radius={16}
+            />
           ))}
         </View>
       </View>
@@ -83,7 +94,13 @@ export default function FavoritesScreen() {
         }
         renderItem={({ item, index }) => (
           <Animated.View entering={FadeIn.delay(Math.min(index, 6) * 60)}>
-            <FavoriteCard profile={item} width={cardWidth} onPress={actions.openProfile} onToggleFavorite={toggleFavorite} />
+            <FavoriteCard
+              profile={item}
+              width={cardWidth}
+              active
+              onPress={actions.openProfile}
+              onToggleFavorite={toggleFavorite}
+            />
           </Animated.View>
         )}
         ListEmptyComponent={

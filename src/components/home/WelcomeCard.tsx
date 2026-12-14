@@ -5,33 +5,26 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { AppText } from "@/components/ui/AppText";
 import type { HomeUser } from "@/schemas/home";
 import { useAppTheme } from "@/theme/useAppTheme";
-import { toImageSource } from "@/utils/image";
+import { profileImageSource } from "@/utils/image";
 
 type WelcomeCardProps = {
   user: HomeUser;
   matchCount: number;
   interactionCount: number;
   onEdit: () => void;
-  onFavorites: () => void;
+  onLikedProfiles: () => void;
   onShareProfile: () => void;
 };
 
 export function WelcomeCard({
   user,
   onEdit,
-  onFavorites,
+  onLikedProfiles,
   onShareProfile,
 }: WelcomeCardProps) {
   const { colors, spacing, ms, isDark } = useAppTheme();
 
   const displayName = user.name?.trim() || "there";
-  const initials = displayName
-    .split(" ")
-    .filter(Boolean)
-    .map((w) => w[0] ?? "")
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
 
   const actionColor = colors.primary;
   const cardBg = isDark ? colors.card : colors.surface;
@@ -76,25 +69,13 @@ export function WelcomeCard({
             elevation: 2,
           }}
         >
-          {user.avatar ? (
-            <Image
-              source={toImageSource(user.avatar)}
-              style={StyleSheet.absoluteFill}
-              contentFit="cover"
-              transition={150}
-              recyclingKey="welcome-avatar"
-            />
-          ) : (
-            <AppText
-              style={{
-                fontFamily: "Poppins_700Bold",
-                fontSize: ms(26),
-                color: colors.primary,
-              }}
-            >
-              {initials}
-            </AppText>
-          )}
+          <Image
+            source={profileImageSource(user.avatar)}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+            transition={150}
+            recyclingKey="welcome-avatar"
+          />
         </View>
 
         {/* Text Content */}
@@ -199,9 +180,9 @@ export function WelcomeCard({
           }}
         >
           <Pressable
-            onPress={onFavorites}
+            onPress={onLikedProfiles}
             accessibilityRole="button"
-            accessibilityLabel="Open favorites"
+            accessibilityLabel="Open liked profiles"
             style={{
               width: ms(42),
               height: ms(42),

@@ -183,6 +183,8 @@ export interface ProfileSummary {
   id: string;
   name: string;
   age?: number;
+  gender?: string;
+  zodiac?: string;
   city?: string;
   occupation?: string;
   profilePhoto?: string;
@@ -197,6 +199,8 @@ export interface ProfileSummary {
   religion?: string;
   maritalStatus?: string;
   completeness?: number;
+  /** e.g. SENT / PENDING_SENT / RECEIVED / ACCEPTED, when the API provides it. */
+  interestStatus?: string;
 }
 
 // ─── Match suggestion (GET /user/matches/suggestions) ─────────────────────────

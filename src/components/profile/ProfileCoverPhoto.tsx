@@ -2,11 +2,12 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
 import type { UserProfile } from '@/components/profile/profile.types';
 import { useAppTheme } from '@/theme/useAppTheme';
+import { profileImageSource } from '@/utils/image';
 
 type ProfileCoverPhotoProps = {
   profile: UserProfile;
@@ -29,6 +30,13 @@ export function ProfileCoverPhoto({ profile, onUpdatePhoto }: ProfileCoverPhotoP
   return (
     <View style={{ width, height: coverHeight }}>
       {/* Photo / gradient carousel — full bleed */}
+      {/* Default cover when the member has no photos yet */}
+      <Image
+        source={profileImageSource(undefined)}
+        contentFit="cover"
+        style={StyleSheet.absoluteFill}
+      />
+
       <ScrollView
         horizontal
         pagingEnabled
@@ -37,27 +45,15 @@ export function ProfileCoverPhoto({ profile, onUpdatePhoto }: ProfileCoverPhotoP
         scrollEventThrottle={16}
         style={{ flex: 1 }}
       >
-        {slides.map((slide, i) =>
-          slide.uri ? (
-            <Image
-              key={slide.id}
-              source={{ uri: slide.uri }}
-              contentFit="cover"
-              style={{ width, height: coverHeight }}
-              transition={180}
-            />
-          ) : (
-            <LinearGradient
-              key={slide.id}
-              colors={i === 0 ? profile.coverGradient : slide.colors}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={{ width, height: coverHeight, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Ionicons name="person" size={ms(90)} color="rgba(255,255,255,0.14)" />
-            </LinearGradient>
-          ),
-        )}
+        {slides.map((slide) => (
+          <Image
+            key={slide.id}
+            source={profileImageSource(slide.uri)}
+            contentFit="cover"
+            style={{ width, height: coverHeight }}
+            transition={180}
+          />
+        ))}
       </ScrollView>
 
       {/* Deep gradient overlay at bottom for text legibility */}

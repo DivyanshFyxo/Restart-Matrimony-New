@@ -6,7 +6,7 @@ import { AppText } from '@/components/ui/AppText';
 import { PressableScale } from '@/components/ui/PressableScale';
 import type { ProfileSummary } from '@/schemas/home';
 import { useAppTheme } from '@/theme/useAppTheme';
-import { toImageSource } from '@/utils/image';
+import { profileImageSource } from '@/utils/image';
 
 type PhotoTileProps = {
   profile: ProfileSummary;
@@ -27,7 +27,7 @@ export function PhotoTile({ profile, width, height, onPress }: PhotoTileProps) {
       style={{ width, height, borderRadius: radii.md, overflow: 'hidden', backgroundColor: colors.skeleton }}
     >
       <Image
-        source={toImageSource(profile.photo)}
+        source={profileImageSource(profile.photo)}
         style={StyleSheet.absoluteFill}
         contentFit="cover"
         transition={250}

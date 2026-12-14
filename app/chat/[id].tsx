@@ -110,7 +110,9 @@ function parseMessages(
     if (typeof text !== "string") return [];
     const date = new Date(String(item.createdAt ?? item.sentAt ?? ""));
     const validDate = !Number.isNaN(date.getTime());
-    const id = String(item.id ?? item.messageId ?? item._id ?? `${chatId}-${index}`);
+    const id = String(
+      item.id ?? item.messageId ?? item._id ?? `${chatId}-${index}`,
+    );
     if (seenIds.has(id)) return [];
     seenIds.add(id);
     return [
@@ -137,23 +139,32 @@ function parseMessages(
   });
 }
 
-/** Adds grouping info, then reverses the list because the FlatList is inverted (newest first). */
+/**
+ * Adds grouping info for the inverted list. Messages stay in newest-first
+ * order (as returned by the API) because the inverted list renders index 0 at
+ * the bottom. Keeping that order makes the thread read oldest → newest from
+ * top to bottom.
+ */
 function buildRows(messages: ChatMessage[]): ChatRow[] {
-  const rows = messages.map<ChatRow>((message, index) => {
-    const prev = messages[index - 1];
-    const next = messages[index + 1];
-    const showDay = !prev || prev.dayLabel !== message.dayLabel;
+  return messages.map<ChatRow>((message, index) => {
+    // The next index is older and renders above; the previous is newer and
+    // renders below.
+    const above = messages[index + 1];
+    const below = messages[index - 1];
+    const startsDay = !above || above.dayLabel !== message.dayLabel;
+
     return {
       ...message,
-      showDay,
-      groupedWithPrev: Boolean(prev) && !showDay && prev!.from === message.from,
+      // The day chip sits above the topmost bubble of that day.
+      showDay: startsDay,
+      groupedWithPrev:
+        Boolean(above) && !startsDay && above!.from === message.from,
       groupedWithNext:
-        Boolean(next) &&
-        next!.dayLabel === message.dayLabel &&
-        next!.from === message.from,
+        Boolean(below) &&
+        below!.dayLabel === message.dayLabel &&
+        below!.from === message.from,
     };
   });
-  return rows.reverse();
 }
 
 /* -------------------------------------------------------------------------- */
@@ -446,8 +457,8 @@ export default function ChatScreen() {
   const profileId = Array.isArray(params.id) ? params.id[0] : params.id;
   const [createdConversationId, setCreatedConversationId] = useState("");
   const routeConversationId = Array.isArray(params.conversationId)
-    ? params.conversationId[0] ?? ""
-    : params.conversationId ?? "";
+    ? (params.conversationId[0] ?? "")
+    : (params.conversationId ?? "");
   const needsConversationLookup =
     !routeConversationId || routeConversationId === profileId;
   const conversationsQuery = useConversations(
@@ -471,13 +482,16 @@ export default function ChatScreen() {
       ? routeConversationId
       : "") ||
     createdConversationId ||
-    String(existingConversation?.conversationId ?? existingConversation?.id ?? "");
+    String(
+      existingConversation?.conversationId ?? existingConversation?.id ?? "",
+    );
   const localConversationId = conversationId || profileId;
   const { colors, spacing, radii, ms, isTablet } = useAppTheme();
   const insets = useSafeAreaInsets();
   const authUserId = useAuthStore((state) => state.user?.id);
   const profileUserId = useProfileStore((state) => state.profile?.id);
-  const userId = authUserId && authUserId !== "undefined" ? authUserId : profileUserId;
+  const userId =
+    authUserId && authUserId !== "undefined" ? authUserId : profileUserId;
 
   const profileQuery = useQuery({
     queryKey: ["profile", "by-id", profileId],
@@ -687,7 +701,9 @@ export default function ChatScreen() {
 
   // An inverted list also flips its empty component, so flip it back.
   const flipBack =
-    Platform.OS === "android" ? undefined : { transform: [{ scaleY: -1 }] } as const;
+    Platform.OS === "android"
+      ? undefined
+      : ({ transform: [{ scaleY: -1 }] } as const);
   const isHistoryLoading =
     (Boolean(conversationId) && historyQuery.isPending) ||
     (!conversationId && conversationsQuery.isPending);
@@ -815,7 +831,7 @@ export default function ChatScreen() {
               </View>
             </Pressable>
 
-            <Pressable
+            {/* <Pressable
               hitSlop={8}
               accessibilityRole="button"
               accessibilityLabel={`Call ${contact.name}`}
@@ -846,7 +862,7 @@ export default function ChatScreen() {
                 size={ms(21)}
                 color={colors.primary}
               />
-            </Pressable>
+            </Pressable> */}
           </View>
 
           {/* Connection banner sits under the header so it never scrolls away */}
@@ -967,7 +983,7 @@ export default function ChatScreen() {
               borderTopColor: colors.border,
             }}
           >
-            <Pressable
+            {/* <Pressable
               hitSlop={8}
               accessibilityRole="button"
               accessibilityLabel="Attach a file"
@@ -989,7 +1005,7 @@ export default function ChatScreen() {
                 size={ms(22)}
                 color={colors.textMuted}
               />
-            </Pressable>
+            </Pressable> */}
 
             <View
               style={{

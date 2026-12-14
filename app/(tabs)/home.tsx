@@ -366,7 +366,7 @@ export default function HomeScreen() {
               matchCount={data.matches.length}
               interactionCount={data.recentInteractions.length}
               onEdit={actions.editProfile}
-              onFavorites={actions.openFavorites}
+              onLikedProfiles={actions.openLikedProfiles}
               onShareProfile={() => actions.shareProfile(user.name)}
             />
           </Reveal>

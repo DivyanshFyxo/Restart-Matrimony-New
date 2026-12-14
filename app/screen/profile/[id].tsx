@@ -245,7 +245,7 @@ export default function MemberProfileScreen() {
 
   const goBack = () => {
     navigateBack(router);
-  };
+  };``
 
   const handleToggleSave = () => {
     if (!profileId || saveProfile.isPending || unsaveProfile.isPending) return;
@@ -255,10 +255,10 @@ export default function MemberProfileScreen() {
 
     const mutation = next ? saveProfile : unsaveProfile;
     mutation.mutate(profileId, {
-      onSuccess: () => notify(next ? "Profile saved" : "Removed from saved"),
+      // onSuccess: () => notify(next ? "Profile saved" : "Removed from saved"),
       onError: () => {
         setLocalSaved(!next);
-        notify("Could not update saved status");
+        // notify("Could not update saved status");
       },
     });
   };

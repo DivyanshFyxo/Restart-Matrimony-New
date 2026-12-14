@@ -23,9 +23,9 @@ export type ProfileSectionData = {
   editTarget:
     | "basicInfo"
     | "physicalInfo"
-    | "religionInfo"
+    | "ReligionInfo"
     | "careerLocationInfo"
-    | "familyInfo"
+    | "FamilyInfo"
     | "profileDetailsInfo";
 };
 
@@ -146,7 +146,7 @@ export function humanize(value?: string): string | undefined {
   return v;
 }
 
-function formatBloodGroup(value?: string): string | undefined {
+export function formatBloodGroup(value?: string): string | undefined {
   if (!value) return undefined;
   const match = value.trim().match(/^(AB|A|B|O)_(POSITIVE|NEGATIVE)$/i);
   if (match) {
@@ -211,7 +211,7 @@ const EMPLOYED_IN: Record<string, string> = {
   STUDENT: "Student",
 };
 
-function formatEmployedIn(value?: string): string | undefined {
+export function formatEmployedIn(value?: string): string | undefined {
   if (!value) return undefined;
   return EMPLOYED_IN[value.trim().toUpperCase()] ?? humanize(value);
 }
@@ -415,7 +415,7 @@ export function buildProfileView(source: unknown): ProfileView {
       id: "religion",
       title: "Religion & community",
       icon: "sparkles-outline",
-      editTarget: "religionInfo",
+      editTarget: "ReligionInfo",
       rows: compact([
         row("sparkles-outline", "Religion", religion),
         row("people-outline", "Caste", caste),
@@ -457,7 +457,7 @@ export function buildProfileView(source: unknown): ProfileView {
       id: "family",
       title: "Family",
       icon: "people-outline",
-      editTarget: "familyInfo",
+      editTarget: "FamilyInfo",
       rows: compact([
         row("home-outline", "Family type", familyType),
         row("ribbon-outline", "Family status", familyStatus),

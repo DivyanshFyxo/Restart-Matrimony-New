@@ -10,7 +10,7 @@ import { PressableScale } from "@/components/ui/PressableScale";
 import { SeeAllButton } from "@/components/ui/SeeAllButton";
 import type { ProfileSummary } from "@/schemas/home";
 import { useAppTheme } from "@/theme/useAppTheme";
-import { toImageSource } from "@/utils/image";
+import { profileImageSource } from "@/utils/image";
 
 type RecentInteractionsProps = {
   profiles: ProfileSummary[];
@@ -78,17 +78,6 @@ export function getInteractionMeta(type?: string): InteractionMeta {
   return INTERACTION_META[type] ?? DEFAULT_INTERACTION_META;
 }
 
-function getInitials(name?: string): string {
-  const letters = (name ?? "")
-    .split(" ")
-    .filter(Boolean)
-    .map((word) => word[0] ?? "")
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
-  return letters || "?";
-}
-
 function formatInteractionTime(value?: string): string {
   if (!value) return "Recently";
   const date = new Date(value);
@@ -130,7 +119,6 @@ export const InteractionCard = memo(function InteractionCard({
   const meta = getInteractionMeta(profile.interactionType);
   const timeLabel = formatInteractionTime(profile.interactionAt);
   const firstName = profile.name?.split(" ")[0] || "Member";
-  const showPhoto = Boolean(profile.photo) && !failed;
   const height = Math.round(width * 1.5);
 
   return (
@@ -151,37 +139,14 @@ export const InteractionCard = memo(function InteractionCard({
         elevation: 3,
       }}
     >
-      {showPhoto ? (
-        <Image
-          source={toImageSource(profile.photo)}
-          style={StyleSheet.absoluteFill}
-          contentFit="cover"
-          transition={200}
-          recyclingKey={profile.id}
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        <LinearGradient
-          colors={isDark ? ["#2A2036", "#1B1424"] : ["#F5F0FF", "#E9DFF8"]}
-          style={StyleSheet.absoluteFill}
-        >
-          <View
-            style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
-          >
-            <AppText
-              style={{
-                fontFamily: "Poppins_700Bold",
-                fontSize: ms(30),
-                color: isDark
-                  ? "rgba(255,255,255,0.28)"
-                  : "rgba(137,68,255,0.32)",
-              }}
-            >
-              {getInitials(profile.name)}
-            </AppText>
-          </View>
-        </LinearGradient>
-      )}
+      <Image
+        source={failed ? profileImageSource(undefined) : profileImageSource(profile.photo)}
+        style={StyleSheet.absoluteFill}
+        contentFit="cover"
+        transition={200}
+        recyclingKey={profile.id}
+        onError={() => setFailed(true)}
+      />
 
       {/* Soft bottom gradient for text legibility */}
       <LinearGradient

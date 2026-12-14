@@ -1,5 +1,16 @@
 import type { ConfigContext, ExpoConfig } from "expo/config";
 
+/** True when google-services.json (FCM credentials) sits at the project root. */
+function hasGoogleServicesFile(): boolean {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- config runs in Node without @types/node
+    const fs = require("fs") as { existsSync(path: string): boolean };
+    return fs.existsSync("google-services.json");
+  } catch {
+    return false;
+  }
+}
+
 const APP_ENVIRONMENTS = ["development", "preview", "production"] as const;
 type AppEnvironment = (typeof APP_ENVIRONMENTS)[number];
 
@@ -51,6 +62,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   android: {
     ...config.android,
     package: APP.androidPackage,
+    // FCM credentials (Firebase console → Android app com.fyxo.restartmatrimony).
+    // Picked up automatically once google-services.json is placed at the root;
+    // until then push-token registration is skipped gracefully. Rebuild the
+    // dev client after adding the file for it to take effect.
+    ...(hasGoogleServicesFile()
+      ? { googleServicesFile: "./google-services.json" }
+      : {}),
     adaptiveIcon: {
       foregroundImage: "./assets/images/android-icon-foreground.png",
       backgroundImage: "./assets/images/android-icon-background.png",
@@ -78,6 +96,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
     "expo-image",
+    "expo-notifications",
     [
       "expo-image-picker",
       {

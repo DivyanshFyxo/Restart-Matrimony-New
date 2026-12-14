@@ -9,7 +9,7 @@ import { MatchCard } from './MatchCard';
 type MatchGridProps = {
   matches: ProfileSummary[];
   onPress: (profile: ProfileSummary) => void;
-  onSendInterest: (profile: ProfileSummary) => void;
+  onSendInterest: (profile: ProfileSummary) => Promise<boolean>;
 };
 
 /**
@@ -21,7 +21,16 @@ export function MatchGrid({ matches, onPress, onSendInterest }: MatchGridProps) 
   const gap = spacing.md;
   const columnWidth = (width - spacing.lg * 2 - gap) / 2;
 
-  const featuredId = useMemo(() => matches.find((m) => m.matchPercent === 100)?.id, [matches]);
+  // Featured = highest match score, but only when it reaches 90%+ (first
+  // listed wins ties). Below 90 no card gets the PERFECT MATCH label.
+  const featuredId = useMemo(() => {
+    if (matches.length === 0) return undefined;
+    let best = matches[0] as ProfileSummary;
+    for (const match of matches) {
+      if ((match.matchPercent ?? -1) > (best.matchPercent ?? -1)) best = match;
+    }
+    return (best.matchPercent ?? 0) >= 90 ? best.id : undefined;
+  }, [matches]);
   const columns = useMemo(() => {
     const left: ProfileSummary[] = [];
     const right: ProfileSummary[] = [];

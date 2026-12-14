@@ -1,10 +1,12 @@
 import { extractApiData } from '@/api/client/apiResponse';
 import { apiClient } from '@/api/client/client';
 import { API_ENDPOINTS } from '@/api/client/endpoints';
+import { interestsApi, type Interest } from '@/api/interests';
 import {
     homeUserSchema,
     profileSummarySchema,
     homeFeedSchema,
+    zodiacSchema,
     type HomeFeed,
     type ProfileSummary,
 } from '@/schemas/home';
@@ -39,6 +41,14 @@ function readPhotoValue(value: unknown): string | number | undefined {
         );
     }
     return undefined;
+}
+
+/** Normalises API casing ("aries", "SAGITTARIUS") to the schema's display form. */
+function readZodiac(value: unknown): string | undefined {
+    const text = readNonEmptyString(value);
+    if (!text) return undefined;
+    const normalized = text.toLowerCase();
+    return zodiacSchema.options.find((sign) => sign.toLowerCase() === normalized);
 }
 
 function calcAge(dob: string): number {
@@ -105,7 +115,13 @@ function mapRawProfile(
     const city = readNonEmptyString(p.city) ?? readNonEmptyString(location?.city);
     const profession = readNonEmptyString(p.occupation) ?? readNonEmptyString(p.profession);
 
-    const rawMatch = readNumberValue(p.matchPercent) ?? readNumberValue(p.compatibility);
+    const rawMatch =
+        readNumberValue(p.matchPercent) ??
+        readNumberValue(p.compatibility) ??
+        readNumberValue(p.matchScore) ??
+        readNumberValue(wrapper?.matchPercent) ??
+        readNumberValue(wrapper?.matchScore) ??
+        readNumberValue(wrapper?.compatibility);
     const matchPercent =
         rawMatch !== undefined ? Math.min(100, Math.max(0, Math.round(rawMatch))) : undefined;
 
@@ -124,10 +140,13 @@ function mapRawProfile(
         id: String(rawId),
         name: fullName,
         age: computedAge > 0 ? computedAge : undefined,
+        gender: readNonEmptyString(p.gender),
         city,
         profession,
         photo,
+        zodiac: readZodiac(p.zodiac ?? p.starSign ?? p.zodiacSign),
         matchPercent,
+        interestStatus: readNonEmptyString(p.interestStatus ?? wrapper?.interestStatus)?.toUpperCase(),
         isFavorite: Boolean(p.isFavorite ?? p.isSaved ?? wrapper?.isFavorite),
         ...(interactionType ? { interactionType } : {}),
         ...(interactionAt ? { interactionAt } : {}),
@@ -220,7 +239,7 @@ export const homeApi = {
             })
             .filter((profile): profile is ProfileSummary => profile !== null);
 
-        return homeFeedSchema.parse({
+        const feed = homeFeedSchema.parse({
             user,
             banners: Array.isArray(raw.banners) ? raw.banners : [],
             recentInteractions: mapProfiles(rawInteractions),
@@ -228,6 +247,51 @@ export const homeApi = {
             howItWorks: Array.isArray(raw.howItWorks) ? raw.howItWorks : [],
             proTips: Array.isArray(raw.proTips) ? raw.proTips : [],
         });
+
+        // The feed API doesn't report interestStatus on matches, so the
+        // send-interest icon can't reflect state after a refetch/remount.
+        // Stamp it from sent/received interests (best-effort: any failure
+        // just leaves the cards in the default state). Server-provided
+        // values, when present, win.
+        const needsStatus = feed.matches.some((m) => m.interestStatus === undefined);
+        if (!needsStatus) return feed;
+
+        const [sentInterests, receivedInterests] = await Promise.all([
+            interestsApi.getSentInterests({ page: 1, limit: 100 }).catch((): Interest[] => []),
+            interestsApi.getReceivedInterests({ page: 1, limit: 100 }).catch((): Interest[] => []),
+        ]);
+        if (sentInterests.length === 0 && receivedInterests.length === 0) return feed;
+
+        const sentStatusByUserId = new Map<string, string>();
+        for (const interest of sentInterests) {
+            const receiverId = interest.receiverId ?? interest.receiver?.id;
+            if (receiverId) {
+                sentStatusByUserId.set(
+                    receiverId,
+                    String(interest.status).toUpperCase() === 'ACCEPTED' ? 'ACCEPTED' : 'SENT',
+                );
+            }
+        }
+        const receivedStatusByUserId = new Map<string, string>();
+        for (const interest of receivedInterests) {
+            const senderId = interest.senderId ?? interest.sender?.id;
+            if (senderId) {
+                receivedStatusByUserId.set(
+                    senderId,
+                    String(interest.status).toUpperCase() === 'ACCEPTED' ? 'ACCEPTED' : 'RECEIVED',
+                );
+            }
+        }
+
+        return {
+            ...feed,
+            matches: feed.matches.map((profile) => {
+                if (profile.interestStatus !== undefined) return profile;
+                const interestStatus =
+                    sentStatusByUserId.get(profile.id) ?? receivedStatusByUserId.get(profile.id);
+                return interestStatus ? { ...profile, interestStatus } : profile;
+            }),
+        };
     },
 
     async getFavorites(): Promise<ProfileSummary[]> {

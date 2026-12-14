@@ -1,12 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
 import { EmptyState } from '@/components/ui/EmptyState';
 import type { GalleryPhoto } from '@/components/profile/profile.types';
 import { useAppTheme } from '@/theme/useAppTheme';
+import { profileImageSource } from '@/utils/image';
 
 type ProfileGalleryProps = { photos: GalleryPhoto[] };
 
@@ -19,7 +19,7 @@ function PhotoTile({
   width: number;
   height: number;
 }) {
-  const { radii, ms } = useAppTheme();
+  const { radii } = useAppTheme();
   return (
     <Pressable
       style={({ pressed }) => ({
@@ -30,18 +30,12 @@ function PhotoTile({
         opacity: pressed ? 0.88 : 1,
       })}
     >
-      {photo.uri ? (
-        <Image source={{ uri: photo.uri }} contentFit="cover" style={{ flex: 1 }} transition={180} />
-      ) : (
-        <LinearGradient
-          colors={photo.colors}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
-        >
-          <Ionicons name="person" size={ms(32)} color="rgba(255,255,255,0.22)" />
-        </LinearGradient>
-      )}
+      <Image
+        source={profileImageSource(photo.uri)}
+        contentFit="cover"
+        style={{ flex: 1 }}
+        transition={180}
+      />
     </Pressable>
   );
 }

@@ -223,15 +223,16 @@ export function EditProfileShell({
   };
 
   const handleCancel = () => {
-    selectionHaptic();
-    Alert.alert(
-      "Discard changes?",
-      "Your changes on this step will not be saved.",
-      [
-        { text: "Keep editing", style: "cancel" },
-        { text: "Discard", style: "destructive", onPress: closeEditor },
-      ],
-    );
+    // selectionHaptic();
+    closeEditor();
+    // Alert.alert(
+    //   "Discard changes?",
+    //   "Your changes on this step will not be saved.",
+    //   [
+    //     { text: "Keep editing", style: "cancel" },
+    //     { text: "Discard", style: "destructive", onPress: closeEditor },
+    //   ],
+    // );
   };
 
   const handleBack = () => {

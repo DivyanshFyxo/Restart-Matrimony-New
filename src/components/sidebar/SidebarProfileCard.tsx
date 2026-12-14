@@ -7,6 +7,7 @@ import { AppText } from "@/components/ui/AppText";
 import { useMyProfile } from "@/api/profile/hooks/useProfile";
 import { useAuthStore } from "@/store/authStore";
 import { useAppTheme } from "@/theme/useAppTheme";
+import { profileImageSource } from "@/utils/image";
 import { selectionHaptic } from "@/utils/haptic";
 
 import { SidebarPressable } from "./SidebarPressable";
@@ -82,15 +83,11 @@ export function SidebarProfileCard({ onPress }: Props) {
               justifyContent: "center",
             }}
           >
-            {profile?.profilePhoto ? (
-              <Image
-                source={{ uri: profile.profilePhoto }}
-                contentFit="cover"
-                style={{ width: photoSize, height: photoSize }}
-              />
-            ) : (
-              <Ionicons name="person" size={ms(26)} color={colors.accent} />
-            )}
+            <Image
+              source={profileImageSource(profile?.profilePhoto)}
+              contentFit="cover"
+              style={{ width: photoSize, height: photoSize }}
+            />
           </View>
         </View>
       </LinearGradient>
@@ -107,7 +104,7 @@ export function SidebarProfileCard({ onPress }: Props) {
       </View>
 
       {/* Edit button */}
-      <View
+      {/* <View
         style={{
           width: ms(36),
           height: ms(36),
@@ -120,7 +117,7 @@ export function SidebarProfileCard({ onPress }: Props) {
         }}
       >
         <Ionicons name="create-outline" size={ms(18)} color={colors.primary} />
-      </View>
+      </View> */}
     </SidebarPressable>
   );
 }

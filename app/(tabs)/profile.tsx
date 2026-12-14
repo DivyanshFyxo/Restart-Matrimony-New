@@ -41,8 +41,12 @@ import { useSideNavStore } from "@/store/sideNavStore";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { getDisplayName } from "@/utils/format";
 import { selectionHaptic } from "@/utils/haptic";
-import { comingSoon } from "@/utils/notify";
 import { getProfilePhotos } from "@/utils/profile";
+import {
+  formatBloodGroup,
+  formatEmployedIn,
+  humanize,
+} from "@/utils/profileView";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -116,13 +120,30 @@ export default function ProfileScreen() {
   const email = server?.email;
 
   const locationText = [city, state].filter(Boolean).join(", ") || city;
+  const weightText =
+    server?.weight != null && String(server.weight).trim()
+      ? `${server.weight} kg`
+      : "";
+  const siblingsText =
+    server?.numberOfSiblings != null ? String(server.numberOfSiblings) : "";
+  // Avoid repeating the family note in the About card when it is the bio fallback.
+  const aboutFamilyText =
+    server?.aboutFamily && server.aboutFamily !== about
+      ? server.aboutFamily
+      : "";
 
   const detailCandidates = [
     { icon: "resize-outline", label: "Height", value: heightText ?? "" },
+    { icon: "barbell-outline", label: "Weight", value: weightText },
+    {
+      icon: "water-outline",
+      label: "Blood group",
+      value: formatBloodGroup(server?.bloodGroup) ?? "",
+    },
     {
       icon: "diamond-outline",
       label: "Marital status",
-      value: maritalStatus ?? "",
+      value: humanize(maritalStatus) ?? "",
     },
     {
       icon: "sparkles-outline",
@@ -130,8 +151,47 @@ export default function ProfileScreen() {
       value: server?.religion ?? "",
     },
     { icon: "people-outline", label: "Caste", value: server?.caste ?? "" },
-    { icon: "school-outline", label: "Education", value: education ?? "" },
-    { icon: "briefcase-outline", label: "Occupation", value: occupation ?? "" },
+    {
+      icon: "people-circle-outline",
+      label: "Sub caste",
+      value: server?.subCaste ?? "",
+    },
+    { icon: "flower-outline", label: "Gothra", value: server?.gothra ?? "" },
+    {
+      icon: "star-outline",
+      label: "Zodiac",
+      value: server?.zodiac ?? server?.starSign ?? "",
+    },
+    {
+      icon: "language-outline",
+      label: "Mother tongue",
+      value: server?.motherTongue ?? "",
+    },
+    {
+      icon: "school-outline",
+      label: "Highest education",
+      value: education ?? "",
+    },
+    {
+      icon: "library-outline",
+      label: "College",
+      value: server?.college ?? "",
+    },
+    {
+      icon: "business-outline",
+      label: "Employed in",
+      value: formatEmployedIn(server?.employedIn) ?? "",
+    },
+    {
+      icon: "briefcase-outline",
+      label: "Occupation",
+      value: occupation ?? "",
+    },
+    {
+      icon: "business-outline",
+      label: "Organization",
+      value: server?.organization ?? "",
+    },
     {
       icon: "cash-outline",
       label: "Annual income",
@@ -142,19 +202,41 @@ export default function ProfileScreen() {
     },
     { icon: "location-outline", label: "Location", value: locationText ?? "" },
     {
-      icon: "language-outline",
-      label: "Mother tongue",
-      value: server?.motherTongue ?? "",
+      icon: "globe-outline",
+      label: "Country",
+      value: server?.country ?? "",
+    },
+    {
+      icon: "navigate-outline",
+      label: "Native place",
+      value: server?.nativePlace ?? "",
     },
     {
       icon: "home-outline",
       label: "Family type",
-      value: server?.familyType ?? "",
+      value: humanize(server?.familyType) ?? "",
     },
     {
-      icon: "home-outline",
-      label: "Weight",
-      value: server?.weight != null ? String(server.weight) : "",
+      icon: "layers-outline",
+      label: "Family status",
+      value: humanize(server?.familyStatus) ?? "",
+    },
+    {
+      icon: "person-outline",
+      label: "Father's name",
+      value: server?.fatherName ?? "",
+    },
+    {
+      icon: "briefcase-outline",
+      label: "Mother's occupation",
+      value: server?.motherOccupation ?? "",
+    },
+    { icon: "people-outline", label: "Siblings", value: siblingsText },
+    {
+      icon: "document-text-outline",
+      label: "About family",
+      value: aboutFamilyText,
+      wide: true,
     },
   ] satisfies ProfileDetailItem[];
   const detailItems = detailCandidates.filter((item) => Boolean(item.value));
@@ -181,9 +263,6 @@ export default function ProfileScreen() {
       : null,
     server?.pets
       ? { icon: "paw-outline" as IconName, label: server.pets }
-      : null,
-    server?.starSign
-      ? { icon: "star-outline" as IconName, label: server.starSign }
       : null,
   ].filter((item): item is ProfileLifestyleItem => Boolean(item));
 
@@ -566,7 +645,7 @@ export default function ProfileScreen() {
               score={meter?.score}
               level={meter?.level}
               assessed={assessed}
-              onPress={() => comingSoon("Restart Meter assessment")}
+              onPress={() => router.push("/screen/restart-meter")}
             />
           </Reveal>
         </View>

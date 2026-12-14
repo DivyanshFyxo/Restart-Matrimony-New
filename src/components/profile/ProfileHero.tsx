@@ -15,6 +15,7 @@ import { AppText } from "@/components/ui/AppText";
 import type { IconName } from "@/components/ui/IconButton";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { getHeroHeight } from "@/utils/profileView";
+import { profileImageSource } from "@/utils/image";
 
 export type ProfileHeroProps = {
   name: string;
@@ -137,7 +138,6 @@ export function ProfileHero({
   completion,
   kycVerified,
   photos,
-  coverGradient,
   onEditPhoto,
   onEditBasicInfo,
 }: ProfileHeroProps) {
@@ -161,63 +161,54 @@ export function ProfileHero({
   return (
     <View style={{ width, height: heroHeight, backgroundColor: "#120E1A" }}>
       {/* Cover */}
-      {hasPhotos ? (
-        <Image
-          source={{ uri: photos[safeIdx] }}
-          style={StyleSheet.absoluteFill}
-          contentFit="cover"
-          transition={220}
-          cachePolicy="memory-disk"
-        />
-      ) : (
-        <>
-          <LinearGradient
-            colors={coverGradient}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={StyleSheet.absoluteFill}
-          />
+      <Image
+        source={profileImageSource(photos[safeIdx])}
+        style={StyleSheet.absoluteFill}
+        contentFit="cover"
+        transition={220}
+        cachePolicy="memory-disk"
+      />
 
-          {/* Avatar sits BELOW the floating header buttons (not behind them) */}
-          <View
-            pointerEvents="box-none"
+      {/* Empty cover: keep the add-photo CTA over the default image */}
+      {!hasPhotos && (
+        <View
+          pointerEvents="box-none"
+          style={{
+            position: "absolute",
+            top: insets.top + ms(60),
+            left: 0,
+            right: 0,
+            alignItems: "center",
+          }}
+        >
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={onEditPhoto}
+            accessibilityRole="button"
+            accessibilityLabel="Add your photo"
             style={{
-              position: "absolute",
-              top: insets.top + ms(60),
-              left: 0,
-              right: 0,
+              width: AVATAR,
+              height: AVATAR,
+              borderRadius: AVATAR / 2,
               alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: "rgba(255,255,255,0.14)",
+              borderWidth: 2,
+              borderColor: "rgba(255,255,255,0.35)",
             }}
           >
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={onEditPhoto}
-              accessibilityRole="button"
-              accessibilityLabel="Add your photo"
+            <AppText
               style={{
-                width: AVATAR,
-                height: AVATAR,
-                borderRadius: AVATAR / 2,
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: "rgba(255,255,255,0.14)",
-                borderWidth: 2,
-                borderColor: "rgba(255,255,255,0.35)",
+                fontFamily: "Poppins_700Bold",
+                fontSize: ms(28),
+                lineHeight: ms(38),
+                color: "#fff",
               }}
             >
-              <AppText
-                style={{
-                  fontFamily: "Poppins_700Bold",
-                  fontSize: ms(28),
-                  lineHeight: ms(38),
-                  color: "#fff",
-                }}
-              >
-                {initialsOf(name)}
-              </AppText>
-            </TouchableOpacity>
-          </View>
-        </>
+              {initialsOf(name)}
+            </AppText>
+          </TouchableOpacity>
+        </View>
       )}
 
       {/* Top gradient — keeps floating controls readable */}

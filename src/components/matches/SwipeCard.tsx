@@ -18,6 +18,7 @@ import Animated, {
 import type { MatchProfile } from "@/components/matches/match.types";
 import { AppText } from "@/components/ui/AppText";
 import { useAppTheme } from "@/theme/useAppTheme";
+import { profileImageSource } from "@/utils/image";
 import { LikeIcon, DislikeIcon } from "@assets/index";
 import { VerifiedIcon } from "./icons";
 
@@ -167,7 +168,7 @@ export function SwipeCard({
         <View style={[styles.clip, { borderRadius: radii.xxl }]}>
           {/* Photo */}
           <Image
-            source={profile.photo}
+            source={profileImageSource(profile.photo)}
             contentFit="cover"
             transition={220}
             pointerEvents="none"

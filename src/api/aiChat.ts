@@ -120,6 +120,11 @@ export const aiChatApi = {
     return extractApiData(response.data) as RestartMeterAssessment;
   },
 
+  async getRestartMeterScore(): Promise<RestartMeterAssessment> {
+    const response = await getClient().get<unknown>(API_ENDPOINTS.AI.RESTART_METER_SCORE);
+    return extractApiData(response.data) as RestartMeterAssessment;
+  },
+
   async getProfileSummary(regenerate = false): Promise<AiProfileSummary> {
     const response = await getClient().post<unknown>(API_ENDPOINTS.AI.PROFILE_SUMMARY, {
       regenerate,

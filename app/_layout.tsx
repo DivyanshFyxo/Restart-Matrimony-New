@@ -22,6 +22,7 @@ import { AnimatedSplash } from '@/components/splash/AnimatedSplash';
 import { AppProviders } from '@/provider/AppProviders';
 import { selectIsLoggedIn, useAuthStore } from '@/store/authStore';
 import { useOnboardingStore } from '@/store/onboardingStore';
+import { useChatbotStore } from '@/store/chatbotStore';
 import { useBadgeSync, useNewMessageNotifications, usePushNotifications } from '@/hooks/usePushNotifications';
 import { setActiveScreen } from '@/utils/logger';
 
@@ -54,6 +55,9 @@ function RootNavigator() {
   const hasOnboarded = useOnboardingStore((s) => s.hasOnboarded);
   const hydrateOnboarding = useOnboardingStore((s) => s.hydrate);
 
+  const chatbotHydrated = useChatbotStore((s) => s.isHydrated);
+  const hydrateChatbot = useChatbotStore((s) => s.hydrate);
+
   const [fontsLoaded, fontError] = useFonts({
     Poppins_400Regular,
     Poppins_500Medium,
@@ -71,10 +75,11 @@ function RootNavigator() {
   useEffect(() => {
     void bootstrap();
     void hydrateOnboarding();
-  }, [bootstrap, hydrateOnboarding]);
+    void hydrateChatbot();
+  }, [bootstrap, hydrateOnboarding, hydrateChatbot]);
 
   // A font failure shouldn't block the app; it falls back to the system font.
-  const isReady = authReady && onboardingHydrated && (fontsLoaded || fontError !== null);
+  const isReady = authReady && onboardingHydrated && chatbotHydrated && (fontsLoaded || fontError !== null);
 
   // Push notifications: register device token + route notification taps.
   usePushNotifications();
@@ -99,9 +104,9 @@ function RootNavigator() {
             <Stack.Screen name="screen/update-profile/intrestInfo" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
             <Stack.Screen name="screen/update-profile/gellery" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
             <Stack.Screen name="screen/update-profile/physicalInfo" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
-            <Stack.Screen name="screen/update-profile/religionInfo" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="screen/update-profile/ReligionInfo" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
             <Stack.Screen name="screen/update-profile/careerLocationInfo" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
-            <Stack.Screen name="screen/update-profile/familyInfo" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="screen/update-profile/FamilyInfo" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
             <Stack.Screen name="screen/ai-chatbot" options={{ headerShown: false, animation: 'fade' }} />
             <Stack.Screen name="screen/saved-profiles" options={{ headerShown: false, animation: 'slide_from_right' }} />
             <Stack.Screen name="screen/liked-profiles" options={{ headerShown: false, animation: 'slide_from_right' }} />

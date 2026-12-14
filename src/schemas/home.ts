@@ -16,16 +16,19 @@ export const profileSummarySchema = z.object({
   id: z.string(),
   name: z.string(),
   age: z.number().int().positive().optional(),
+  gender: z.string().optional(),
   city: z.string().optional(),
   profession: z.string().optional(),
   photo: imageSourceSchema.optional(),
-  zodiac: zodiacSchema.optional(),
+  zodiac: zodiacSchema.optional().catch(undefined),
   distanceKm: z.number().nonnegative().optional(),
   /** 0–100 compatibility score from the matchmaker. */
   matchPercent: z.number().min(0).max(100).optional(),
   /** e.g. LIKE / SAVE on the recent-interactions feed. */
   interactionType: z.string().optional(),
   interactionAt: z.string().optional(),
+  /** e.g. SENT / PENDING_SENT / RECEIVED / ACCEPTED, when the API provides it. */
+  interestStatus: z.string().optional(),
   isFavorite: z.boolean().default(false),
 });
 export type ProfileSummary = z.infer<typeof profileSummarySchema>;
