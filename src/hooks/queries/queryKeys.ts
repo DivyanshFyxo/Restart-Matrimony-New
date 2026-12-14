@@ -7,6 +7,11 @@ export const queryKeys = {
   profiles: {
     all: ['profiles'] as const,
     favorites: () => [...queryKeys.profiles.all, 'favorites'] as const,
+    saved: () => [...queryKeys.profiles.all, 'saved'] as const,
+  },
+  likes: {
+    all: ['likes'] as const,
+    sent: (page?: number) => [...queryKeys.likes.all, 'sent', page ?? 1] as const,
   },
   profile: {
     all: ['profile'] as const,

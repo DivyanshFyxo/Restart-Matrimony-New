@@ -17,9 +17,9 @@ import { selectionHaptic } from "@/utils/haptic";
 
 type ProfileTopBarProps = {
   scrolled: boolean;
-  onMenu: () => void;
-  onShare: () => void;
-  onEditPhoto: () => void;
+  onMenu?: () => void;
+  onShare?: () => void;
+  onEditPhoto?: () => void;
 };
 
 type ActionButtonProps = {
@@ -211,12 +211,12 @@ export function ProfileTopBar({
           onPress={onShare}
         />
 
-        <ActionButton
+        {/* <ActionButton
           icon="camera"
           label="Edit photos"
           progress={progress}
           onPress={onEditPhoto}
-        />
+        /> */}
       </View>
     </View>
   );

@@ -93,7 +93,7 @@ export function HomeHeader({
         }}
       >
         {/* Notifications */}
-        <View style={{ position: "relative" }}>
+        {/* <View style={{ position: "relative" }}>
           <IconButton
             icon="notifications-outline"
             onPress={onNotificationPress}
@@ -144,7 +144,7 @@ export function HomeHeader({
               </AppText>
             </View>
           )}
-        </View>
+        </View> */}
 
         {/* Menu */}
         <IconButton

@@ -1,0 +1,61 @@
+import { useEffect, useRef, useState } from "react";
+import { View } from "react-native";
+import { router } from "expo-router";
+
+import { useMyProfile, useUpdateProfile } from "@/api/profile/hooks/useProfile";
+import { TextArea } from "@/components/ui/TextArea";
+import { useAppTheme } from "@/theme/useAppTheme";
+import { successNotificationHaptic } from "@/utils/haptic";
+import { notify } from "@/utils/notify";
+import { UpdateProfileShell } from "./updateProfileShell";
+
+export default function AboutMeStep() {
+  const { spacing } = useAppTheme();
+  const { data: profile } = useMyProfile();
+  const updateProfile = useUpdateProfile();
+
+  const [aboutMe, setAboutMe] = useState("");
+
+  const hydratedRef = useRef(false);
+  useEffect(() => {
+    if (!profile || hydratedRef.current) return;
+    hydratedRef.current = true;
+    setAboutMe(profile.aboutMe ?? profile.about ?? profile.bio ?? "");
+  }, [profile]);
+
+  const handleSave = async () => {
+    try {
+      await updateProfile.mutateAsync({
+        aboutMe: aboutMe.trim() || undefined,
+      });
+      successNotificationHaptic();
+    } catch (error) {
+      notify(
+        "Could not save",
+        error instanceof Error ? error.message : "Please try again.",
+      );
+      return;
+    }
+    if (router.canGoBack()) router.back();
+    else router.replace("/(tabs)/profile");
+  };
+
+  return (
+    <UpdateProfileShell
+      title="About Me"
+      nextLoading={updateProfile.isPending}
+      onCancel={() => router.back()}
+      onSubmit={() => void handleSave()}
+    >
+      <View style={{ gap: spacing.lg }}>
+        <TextArea
+          value={aboutMe}
+          onChangeText={setAboutMe}
+          label="About Me"
+          placeholder="Tell us about yourself…"
+          numberOfLines={6}
+        />
+      </View>
+    </UpdateProfileShell>
+  );
+}

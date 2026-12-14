@@ -21,18 +21,34 @@ function toProfileSummary(raw: Record<string, unknown>): ProfileSummary {
   const firstName = (raw.firstName as string | undefined) ?? '';
   const lastName = (raw.lastName as string | undefined) ?? '';
   const joined = [firstName, lastName].filter(Boolean).join(' ');
+  const photoRaw = raw.displayPicture ?? raw.profilePhoto ?? raw.photo;
   return {
-    id: (raw.id as string | undefined) ?? (raw._id as string | undefined) ?? '',
+    id: (raw.userId as string | undefined) ?? (raw.id as string | undefined) ?? (raw._id as string | undefined) ?? '',
     name: joined || ((raw.name as string | undefined) ?? 'User'),
     age: raw.age as number | undefined,
     city: raw.city as string | undefined,
     occupation: (raw.occupation as string | undefined) ?? (raw.profession as string | undefined),
-    profilePhoto: (raw.profilePhoto as string | undefined) ?? (raw.photo as string | undefined),
+    profilePhoto: typeof photoRaw === 'string' && photoRaw ? photoRaw : undefined,
     bio: (raw.bio as string | undefined) ?? (raw.aboutMe as string | undefined),
     interests: Array.isArray(raw.interests) ? raw.interests.filter((item): item is string => typeof item === 'string') : undefined,
     matchPercent: raw.matchPercent as number | undefined,
     kycStatus: raw.kycStatus as ProfileSummary['kycStatus'],
+    isOnline: typeof raw.isOnline === 'boolean' ? raw.isOnline : undefined,
+    lastSeenAt: raw.lastSeenAt as string | undefined,
+    height: raw.height as number | undefined,
+    religion: raw.religion as string | undefined,
+    maritalStatus: raw.maritalStatus as string | undefined,
+    completeness: raw.completeness as number | undefined,
   };
+}
+
+/** Unwraps the nested `user` object from saved/liked list items. */
+function extractUser(item: Record<string, unknown>): Record<string, unknown> {
+  const user = item.user;
+  if (typeof user === 'object' && user !== null && !Array.isArray(user)) {
+    return user as Record<string, unknown>;
+  }
+  return item;
 }
 
 // ─── Response normalisation ───────────────────────────────────────────────────
@@ -281,6 +297,7 @@ function normalizeMyProfile(rawValue: unknown): MyProfileResponse {
   const personal = asRecord(grouped.personalInfo ?? raw.personalInfo);
   const media = asRecord(grouped.media ?? raw.media);
   const flatMedia = asRecord(raw.media);
+  const settings = asRecord(grouped.settings ?? raw.settings);
   const completeness = asRecord(grouped.completeness ?? raw.completeness);
 
   const fullName = firstString(basic.fullName, user.fullName, raw.fullName, raw.name);
@@ -360,7 +377,7 @@ function normalizeMyProfile(rawValue: unknown): MyProfileResponse {
     bloodGroup: firstString(physical.bloodGroup, basic.bloodGroup, raw.bloodGroup),
     healthInfo: firstString(physical.healthInfo, basic.healthInfo, personal.healthInfo, raw.healthInfo),
     email: firstString(user.email, raw.email, basic.email),
-    privacy: firstString(basic.privacy, media.privacy, raw.privacy, user.privacy),
+    privacy: firstString(basic.privacy, settings.privacy, media.privacy, raw.privacy, user.privacy),
     religion: firstString(religious.religion, raw.religion),
     caste: firstString(religious.caste, raw.caste),
     subCaste: firstString(religious.subCaste, raw.subCaste),
@@ -491,12 +508,25 @@ export const profileFeatureApi = {
   // ── Saved / favourites ───────────────────────────────────────────────────────
 
   async getSavedProfiles(): Promise<ProfileSummary[]> {
-    const response = await apiClient.get<unknown>(API_ENDPOINTS.PROFILE.SAVED, { params: { page: 1, limit: 20 } });
+    const response = await apiClient.get<unknown>(API_ENDPOINTS.PROFILE.SAVED, { params: { page: 1, limit: 50 } });
     const raw = extractApiData<unknown>(response.data);
     const items: Record<string, unknown>[] = Array.isArray(raw)
       ? raw
       : (raw as { items?: Record<string, unknown>[] })?.items ?? [];
-    return items.map(toProfileSummary);
+    return items.map((item) => toProfileSummary(extractUser(item)));
+  },
+
+  async getSentLikes(page = 1, limit = 50): Promise<ProfileSummary[]> {
+    const response = await apiClient.get<unknown>(API_ENDPOINTS.LIKES.SENT, { params: { page, limit } });
+    const raw = extractApiData<unknown>(response.data);
+    const items: Record<string, unknown>[] = Array.isArray(raw)
+      ? raw
+      : (raw as { items?: Record<string, unknown>[] })?.items ?? [];
+    return items.map((item) => toProfileSummary(extractUser(item)));
+  },
+
+  async unlikeProfile(likeId: string): Promise<void> {
+    await apiClient.delete(API_ENDPOINTS.LIKES.UNLIKE_BY_ID(likeId));
   },
 
   async saveProfile(profileId: string): Promise<void> {

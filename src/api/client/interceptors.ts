@@ -165,8 +165,18 @@ export const installApiInterceptors = (): void => {
   );
 
   if (chatbotClient) {
-    chatbotClient.interceptors.request.use(beginApiLog, (error: AxiosError) =>
-      Promise.reject(error),
+    // Auth: attach Bearer token to every chatbot request (same as main apiClient)
+    chatbotClient.interceptors.request.use(
+      async (config) => {
+        beginApiLog(config);
+        const accessToken = await getAccessToken();
+        if (accessToken) {
+          if (!config.headers) config.headers = new AxiosHeaders();
+          config.headers.set('Authorization', `Bearer ${accessToken}`);
+        }
+        return config;
+      },
+      (error: AxiosError) => Promise.reject(error),
     );
 
     chatbotClient.interceptors.response.use(

@@ -1,6 +1,10 @@
 import { Redirect } from "expo-router";
+import { useChatbotStore } from "@/store/chatbotStore";
 
-/** `/` has no screen of its own: send it to the Home tab (the root guards take it from there). */
 export default function Index() {
+  const pendingChatbot = useChatbotStore((s) => s.pendingChatbot);
+  if (pendingChatbot) {
+    return <Redirect href="/screen/ai-chatbot" />;
+  }
   return <Redirect href="/home" />;
 }

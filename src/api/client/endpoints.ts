@@ -95,13 +95,13 @@ export const API_ENDPOINTS = {
 
   /** Paths for the separate AI / chatbot service (uses chatbotClient). */
   AI: {
-    HELLO: `/chat/hello`,
-    QUESTIONS_NEXT: `/questions/next`,
-    QUESTIONS_ANSWER: `/questions/answer`,
-    QUESTIONS_PROGRESS: `/questions/progress`,
-    RESTART_METER_ASSESSMENT: `/restart-meter/assessment`,
-    RESTART_METER_SCORE: `/restart-meter/score`,
-    PROFILE_SUMMARY: `/profile-summary`,
+    HELLO: `/api/v1/user/chat/hello`,
+    QUESTIONS_NEXT: `/api/v1/user/questions/next`,
+    QUESTIONS_ANSWER: `/api/v1/user/questions/answer`,
+    QUESTIONS_PROGRESS: `/api/v1/user/questions/progress`,
+    RESTART_METER_ASSESSMENT: `/api/v1/user/restart-meter/assessment`,
+    RESTART_METER_SCORE: `/api/v1/user/restart-meter/score`,
+    PROFILE_SUMMARY: `/api/v1/user/profile-summary`,
   },
 
   ADMIN: {

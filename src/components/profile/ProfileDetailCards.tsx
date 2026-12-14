@@ -26,35 +26,36 @@ import { ProfileSection } from "./ProfileSection";
  * ──────────────────────────────────────────────────────────────────────────── */
 
 /** "Edit" link shown in a section header. */
-const EditLink = memo(function EditLink({ onPress }: { onPress: () => void }) {
-  const t = useAppTheme();
+const EditLink = memo(function EditLink({
+  onPress,
+  title,
+}: {
+  onPress: () => void;
+  title?: string;
+}) {
+  const { colors, ms } = useAppTheme();
   return (
     <Pressable
       onPress={onPress}
       hitSlop={10}
       accessibilityRole="button"
-      accessibilityLabel="Edit"
-      style={({ pressed }) => ({
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 4,
-        opacity: pressed ? 0.6 : 1,
-      })}
+      accessibilityLabel={`Edit ${title ?? ""}`}
+      style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
     >
-      <Ionicons
-        name="create-outline"
-        size={t.iconSizes.xs + 1}
-        color={t.colors.primary}
-      />
-      {/* <AppText
+      <View
         style={{
-          fontFamily: 'Poppins_600SemiBold',
-          fontSize: t.fs(12),
-          color: t.colors.primary,
+          width: ms(32),
+          height: ms(32),
+          borderRadius: ms(16),
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: colors.surface,
+          borderWidth: 1,
+          borderColor: colors.cardBorder,
         }}
       >
-        Edit
-      </AppText> */}
+        <Ionicons name="pencil" size={ms(14)} color={colors.primary} />
+      </View>
     </Pressable>
   );
 });
@@ -447,7 +448,10 @@ export const ProfileLifestyleCard = memo(function ProfileLifestyleCard({
               <View style={styles.dot}>
                 <Ionicons name={item.icon} size={t.iconSizes.xs} color={tone} />
               </View>
-              <AppText style={styles.text} maxFontSizeMultiplier={t.maxFontScale}>
+              <AppText
+                style={styles.text}
+                maxFontSizeMultiplier={t.maxFontScale}
+              >
                 {item.label}
               </AppText>
             </View>

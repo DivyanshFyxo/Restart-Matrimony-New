@@ -13,7 +13,9 @@ export type SidebarMenuId =
   | "kyc"
   | "invite"
   | "rate"
-  | "help";
+  | "help"
+  | "saved"
+  | "liked";
 
 export type SidebarMenuItemConfig = {
   id: SidebarMenuId;
@@ -51,6 +53,20 @@ export const SIDEBAR_MENU_GROUPS: SidebarMenuGroup[] = [
         href: "/settings/kyc",
         badge: "Pending",
         badgeTone: "danger",
+      },
+      {
+        id: "saved",
+        label: "Saved Profiles",
+        description: "Profiles you have bookmarked",
+        icon: "bookmark-outline",
+        href: "/screen/saved-profiles" as Href,
+      },
+      {
+        id: "liked",
+        label: "Liked Profiles",
+        description: "Profiles you've liked",
+        icon: "heart-outline",
+        href: "/screen/liked-profiles" as Href,
       },
       // {
       //   id: 'security',

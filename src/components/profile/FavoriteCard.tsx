@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
-import { IconButton, type IconName } from '@/components/ui/IconButton';
+import { IconButton } from '@/components/ui/IconButton';
 import { PressableScale } from '@/components/ui/PressableScale';
 import type { ProfileSummary } from '@/schemas/home';
 import { useAppTheme } from '@/theme/useAppTheme';
@@ -17,44 +17,25 @@ type FavoriteCardProps = {
   onToggleFavorite: (profile: ProfileSummary) => void;
 };
 
-function Chip({ icon, label }: { icon?: IconName; label: string }) {
-  const { colors, spacing, radii, ms } = useAppTheme();
-  return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: spacing.xxs,
-        paddingHorizontal: spacing.sm,
-        paddingVertical: spacing.xxs,
-        borderRadius: radii.pill,
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.55)',
-        backgroundColor: 'rgba(255,255,255,0.12)',
-      }}
-    >
-      {icon ? <Ionicons name={icon} size={ms(10)} color={colors.textInverse} /> : null}
-      <AppText variant="overline" color="textInverse">
-        {label}
-      </AppText>
-    </View>
-  );
-}
-
 export function FavoriteCard({ profile, width, onPress, onToggleFavorite }: FavoriteCardProps) {
-  const { colors, radii, spacing, scale } = useAppTheme();
-
-  const height = scale(214);
+  const { radii, spacing, scale, ms } = useAppTheme();
+  const height = scale(220);
 
   return (
-    // Heart is a sibling of the card's pressable so buttons are never nested (web a11y).
     <View style={{ width, height }}>
       <PressableScale
         onPress={() => onPress(profile)}
         accessibilityRole="button"
-        accessibilityLabel={`${profile.name}, ${profile.age}`}
-        style={{ width, height, borderRadius: radii.md, overflow: 'hidden', backgroundColor: colors.skeleton }}
+        accessibilityLabel={`${profile.name}${profile.age ? `, ${profile.age}` : ''}`}
+        style={{
+          width,
+          height,
+          borderRadius: radii.xl,
+          overflow: 'hidden',
+          backgroundColor: '#c8b6c8',
+        }}
       >
+        {/* Photo */}
         <Image
           source={toImageSource(profile.photo)}
           style={StyleSheet.absoluteFill}
@@ -62,32 +43,113 @@ export function FavoriteCard({ profile, width, onPress, onToggleFavorite }: Favo
           transition={250}
           recyclingKey={profile.id}
         />
+
+        {/* Deep cinematic gradient from bottom */}
         <LinearGradient
-          colors={['transparent', colors.overlay]}
-          style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '50%' }}
+          colors={['transparent', 'rgba(0,0,0,0.25)', 'rgba(0,0,0,0.82)']}
+          locations={[0.3, 0.6, 1]}
+          style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '75%' }}
+          pointerEvents="none"
         />
+
+        {/* Match % badge — top left */}
+        {profile.matchPercent !== undefined && (
+          <View
+            style={{
+              position: 'absolute',
+              top: spacing.sm,
+              left: spacing.sm,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 3,
+              backgroundColor: 'rgba(253,89,92,0.9)',
+              paddingHorizontal: spacing.sm,
+              paddingVertical: 3,
+              borderRadius: radii.pill,
+            }}
+          >
+            <Ionicons name="heart" size={ms(9)} color="#fff" />
+            <AppText style={{ fontFamily: 'Poppins_700Bold', fontSize: ms(10), color: '#fff' }}>
+              {profile.matchPercent}%
+            </AppText>
+          </View>
+        )}
+
+        {/* Bottom info */}
         <View
-          style={{ position: 'absolute', left: spacing.sm, right: spacing.sm, bottom: spacing.sm, gap: spacing.xs }}
+          style={{
+            position: 'absolute',
+            left: spacing.md,
+            right: spacing.md,
+            bottom: spacing.md,
+            gap: 3,
+          }}
         >
-          <AppText variant="h3" color="textInverse" numberOfLines={1}>
-            {profile.name}
+          {/* Name + age */}
+          <AppText
+            style={{
+              fontFamily: 'Poppins_700Bold',
+              fontSize: ms(16),
+              color: '#fff',
+              lineHeight: ms(21),
+            }}
+            numberOfLines={1}
+          >
+            {profile.name}{profile.age ? `, ${profile.age}` : ''}
           </AppText>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
-            <Chip icon="person-outline" label={`${profile.age} yrs`} />
-            {profile.zodiac ? <Chip label={profile.zodiac} /> : null}
+
+          {/* Chips row: profession / city / zodiac */}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+            {profile.profession ? (
+              <InfoChip label={profile.profession} icon="briefcase-outline" />
+            ) : null}
+            {profile.city ? (
+              <InfoChip label={profile.city} icon="location-outline" />
+            ) : null}
+            {profile.zodiac && !profile.profession && !profile.city ? (
+              <InfoChip label={profile.zodiac} />
+            ) : null}
           </View>
         </View>
       </PressableScale>
+
+      {/* Heart toggle — outside pressable to avoid nesting */}
       <IconButton
         icon={profile.isFavorite ? 'heart' : 'heart-outline'}
         tone="glass"
-        size={26}
+        size={28}
         accessibilityLabel={
-          profile.isFavorite ? `Remove ${profile.name} from favourites` : `Add ${profile.name} to favourites`
+          profile.isFavorite
+            ? `Remove ${profile.name} from liked`
+            : `Like ${profile.name}`
         }
         onPress={() => onToggleFavorite(profile)}
         style={{ position: 'absolute', top: spacing.sm, right: spacing.sm }}
       />
+    </View>
+  );
+}
+
+function InfoChip({ icon, label }: { icon?: React.ComponentProps<typeof Ionicons>['name']; label: string }) {
+  const { ms } = useAppTheme();
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 3,
+        backgroundColor: 'rgba(255,255,255,0.18)',
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.3)',
+        paddingHorizontal: 7,
+        paddingVertical: 3,
+        borderRadius: 20,
+      }}
+    >
+      {icon ? <Ionicons name={icon} size={ms(9)} color="rgba(255,255,255,0.9)" /> : null}
+      <AppText style={{ fontSize: ms(10), color: '#fff', fontFamily: 'Poppins_500Medium' }}>
+        {label}
+      </AppText>
     </View>
   );
 }

@@ -3,6 +3,7 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useState } from "react";
 import {
+  Pressable,
   StyleSheet,
   TouchableOpacity,
   View,
@@ -13,6 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText } from "@/components/ui/AppText";
 import type { IconName } from "@/components/ui/IconButton";
 import { useAppTheme } from "@/theme/useAppTheme";
+import { getHeroHeight } from "@/utils/profileView";
 
 export type ProfileHeroProps = {
   name: string;
@@ -20,6 +22,12 @@ export type ProfileHeroProps = {
   phone?: string;
   email?: string;
   gender?: string;
+  phoneVerified?: boolean;
+  emailVerified?: boolean;
+  /** One line under the name, e.g. "Chartered Accountant · Mumbai, Maharashtra". */
+  headline?: string;
+  /** Short chips such as marital status, height and religion. */
+  pills?: { icon: IconName; label: string }[];
   /** 0–100 profile completion, shown as a pill. */
   completion: number;
   kycVerified: boolean;
@@ -27,6 +35,8 @@ export type ProfileHeroProps = {
   /** Fallback gradient when the member has no photos yet. */
   coverGradient: [string, string];
   onEditPhoto: () => void;
+  /** Called when the user taps the edit icon on the basic info row. */
+  onEditBasicInfo?: () => void;
 };
 
 const initialsOf = (name: string): string =>
@@ -70,6 +80,46 @@ function HeroPill({ icon, label }: { icon: IconName; label: string }) {
   );
 }
 
+function ContactItem({
+  icon,
+  text,
+  verified,
+}: {
+  icon: IconName;
+  text: string;
+  verified?: boolean;
+}) {
+  const { ms } = useAppTheme();
+
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: ms(5),
+        flexShrink: 1,
+      }}
+    >
+      <Ionicons name={icon} size={ms(12)} color="rgba(255,255,255,0.75)" />
+      <AppText
+        numberOfLines={1}
+        style={{
+          fontFamily: "Poppins_400Regular",
+          fontSize: ms(12),
+          lineHeight: ms(17),
+          color: "rgba(255,255,255,0.85)",
+          flexShrink: 1,
+        }}
+      >
+        {text}
+      </AppText>
+      {verified ? (
+        <Ionicons name="checkmark-circle" size={ms(13)} color="#34D399" />
+      ) : null}
+    </View>
+  );
+}
+
 /**
  * Full-bleed cover photo with the member's identity overlaid.
  * Tapping the left/right edges steps through photos; the header floats over the image.
@@ -78,20 +128,24 @@ export function ProfileHero({
   name,
   age,
   gender,
-
+  phone,
+  email,
+  phoneVerified,
+  emailVerified,
+  headline,
+  pills = [],
   completion,
   kycVerified,
   photos,
   coverGradient,
-  onEditPhoto: _onEditPhoto,
+  onEditPhoto,
+  onEditBasicInfo,
 }: ProfileHeroProps) {
-  const { ms } = useAppTheme();
-  const { spacing } = useAppTheme();
+  const { ms, spacing } = useAppTheme();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
 
-  // Slightly taller so the avatar, name and pills never collide.
-  const heroHeight = Math.min(height * 0.52, 450);
+  const heroHeight = getHeroHeight(height);
 
   const [activeIdx, setActiveIdx] = useState(0);
   const safeIdx = Math.min(activeIdx, Math.max(photos.length - 1, 0));
@@ -101,6 +155,8 @@ export function ProfileHero({
   const goNext = () => setActiveIdx((i) => Math.min(photos.length - 1, i + 1));
 
   const AVATAR = ms(84);
+  const isFemale = gender?.toLowerCase() === "female";
+  const hasContact = Boolean(phone || email);
 
   return (
     <View style={{ width, height: heroHeight, backgroundColor: "#120E1A" }}>
@@ -135,7 +191,7 @@ export function ProfileHero({
           >
             <TouchableOpacity
               activeOpacity={0.8}
-              // onPress={onEditPhoto}
+              onPress={onEditPhoto}
               accessibilityRole="button"
               accessibilityLabel="Add your photo"
               style={{
@@ -181,7 +237,7 @@ export function ProfileHero({
 
       {/* Bottom gradient — anchors name & stats */}
       <LinearGradient
-        colors={["rgba(8,5,14,0)", "rgba(8,5,14,0.35)", "rgba(8,5,14,0.94)"]}
+        colors={["rgba(8,5,14,0)", "rgba(8,5,14,0.4)", "rgba(8,5,14,0.95)"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 0, y: 1 }}
         style={{
@@ -189,7 +245,7 @@ export function ProfileHero({
           bottom: 0,
           left: 0,
           right: 0,
-          height: "60%",
+          height: "65%",
         }}
         pointerEvents="none"
       />
@@ -228,50 +284,108 @@ export function ProfileHero({
 
       {/* Identity block */}
       <View
-        pointerEvents="none"
+        pointerEvents="box-none"
         style={{
           position: "absolute",
           left: spacing.lg,
           right: spacing.lg,
           bottom: spacing.lg,
-          gap: ms(8),
+          gap: ms(6),
         }}
       >
-        {/* Name + verified */}
+        {/* Photo position indicator */}
+        {photos.length > 1 ? (
+          <View
+            pointerEvents="none"
+            accessibilityLabel={`Photo ${safeIdx + 1} of ${photos.length}`}
+            style={{ flexDirection: "row", gap: ms(5), marginBottom: ms(4) }}
+          >
+            {photos.map((_, i) => (
+              <View
+                key={i}
+                style={{
+                  width: i === safeIdx ? ms(20) : ms(6),
+                  height: ms(5),
+                  borderRadius: ms(3),
+                  backgroundColor:
+                    i === safeIdx ? "#fff" : "rgba(255,255,255,0.4)",
+                }}
+              />
+            ))}
+          </View>
+        ) : null}
+
+        {/* Name row: gender icon • name, age • edit icon • verified badge */}
         <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: ms(8),
-          }}
+          style={{ flexDirection: "row", alignItems: "center", gap: ms(8) }}
         >
+          {gender ? (
+            <View
+              style={{
+                width: ms(28),
+                height: ms(28),
+                borderRadius: ms(14),
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: isFemale
+                  ? "rgba(236,72,153,0.28)"
+                  : "rgba(59,130,246,0.28)",
+                borderWidth: 1,
+                borderColor: isFemale
+                  ? "rgba(236,72,153,0.5)"
+                  : "rgba(59,130,246,0.5)",
+              }}
+            >
+              <Ionicons
+                name={isFemale ? "female" : "male"}
+                size={ms(14)}
+                color={isFemale ? "#F9A8D4" : "#93C5FD"}
+              />
+            </View>
+          ) : null}
+
           <AppText
             numberOfLines={1}
             accessibilityRole="header"
             style={{
-              flexShrink: 1,
+              flex: 1,
               fontFamily: "Poppins_700Bold",
-              fontSize: ms(26),
-              // FIX: explicit lineHeight stops the top of the text being cut off
-              lineHeight: ms(38),
+              fontSize: ms(24),
+              lineHeight: ms(34),
               color: "#fff",
               letterSpacing: -0.3,
             }}
           >
-            {gender ? (
-              <Ionicons
-                name={gender === "Male" ? "male" : "female"}
-                size={ms(13)}
-                color="rgba(255,255,255,0.78)"
-              />
-            ) : null}
             {name}
             {age ? `, ${age}` : ""}
-            <Ionicons name="pencil-outline" size={ms(13)} color="#fff" />
           </AppText>
+
+          <Pressable
+            onPress={onEditBasicInfo}
+            accessibilityRole="button"
+            accessibilityLabel="Edit basic info"
+            hitSlop={12}
+            style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
+          >
+            <View
+              style={{
+                width: ms(32),
+                height: ms(32),
+                borderRadius: ms(16),
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: "rgba(255,255,255,0.18)",
+                borderWidth: 1,
+                borderColor: "rgba(255,255,255,0.3)",
+              }}
+            >
+              <Ionicons name="pencil" size={ms(14)} color="#fff" />
+            </View>
+          </Pressable>
 
           {kycVerified && (
             <View
+              accessibilityLabel="Verified profile"
               style={{
                 width: ms(22),
                 height: ms(22),
@@ -288,19 +402,71 @@ export function ProfileHero({
           )}
         </View>
 
+        {/* Headline: occupation · location */}
+        {headline ? (
+          <AppText
+            numberOfLines={2}
+            style={{
+              fontFamily: "Poppins_500Medium",
+              fontSize: ms(13),
+              lineHeight: ms(19),
+              color: "rgba(255,255,255,0.92)",
+            }}
+          >
+            {headline}
+          </AppText>
+        ) : null}
+
+        {/* Phone & email */}
+        {hasContact ? (
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              flexWrap: "wrap",
+              columnGap: ms(14),
+              rowGap: ms(2),
+              marginTop: ms(2),
+            }}
+          >
+            {phone ? (
+              <ContactItem
+                icon="call-outline"
+                text={phone}
+                verified={phoneVerified}
+              />
+            ) : null}
+            {email ? (
+              <ContactItem
+                icon="mail-outline"
+                text={email}
+                verified={emailVerified}
+              />
+            ) : null}
+          </View>
+        ) : null}
+
         {/* Pills */}
-        <View
-          style={{
-            flexDirection: "row",
-            flexWrap: "wrap",
-            gap: ms(7),
-            marginTop: ms(2),
-          }}
-        >
-          {completion > 0 ? (
-            <HeroPill icon="ribbon-outline" label={`${completion}% complete`} />
-          ) : null}
-        </View>
+        {pills.length > 0 || completion > 0 ? (
+          <View
+            style={{
+              flexDirection: "row",
+              flexWrap: "wrap",
+              gap: ms(7),
+              marginTop: ms(2),
+            }}
+          >
+            {pills.map((pill) => (
+              <HeroPill key={pill.label} icon={pill.icon} label={pill.label} />
+            ))}
+            {completion > 0 ? (
+              <HeroPill
+                icon="ribbon-outline"
+                label={`${completion}% complete`}
+              />
+            ) : null}
+          </View>
+        ) : null}
       </View>
     </View>
   );

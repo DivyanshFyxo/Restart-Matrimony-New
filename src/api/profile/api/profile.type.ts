@@ -190,6 +190,13 @@ export interface ProfileSummary {
   interests?: string[];
   kycStatus?: KycStatus;
   matchPercent?: number;
+  /** Live presence from the socket / API response */
+  isOnline?: boolean;
+  lastSeenAt?: string;
+  height?: number;
+  religion?: string;
+  maritalStatus?: string;
+  completeness?: number;
 }
 
 // ─── Match suggestion (GET /user/matches/suggestions) ─────────────────────────

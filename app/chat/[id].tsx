@@ -484,7 +484,11 @@ export default function ChatScreen() {
     queryFn: () => profileFeatureApi.getProfileById(profileId),
     enabled: Boolean(profileId),
   });
-  const historyQuery = useChatMessages(conversationId, { page: 1, limit: 50 });
+  const historyQuery = useChatMessages(
+    conversationId,
+    { page: 1, limit: 50 },
+    profileId,
+  );
   useSocketMessages(conversationId);
   useReadReceipts(conversationId, profileId);
   const sendMessage = useSendMessage(localConversationId, profileId);

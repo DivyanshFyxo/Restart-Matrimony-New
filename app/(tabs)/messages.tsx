@@ -11,7 +11,7 @@ import {
 } from "@/components/messages";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { useChatUnreadCount, useConversations } from "@/api/chat/hooks/useChat";
+import { useChatUnreadCount, useConversations, useSearchChatProfiles } from "@/api/chat/hooks/useChat";
 import { useConversationPresence } from "@/api/chat/hooks/usePresence";
 import {
   getDayLabel,
@@ -38,6 +38,10 @@ export default function MessagesScreen() {
     unreadOnly: false,
   }, false);
   const unreadQuery = useChatUnreadCount(false);
+  const searchProfilesQuery = useSearchChatProfiles(normalizedQuery, {
+    page: 1,
+    limit: 20,
+  });
   const refetchConversations = conversationsQuery.refetch;
   const refetchUnreadCount = unreadQuery.refetch;
   const storedConversations = useChatStore((state) => state.conversations);
@@ -138,15 +142,50 @@ export default function MessagesScreen() {
     [conversations, presenceByUser],
   );
 
+  const profileSearchResults = useMemo<MessageItem[]>(() => {
+    if (!normalizedQuery) return [];
+    const data = searchProfilesQuery.data;
+    const items =
+      data && Array.isArray(data.items) ? data.items : [];
+    return items.flatMap((profile) => {
+      if (!profile || typeof profile !== "object") return [];
+      const p = profile as Record<string, unknown>;
+      const id = String(
+        p.userId ?? p.id ?? p.conversationId ?? "",
+      );
+      const name =
+        typeof p.name === "string"
+          ? p.name
+          : [typeof p.firstName === "string" ? p.firstName : "", typeof p.lastName === "string" ? p.lastName : ""].filter(Boolean).join(" ") || "Member";
+      if (!id || !name) return [];
+      return [
+        {
+          id,
+          conversationId: String(p.conversationId ?? p.id ?? ""),
+          name,
+          lastMessage: "",
+          timestamp: "",
+          unreadCount: 0,
+          isOnline: undefined,
+          ...(typeof p.profilePhoto === "string" && p.profilePhoto ? { avatarUri: p.profilePhoto } : {}),
+          ...(typeof p.displayPicture === "string" && p.displayPicture ? { avatarUri: p.displayPicture } : {}),
+        },
+      ];
+    });
+  }, [normalizedQuery, searchProfilesQuery.data]);
+
   const filteredMessages = useMemo(
-    () =>
-      conversationsWithPresence.filter((item) =>
+    () => {
+      const conversationMatches = conversationsWithPresence.filter((item) =>
         matchesQuery(
           item as unknown as Record<string, unknown>,
           normalizedQuery,
         ),
-      ),
-    [conversationsWithPresence, normalizedQuery],
+      );
+      if (!normalizedQuery) return conversationMatches;
+      return [...conversationMatches, ...profileSearchResults];
+    },
+    [conversationsWithPresence, normalizedQuery, profileSearchResults],
   );
   const filteredCalls = useMemo(() => [] as MessageItem[], []);
 

@@ -6,6 +6,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { getErrorMessage } from '@/api/errors';
 import { MOCK_OTP } from '@/api/mockAuth';
+import { useChatbotStore } from '@/store/chatbotStore';
 import { Button } from '@/components/ui/Button';
 import { FieldMessage } from '@/components/ui/FieldMessage';
 import { AuthScreen } from '@/components/auth/AuthScreen';
@@ -42,19 +43,24 @@ export default function VerifyScreen() {
   const verify = useVerifyOtp();
   const resend = useResendOtp();
   const { remaining, restart } = useCountdown(initialResend);
+  const setPendingChatbot = useChatbotStore((s) => s.setPendingChatbot);
 
   const submit = (value: string) => {
     if (value.length !== OTP_LENGTH || verify.isPending) return;
     lastSubmitted.current = value;
+    // Set flag synchronously before the mutation so the redirect in index.tsx
+    // sees it before auth store triggers navigation to "/".
+    if (purpose === 'signup') setPendingChatbot(true);
     verify.mutate(
       { phone, code: value, purpose },
       {
         onSuccess: () => {
           if (Platform.OS !== 'web') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-          // The root guard now sees a user and swaps (auth) for (tabs).
         },
         onError: () => {
           if (Platform.OS !== 'web') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+          // Reset the flag if verification fails.
+          if (purpose === 'signup') setPendingChatbot(false);
           setShakeKey((k) => k + 1);
           setCode('');
         },

@@ -84,8 +84,16 @@ export function usePreferences(
 
 export function useSavedProfiles() {
   return useQuery<ProfileSummary[], Error>({
-    queryKey: queryKeys.profiles.favorites(),
+    queryKey: queryKeys.profiles.saved(),
     queryFn: () => profileFeatureApi.getSavedProfiles(),
+    staleTime: 1000 * 60 * 5,
+  });
+}
+
+export function useSentLikes(page = 1) {
+  return useQuery<ProfileSummary[], Error>({
+    queryKey: queryKeys.likes.sent(page),
+    queryFn: () => profileFeatureApi.getSentLikes(page),
     staleTime: 1000 * 60 * 5,
   });
 }
@@ -205,7 +213,7 @@ export function useUnsaveProfile() {
   return useMutation<void, Error, string>({
     mutationFn: (profileId) => profileFeatureApi.unsaveProfile(profileId),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: queryKeys.profiles.favorites() });
+      void qc.invalidateQueries({ queryKey: queryKeys.profiles.saved() });
     },
   });
 }

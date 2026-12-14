@@ -151,6 +151,11 @@ export default function ProfileScreen() {
       label: "Family type",
       value: server?.familyType ?? "",
     },
+    {
+      icon: "home-outline",
+      label: "Weight",
+      value: server?.weight != null ? String(server.weight) : "",
+    },
   ] satisfies ProfileDetailItem[];
   const detailItems = detailCandidates.filter((item) => Boolean(item.value));
 
@@ -198,6 +203,22 @@ export default function ProfileScreen() {
       router.push(
         step ? `../../edit-profile/${step}?source=profile` : "/edit-profile",
       );
+    },
+    [router],
+  );
+
+  const openUpdateScreen = useCallback(
+    (
+      screen:
+        | "basicInfo"
+        | "aboutMeinfo"
+        | "profileDetailsInfo"
+        | "lifeStyleInfo"
+        | "intrestInfo"
+        | "gellery",
+    ) => {
+      selectionHaptic();
+      router.push(`/screen/update-profile/${screen}` as never);
     },
     [router],
   );
@@ -370,6 +391,7 @@ export default function ProfileScreen() {
           photos={photos}
           coverGradient={coverGradient}
           onEditPhoto={() => openEditor("photos")}
+          onEditBasicInfo={() => openUpdateScreen("basicInfo")}
         />
 
         {/* Stat strip overlaps the cover */}
@@ -504,7 +526,7 @@ export default function ProfileScreen() {
             <Reveal index={1}>
               <ProfileBioCard
                 about={about}
-                onEdit={() => openEditor("basic")}
+                onEdit={() => openUpdateScreen("aboutMeinfo")}
               />
             </Reveal>
           )}
@@ -512,14 +534,14 @@ export default function ProfileScreen() {
           <Reveal index={2}>
             <ProfileDetailsCard
               items={detailItems}
-              onEdit={() => openEditor("basic")}
+              onEdit={() => openUpdateScreen("profileDetailsInfo")}
             />
           </Reveal>
 
           <Reveal index={3}>
             <ProfileLifestyleCard
               items={lifestyleItems}
-              onEdit={() => openEditor("lifestyle")}
+              onEdit={() => openUpdateScreen("lifeStyleInfo")}
             />
           </Reveal>
 
@@ -527,7 +549,7 @@ export default function ProfileScreen() {
             <Reveal index={4}>
               <ProfileInterestsCard
                 items={interests}
-                onEdit={() => openEditor("lifestyle")}
+                onEdit={() => openUpdateScreen("intrestInfo")}
               />
             </Reveal>
           )}
@@ -535,7 +557,7 @@ export default function ProfileScreen() {
           <Reveal index={5}>
             <ProfilePhotosCard
               photos={photos}
-              onAdd={() => openEditor("photos")}
+              onAdd={() => openUpdateScreen("gellery")}
             />
           </Reveal>
 
@@ -554,7 +576,7 @@ export default function ProfileScreen() {
         scrolled={heroScrolledPast}
         onMenu={openSideNav}
         onShare={handleShare}
-        onEditPhoto={() => openEditor("photos")}
+        // onEditPhoto={() => openEditor("photos")}
       />
     </View>
   );

@@ -1,11 +1,11 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { View } from 'react-native';
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { View } from "react-native";
 
-import { useAppTheme } from '@/theme/useAppTheme';
+import { useAppTheme } from "@/theme/useAppTheme";
 
-import { AppText } from './AppText';
-import { Button } from './Button';
-import type { IconName } from './IconButton';
+import { AppText } from "./AppText";
+import { Button } from "./Button";
+import type { IconName } from "./IconButton";
 
 type EmptyStateProps = {
   icon: IconName;
@@ -34,11 +34,11 @@ export function EmptyState({
   return (
     <View
       style={{
-        width: '100%',
+        width: "100%",
         maxWidth: ms(420),
-        alignSelf: 'center',
-        alignItems: 'center',
-        justifyContent: 'center',
+        alignSelf: "center",
+        alignItems: "center",
+        justifyContent: "center",
         paddingHorizontal: compact ? spacing.lg : spacing.xl,
         paddingVertical: compact ? spacing.lg : spacing.xxl,
         gap: spacing.sm,
@@ -49,14 +49,14 @@ export function EmptyState({
         style={{
           width: outerFrame,
           height: outerFrame,
-          alignItems: 'center',
-          justifyContent: 'center',
+          alignItems: "center",
+          justifyContent: "center",
           marginBottom: spacing.xs,
         }}
       >
         <View
           style={{
-            position: 'absolute',
+            position: "absolute",
             width: outerFrame,
             height: outerFrame,
             borderRadius: outerFrame / 2,
@@ -66,7 +66,7 @@ export function EmptyState({
         />
         <View
           style={{
-            position: 'absolute',
+            position: "absolute",
             width: outerFrame * 0.72,
             height: outerFrame * 0.72,
             borderRadius: (outerFrame * 0.72) / 2,
@@ -80,19 +80,23 @@ export function EmptyState({
             height: iconFrame,
             borderRadius: iconFrame / 2,
             backgroundColor: colors.card,
-            alignItems: 'center',
-            justifyContent: 'center',
+            alignItems: "center",
+            justifyContent: "center",
             borderWidth: 1,
-            borderColor: colors.primary + '1F',
+            borderColor: colors.primary + "1F",
             ...shadows.sm,
           }}
         >
-          <Ionicons name={icon} size={compact ? ms(26) : ms(32)} color={colors.primary} />
+          <Ionicons
+            name={icon}
+            size={compact ? ms(26) : ms(32)}
+            color={colors.primary}
+          />
         </View>
         {!compact ? (
           <View
             style={{
-              position: 'absolute',
+              position: "absolute",
               top: ms(6),
               right: ms(8),
               width: ms(10),
@@ -106,7 +110,7 @@ export function EmptyState({
         {!compact ? (
           <View
             style={{
-              position: 'absolute',
+              position: "absolute",
               bottom: ms(10),
               left: ms(6),
               width: ms(6),
@@ -120,7 +124,7 @@ export function EmptyState({
       </View>
 
       <AppText
-        variant={compact ? 'bodyMedium' : 'h3'}
+        variant={compact ? "bodyMedium" : "h3"}
         align="center"
         style={{ maxWidth: ms(300) }}
       >
@@ -138,8 +142,22 @@ export function EmptyState({
       ) : null}
 
       {actionLabel && onAction ? (
-        <View style={{ marginTop: spacing.md, minWidth: ms(170), maxWidth: ms(260), width: '100%' }}>
-          <Button title={actionLabel} size="md" onPress={onAction} loading={loading} />
+        <View
+          style={{
+            marginTop: spacing.md,
+            minWidth: ms(170),
+            maxWidth: ms(260),
+            width: "100%",
+            justifyContent: "center",
+            alignItems: "center",
+          }}
+        >
+          <Button
+            title={actionLabel}
+            size="md"
+            onPress={onAction}
+            loading={loading}
+          />
         </View>
       ) : null}
     </View>

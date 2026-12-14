@@ -5,6 +5,7 @@ import {
   Platform,
   Pressable,
   StyleSheet,
+  Text,
   View,
   useColorScheme,
   useWindowDimensions,
@@ -21,6 +22,9 @@ import Animated, {
 
 import { AnimatedTabIcon, type TabIconName } from "./AnimatedTabIcon";
 import { THEME } from "@/theme/colors";
+import { useChatUnreadCount } from "@/api/chat/hooks/useChat";
+import { useNotificationUnreadCount } from "@/api/notifications/hooks/useNotifications";
+import { useNotificationsStore } from "@/api/notifications/store/notifications.store";
 
 export type BottomTabBarProps =
   NonNullable<ComponentProps<typeof Tabs>["tabBar"]> extends (
@@ -40,6 +44,16 @@ const ICONS: Record<string, TabIconName> = {
 const BAR_HEIGHT = 64;
 const SIDE_MARGIN = 10;
 const PILL_SIZE = 46;
+
+function TabBadge({ count }: { count: number }) {
+  if (count <= 0) return null;
+  const label = count > 99 ? '99+' : String(count);
+  return (
+    <View style={[styles.badge, label.length > 2 && styles.badgeWide]}>
+      <Text style={styles.badgeText}>{label}</Text>
+    </View>
+  );
+}
 
 /** Total height of the floating tab bar, for screens that must clear it (e.g. match cards). */
 export const FLOATING_TAB_BAR_HEIGHT = BAR_HEIGHT;
@@ -104,9 +118,23 @@ export function PremiumTabBar({
     visibleRoutes.findIndex((r) => r.key === activeRouteKey),
   );
 
+  // These queries run continuously so both badges stay current.
+  const messagesUnread = useChatUnreadCount();
+  useNotificationUnreadCount();
+  const notificationsUnread = useNotificationsStore((s) => s.unreadCount);
+
+  const badgeFor = (routeName: string): number => {
+    if (routeName === 'messages') {
+      return messagesUnread.data?.count ?? 0;
+    }
+    if (routeName === 'notifications') {
+      return notificationsUnread;
+    }
+    return 0;
+  };
+
   const barWidth = width - SIDE_MARGIN * 2;
   const tabWidth = barWidth / (visibleRoutes.length || 1);
-
   const x = useSharedValue(activeIndex * tabWidth);
 
   useEffect(() => {
@@ -181,7 +209,8 @@ export function PremiumTabBar({
 
         {visibleRoutes.map((route, index) => {
           const focused = activeIndex === index;
-          const iconName = ICONS[route.name] ?? "home";
+          const iconName = ICONS[route.name] as TabIconName ?? "home";
+          const badgeCount = badgeFor(route.name);
 
           const onPress = () => {
             const event = emitter.emit({
@@ -217,6 +246,7 @@ export function PremiumTabBar({
                 focused={focused}
                 outlineColor={t.inactiveIcon}
               />
+              <TabBadge count={badgeCount} />
             </Pressable>
           );
         })}
@@ -255,5 +285,30 @@ const styles = StyleSheet.create({
     height: BAR_HEIGHT,
     alignItems: "center",
     justifyContent: "center",
+  },
+  badge: {
+    position: "absolute",
+    top: 8,
+    right: 8,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#FD595C',
+    borderWidth: 2,
+    borderColor: Platform.OS === 'ios' ? 'rgba(255,255,255,0.1)' : '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  badgeWide: {
+    minWidth: 26,
+    borderRadius: 10,
+  },
+  badgeText: {
+    color: '#fff',
+    fontSize: 10,
+    fontWeight: '700',
+    lineHeight: 12,
+    includeFontPadding: false,
   },
 });
