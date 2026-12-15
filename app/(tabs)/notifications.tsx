@@ -124,10 +124,22 @@ export default function NotificationsScreen() {
     markAllMutation.mutate();
   };
 
+  // Spinner only for an explicit pull-to-refresh — tab switches and focus
+  // refetches update silently from cache, like WhatsApp/Instagram.
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([notificationsQuery.refetch(), unreadQuery.refetch()]);
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   const refreshControl = (
     <RefreshControl
-      refreshing={notificationsQuery.isRefetching}
-      onRefresh={() => void Promise.all([notificationsQuery.refetch(), unreadQuery.refetch()])}
+      refreshing={refreshing}
+      onRefresh={() => void onRefresh()}
       tintColor={colors.primary}
       colors={[colors.primary]}
     />

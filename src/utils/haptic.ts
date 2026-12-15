@@ -30,3 +30,9 @@ export function successNotificationHaptic(): void {
   if (Platform.OS === 'web') return;
   void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
 }
+
+/** Error notification — failed action, validation error. */
+export function errorNotificationHaptic(): void {
+  if (Platform.OS === 'web') return;
+  void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+}

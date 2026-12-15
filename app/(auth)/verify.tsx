@@ -1,18 +1,18 @@
-import * as Haptics from 'expo-haptics';
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import * as Haptics from "expo-haptics";
+import { Redirect, router, useLocalSearchParams } from "expo-router";
+import { useEffect, useRef, useState } from "react";
+import { Platform, Pressable, Text, View } from "react-native";
 
-import { getErrorMessage } from '@/api/errors';
-import { MOCK_OTP } from '@/api/mockAuth';
-import { Button } from '@/components/ui/Button';
-import { FieldMessage } from '@/components/ui/FieldMessage';
-import { AuthScreen } from '@/components/auth/AuthScreen';
-import { OtpInput } from '@/components/auth/OtpInput';
-import { env } from '@/config/env';
-import { useResendOtp, useVerifyOtp } from '@/hooks/useAuthFlow';
-import { formatSeconds, useCountdown } from '@/hooks/useCountdown';
-import { OTP_LENGTH, type OtpPurpose } from '@/schemas/auth';
+import { getErrorMessage } from "@/api/errors";
+import { MOCK_OTP } from "@/api/mockAuth";
+import { Button } from "@/components/ui/Button";
+import { FieldMessage } from "@/components/ui/FieldMessage";
+import { AuthScreen } from "@/components/auth/AuthScreen";
+import { OtpInput } from "@/components/auth/OtpInput";
+import { env } from "@/config/env";
+import { useResendOtp, useVerifyOtp } from "@/hooks/useAuthFlow";
+import { formatSeconds, useCountdown } from "@/hooks/useCountdown";
+import { OTP_LENGTH, type OtpPurpose } from "@/schemas/auth";
 
 type VerifyParams = {
   phone?: string;
@@ -29,11 +29,12 @@ function formatPhone(e164: string): string {
 
 export default function VerifyScreen() {
   const params = useLocalSearchParams<VerifyParams>();
-  const phone = params.phone ?? '';
-  const purpose: OtpPurpose = params.purpose === 'signup' ? 'signup' : 'login';
-  const initialResend = Number(params.resendIn) > 0 ? Number(params.resendIn) : 60;
+  const phone = params.phone ?? "";
+  const purpose: OtpPurpose = params.purpose === "signup" ? "signup" : "login";
+  const initialResend =
+    Number(params.resendIn) > 0 ? Number(params.resendIn) : 60;
 
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState("");
   const [shakeKey, setShakeKey] = useState(0);
   const [resentNotice, setResentNotice] = useState(false);
   const lastSubmitted = useRef<string | null>(null);
@@ -49,13 +50,19 @@ export default function VerifyScreen() {
       { phone, code: value, purpose },
       {
         onSuccess: () => {
-          if (Platform.OS !== 'web') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          if (Platform.OS !== "web")
+            void Haptics.notificationAsync(
+              Haptics.NotificationFeedbackType.Success,
+            );
           // The root guard now sees a user and swaps (auth) for (tabs).
         },
         onError: () => {
-          if (Platform.OS !== 'web') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+          if (Platform.OS !== "web")
+            void Haptics.notificationAsync(
+              Haptics.NotificationFeedbackType.Error,
+            );
           setShakeKey((k) => k + 1);
-          setCode('');
+          setCode("");
         },
       },
     );
@@ -63,7 +70,8 @@ export default function VerifyScreen() {
 
   // Auto-submit once every digit is in (paste / SMS autofill included).
   useEffect(() => {
-    if (code.length === OTP_LENGTH && lastSubmitted.current !== code) submit(code);
+    if (code.length === OTP_LENGTH && lastSubmitted.current !== code)
+      submit(code);
     if (code.length < OTP_LENGTH) lastSubmitted.current = null;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- submit is recreated each render; code is the trigger.
   }, [code]);
@@ -75,7 +83,7 @@ export default function VerifyScreen() {
       {
         onSuccess: (res) => {
           restart(res.resendInSeconds ?? 60);
-          setCode('');
+          setCode("");
           verify.reset();
           setResentNotice(true);
         },
@@ -96,8 +104,11 @@ export default function VerifyScreen() {
       title="Validate Yourself"
       description={
         <>
-          Enter the One Time Password shared to your registered phone number{' '}
-          <Text className="font-poppins-medium text-ink dark:text-night-text">{formatPhone(phone)}</Text>.
+          Enter the One Time Password shared to your registered phone number{" "}
+          <Text className="font-poppins-medium text-ink dark:text-night-text">
+            {formatPhone(phone)}
+          </Text>
+          .
         </>
       }
       footer={
@@ -117,7 +128,9 @@ export default function VerifyScreen() {
             accessibilityRole="button"
             className="mt-3 px-6 py-2 active:opacity-60"
           >
-            <Text className="font-poppins-medium text-[16px] text-primary">Cancel</Text>
+            <Text className="font-poppins-medium text-[16px] text-primary">
+              Cancel
+            </Text>
           </Pressable>
         </View>
       }
@@ -137,7 +150,9 @@ export default function VerifyScreen() {
 
       <View className="mt-6 flex-row flex-wrap items-center justify-center">
         <Text className="font-poppins text-[12px] text-ink-muted dark:text-night-muted">
-          {remaining > 0 ? `You can resend the code after 1 minute ( ${formatSeconds(remaining)} ) ` : 'Didn’t get the code? '}
+          {remaining > 0
+            ? `You can resend the code after 1 minute ( ${formatSeconds(remaining)} ) `
+            : "Didn’t get the code? "}
         </Text>
         <Pressable
           onPress={handleResend}
@@ -147,22 +162,26 @@ export default function VerifyScreen() {
           accessibilityState={{ disabled: remaining > 0 }}
         >
           <Text
-            className={`font-poppins-medium text-[12px] ${remaining > 0 ? 'text-primary/40' : 'text-primary underline'}`}
+            className={`font-poppins-medium text-[12px] ${remaining > 0 ? "text-primary/40" : "text-primary underline"}`}
           >
-            {resend.isPending ? 'Sending…' : 'Resend'}
+            {resend.isPending ? "Sending…" : "Resend"}
           </Text>
         </Pressable>
       </View>
 
       {resentNotice && remaining > 0 ? (
         <View style={{ marginTop: 2 }}>
-          <Text className="text-center font-poppins text-[12px] text-accent">A new code is on its way.</Text>
+          <Text className="text-center font-poppins text-[12px] text-accent">
+            A new code is on its way.
+          </Text>
         </View>
       ) : null}
 
       {env.mockApi ? (
         <View className="mt-5 self-center rounded-full bg-accent-soft px-3 py-1 dark:bg-night-elevated">
-          <Text className="font-poppins text-[11px] text-accent">Demo mode · use code {MOCK_OTP}</Text>
+          <Text className="font-poppins text-[11px] text-accent">
+            Demo mode · use code {MOCK_OTP}
+          </Text>
         </View>
       ) : null}
     </AuthScreen>

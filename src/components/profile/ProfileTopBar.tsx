@@ -52,12 +52,6 @@ const AnimatedIcon = Animated.createAnimatedComponent(Ionicons);
 const BUTTON_SIZE = 40;
 const SMOOTH = Easing.bezier(0.22, 1, 0.36, 1);
 
-/**
- * Shared-value assignments live in module-level helpers: the React Compiler
- * treats shared values captured in component scope as immutable and rejects
- * inline `sharedValue.value = ...` in handlers/effects. Call sites only pass
- * the value (a read), which is allowed.
- */
 function startEntrance(target: SharedValue<number>, delay: number) {
   target.value = withDelay(
     delay,
@@ -306,28 +300,25 @@ export function ProfileTopBar({
         <View style={styles.titleWrapper} pointerEvents="none">
           <Animated.View style={titleStyle}>
             <AppText
+              variant="h2"
               accessibilityRole="header"
               numberOfLines={1}
-              style={{
-                fontFamily: "Poppins_800ExtraBold",
-                fontSize: ms(17),
-                color: colors.text,
-                letterSpacing: -0.4,
-              }}
+              style={{ fontFamily: "Poppins_700Bold" }}
             >
               {title}
             </AppText>
           </Animated.View>
         </View>
 
-        <Animated.View style={shareEntrance}>
+        {/* <Animated.View style={shareEntrance}>
           <ActionButton
             icon="share-social"
             label="Share profile"
             progress={progress}
             onPress={onShare}
           />
-        </Animated.View>
+        </Animated.View> */}
+        <View style={{ width: ms(BUTTON_SIZE) }} />
       </View>
     </View>
   );

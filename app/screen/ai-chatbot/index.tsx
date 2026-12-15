@@ -1,13 +1,14 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { useQueryClient } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { memo, type ReactNode, useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   TextInput,
   View,
@@ -27,11 +28,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { type AiQuestion } from "@/api/aiChat";
 import { AppText } from "@/components/ui/AppText";
+import { queryKeys } from "@/hooks/queries/queryKeys";
 import { type AiChatMessage, useAiChat } from "@/hooks/useAiChat";
 import { useChatbotStore } from "@/store/chatbotStore";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { selectionHaptic } from "@/utils/haptic";
 import { notify } from "@/utils/notify";
+import { PressableOpacity } from "@/components/ui/PressableOpacity";
 
 const AVATAR = 32;
 const OPTION_LETTERS = "ABCDEFGHIJKL";
@@ -132,19 +135,18 @@ function Tap({
   hitSlop?: number;
 }) {
   return (
-    <Pressable
+    <PressableOpacity
       onPress={onPress}
       disabled={disabled}
       hitSlop={hitSlop}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: Boolean(disabled) }}
-      style={({ pressed }) => ({
-        opacity: disabled ? 0.45 : pressed ? 0.75 : 1,
-      })}
+      pressedOpacity={0.75}
+      style={{ opacity: disabled ? 0.45 : 1 }}
     >
       {children}
-    </Pressable>
+    </PressableOpacity>
   );
 }
 
@@ -537,10 +539,18 @@ function ProgressStrip({
   answered,
   total,
   percentage,
+  fg,
+  muted,
+  track,
+  fillColor,
 }: {
   answered: number;
   total: number;
   percentage: number;
+  fg: string;
+  muted: string;
+  track: string;
+  fillColor: string;
 }) {
   const pct = Math.min(100, Math.max(0, percentage));
   const fill = useSharedValue(pct);
@@ -560,10 +570,10 @@ function ProgressStrip({
           marginBottom: 6,
         }}
       >
-        <AppText style={{ fontSize: 12, color: "rgba(255,255,255,0.85)" }}>
+        <AppText style={{ fontSize: 12, color: muted }}>
           Question {Math.min(answered + 1, total)} of {total}
         </AppText>
-        <AppText style={{ fontSize: 12, fontWeight: "700", color: "#fff" }}>
+        <AppText style={{ fontSize: 12, fontWeight: "700", color: fg }}>
           {Math.round(pct)}%
         </AppText>
       </View>
@@ -573,13 +583,13 @@ function ProgressStrip({
         style={{
           height: 5,
           borderRadius: 3,
-          backgroundColor: "rgba(255,255,255,0.28)",
+          backgroundColor: track,
           overflow: "hidden",
         }}
       >
         <Animated.View
           style={[
-            { height: "100%", borderRadius: 3, backgroundColor: "#fff" },
+            { height: "100%", borderRadius: 3, backgroundColor: fillColor },
             fillStyle,
           ]}
         />
@@ -717,9 +727,16 @@ function Composer({
               }}
             >
               {isBusy ? (
-                <ActivityIndicator size="small" color="#fff" />
+                <ActivityIndicator
+                  size="small"
+                  color={canSend ? "#fff" : colors.textMuted}
+                />
               ) : (
-                <Ionicons name="arrow-up" size={20} color="#fff" />
+                <Ionicons
+                  name="arrow-up"
+                  size={20}
+                  color={canSend ? "#fff" : colors.textMuted}
+                />
               )}
             </View>
           </Tap>
@@ -735,10 +752,37 @@ function Composer({
 
 export default function AiChatbotScreen() {
   const insets = useSafeAreaInsets();
-  const { colors } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
+  const queryClient = useQueryClient();
   const setPendingChatbot = useChatbotStore((s) => s.setPendingChatbot);
   const setSessionId = useChatbotStore((s) => s.setSessionId);
   const accent = colors.accent;
+
+  // Header: deep brand purple in dark mode, soft lavender with dark ink in
+  // light mode so the screen no longer looks like a dark-only surface.
+  const headerGradient: [string, string] = isDark
+    ? [accent, accent + "D9"]
+    : ["#F2EAFF", "#DFD1FF"];
+  const headerFg = isDark ? "#FFFFFF" : "#2E1065";
+  const headerMuted = isDark
+    ? "rgba(255,255,255,0.82)"
+    : "rgba(46,16,101,0.70)";
+  const headerControlBg = isDark
+    ? "rgba(255,255,255,0.22)"
+    : "rgba(124,58,237,0.12)";
+
+  const params = useLocalSearchParams<{
+    returnTo?: string | string[];
+    userId?: string | string[];
+    userName?: string | string[];
+    userPhoto?: string | string[];
+  }>();
+  const first = (v?: string | string[]) =>
+    Array.isArray(v) ? (v[0] ?? "") : (v ?? "");
+  const returnTo = first(params.returnTo);
+  const returnUserId = first(params.userId);
+  const returnUserName = first(params.userName);
+  const returnUserPhoto = first(params.userPhoto);
 
   const [inputText, setInputText] = useState("");
   const [connectFailed, setConnectFailed] = useState(false);
@@ -788,9 +832,51 @@ export default function AiChatbotScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const goBack = useCallback(() => {
+    selectionHaptic();
+    // Answers given during this session change the Start/Retake label, even if
+    // the questionnaire was closed before finishing.
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.matches.assessmentProgress(),
+    });
+    if (router.canGoBack()) router.back();
+    else router.replace("/(tabs)/home");
+  }, [queryClient]);
+
   const handleDone = () => {
     selectionHaptic();
     setPendingChatbot(false);
+
+    // The assessment has just been (re)computed — make every meter screen
+    // reload it instead of serving the pre-assessment error from cache.
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.matches.restartMeter(),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.matches.assessmentProgress(),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.compatibility.all,
+    });
+
+    if (returnTo === "restart-meter") {
+      if (router.canGoBack()) {
+        // The meter screen is still mounted below this one and refetches
+        // thanks to the invalidation above.
+        router.back();
+      } else {
+        router.replace({
+          pathname: "/screen/restart-meter",
+          params: {
+            ...(returnUserId ? { userId: returnUserId } : {}),
+            ...(returnUserName ? { userName: returnUserName } : {}),
+            ...(returnUserPhoto ? { userPhoto: returnUserPhoto } : {}),
+          },
+        });
+      }
+      return;
+    }
+
     router.replace("/(tabs)/home");
   };
 
@@ -832,9 +918,10 @@ export default function AiChatbotScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <StatusBar style={isDark ? "light" : "dark"} />
       {/* ── Header ── */}
       <LinearGradient
-        colors={[accent, accent + "D9"]}
+        colors={headerGradient}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={{
@@ -850,12 +937,12 @@ export default function AiChatbotScreen() {
                 width: 44,
                 height: 44,
                 borderRadius: 22,
-                backgroundColor: "rgba(255,255,255,0.22)",
+                backgroundColor: headerControlBg,
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
-              <Ionicons name="sparkles" size={22} color="#fff" />
+              <Ionicons name="sparkles" size={22} color={headerFg} />
             </View>
             <View
               style={{
@@ -867,7 +954,7 @@ export default function AiChatbotScreen() {
                 borderRadius: 6,
                 backgroundColor: "#4ADE80",
                 borderWidth: 2,
-                borderColor: accent,
+                borderColor: headerGradient[0],
               }}
             />
           </View>
@@ -875,20 +962,35 @@ export default function AiChatbotScreen() {
           <View style={{ flex: 1 }}>
             <AppText
               accessibilityRole="header"
-              style={{ fontSize: 17, fontWeight: "700", color: "#fff" }}
+              style={{ fontSize: 17, fontWeight: "700", color: headerFg }}
             >
               Restart AI
             </AppText>
-            <AppText style={{ fontSize: 12, color: "rgba(255,255,255,0.82)" }}>
+            <AppText style={{ fontSize: 12, color: headerMuted }}>
               {statusText}
             </AppText>
           </View>
 
           {isComplete ? (
             <Animated.View entering={FadeIn.duration(300)}>
-              <Ionicons name="checkmark-circle" size={26} color="#fff" />
+              <Ionicons name="checkmark-circle" size={26} color={headerFg} />
             </Animated.View>
           ) : null}
+
+          <Tap label="Close Restart AI" onPress={goBack} hitSlop={8}>
+            <View
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 18,
+                backgroundColor: headerControlBg,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Ionicons name="close" size={22} color={headerFg} />
+            </View>
+          </Tap>
         </View>
 
         {progress && !isComplete ? (
@@ -896,6 +998,10 @@ export default function AiChatbotScreen() {
             answered={progress.answered}
             total={progress.total}
             percentage={progress.percentage}
+            fg={headerFg}
+            muted={headerMuted}
+            track={headerControlBg}
+            fillColor={headerFg}
           />
         ) : null}
       </LinearGradient>

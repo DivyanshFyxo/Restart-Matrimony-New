@@ -42,6 +42,8 @@ export interface AiQuestionsProgress {
   answered: number;
   total: number;
   percentage: number;
+  /** Whether the user has completed all questions */
+  completed: boolean;
 }
 
 export interface AiNextQuestionResponse {
@@ -65,6 +67,76 @@ export interface RestartMeterAssessment {
   dimensions?: Record<string, number>;
   summary?: string;
   readinessLevel?: string;
+  calculatedAt?: string;
+}
+
+/**
+ * Raw payload of `GET /user/restart-meter/assessment`. The chatbot service
+ * returns `overallScore` + a per-dimension percentage breakdown, while older
+ * builds of the app expected `percentage` + a flat `dimensions` map.
+ */
+interface RawRestartMeterAssessment {
+  score?: number;
+  maxScore?: number;
+  percentage?: number;
+  overallScore?: number;
+  readinessLevel?: string;
+  readinessTier?: string;
+  dimensions?: Record<string, number>;
+  dimensionalBreakdown?: Record<
+    string,
+    number | { percentage?: number; compatibilityScore?: number }
+  >;
+  summary?: string;
+  insights?: string[];
+  calculatedAt?: string;
+}
+
+function finiteNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+function normalizeDimensions(
+  raw: RawRestartMeterAssessment,
+): Record<string, number> | undefined {
+  if (raw.dimensions) return raw.dimensions;
+  if (!raw.dimensionalBreakdown) return undefined;
+
+  const dimensions: Record<string, number> = {};
+  for (const [key, value] of Object.entries(raw.dimensionalBreakdown)) {
+    const pct =
+      typeof value === 'number'
+        ? value
+        : (finiteNumber(value.percentage) ??
+          finiteNumber(value.compatibilityScore));
+    if (pct !== undefined) dimensions[key] = pct;
+  }
+  return dimensions;
+}
+
+function normalizeAssessment(
+  raw: RawRestartMeterAssessment,
+): RestartMeterAssessment {
+  const percentage =
+    finiteNumber(raw.percentage) ?? finiteNumber(raw.overallScore) ?? 0;
+
+  return {
+    score: finiteNumber(raw.score) ?? percentage,
+    maxScore: finiteNumber(raw.maxScore) ?? 100,
+    percentage,
+    dimensions: normalizeDimensions(raw),
+    summary:
+      raw.summary ??
+      raw.insights?.filter((line) => Boolean(line)).join('\n\n') ??
+      undefined,
+    readinessLevel:
+      raw.readinessLevel === 'low' ||
+      raw.readinessLevel === 'medium' ||
+      raw.readinessLevel === 'high'
+        ? raw.readinessLevel
+        : undefined,
+    calculatedAt: raw.calculatedAt,
+  };
 }
 
 export interface CompatibilityDimension {
@@ -136,7 +208,9 @@ export const aiChatApi = {
     const response = await getClient().get<unknown>(
       `${API_ENDPOINTS.AI.RESTART_METER_ASSESSMENT}?force=${force}`,
     );
-    return extractApiData(response.data) as RestartMeterAssessment;
+    return normalizeAssessment(
+      extractApiData(response.data) as RawRestartMeterAssessment,
+    );
   },
 
   async getRestartMeterScore(): Promise<RestartMeterAssessment> {
@@ -149,7 +223,9 @@ export const aiChatApi = {
       forceRecompute: false,
       dummyProfiles: false,
     });
-    return extractApiData(response.data) as RestartMeterAssessment;
+    return normalizeAssessment(
+      extractApiData(response.data) as RawRestartMeterAssessment,
+    );
   },
 
   /** Compatibility score between the signed-in user and `userId`. */

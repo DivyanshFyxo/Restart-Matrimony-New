@@ -14,6 +14,7 @@ export interface UserProfile {
   name: string;
   dob: string;
   maritalStatus: string;
+  gender?: string;
   coverGradient: [string, string];
   topInterestTag: InterestItem;
   stats: ProfileStat[][];

@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, type ReactNode } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import { PressableOpacity } from '@/components/ui/PressableOpacity';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui/AppText';
@@ -74,11 +75,12 @@ export function SettingsScreen({ title, subtitle, menuId, children }: Props) {
           }}
         >
           {/* Back */}
-          <Pressable
+          <PressableOpacity
             accessibilityRole="button"
             accessibilityLabel="Go back"
             onPress={handleBack}
-            style={({ pressed }) => ({
+            pressedOpacity={0.6}
+            style={{
               width: ms(36),
               height: ms(36),
               borderRadius: ms(18),
@@ -87,11 +89,10 @@ export function SettingsScreen({ title, subtitle, menuId, children }: Props) {
               backgroundColor: colors.surface,
               borderWidth: 1,
               borderColor: colors.cardBorder,
-              opacity: pressed ? 0.6 : 1,
-            })}
+            }}
           >
             <Ionicons name="chevron-back-outline" size={ms(20)} color={colors.text} />
-          </Pressable>
+          </PressableOpacity>
 
           {/* Title + subtitle */}
           <View style={{ flex: 1, gap: 1 }}>
@@ -106,11 +107,12 @@ export function SettingsScreen({ title, subtitle, menuId, children }: Props) {
           </View>
 
           {/* Close (X) */}
-          <Pressable
+          <PressableOpacity
             accessibilityRole="button"
             accessibilityLabel="Close and go to home"
             onPress={handleClose}
-            style={({ pressed }) => ({
+            pressedOpacity={0.6}
+            style={{
               width: ms(36),
               height: ms(36),
               borderRadius: ms(18),
@@ -119,11 +121,10 @@ export function SettingsScreen({ title, subtitle, menuId, children }: Props) {
               backgroundColor: colors.surface,
               borderWidth: 1,
               borderColor: colors.cardBorder,
-              opacity: pressed ? 0.6 : 1,
-            })}
+            }}
           >
             <Ionicons name="close-outline" size={ms(20)} color={colors.text} />
-          </Pressable>
+          </PressableOpacity>
         </View>
       </View>
 

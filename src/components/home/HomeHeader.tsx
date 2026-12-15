@@ -12,10 +12,8 @@ type HomeHeaderProps = {
   onNotificationPress?: () => void;
 };
 
-export function HomeHeader({
-  onMenuPress,
-}: HomeHeaderProps) {
-  const { colors, spacing, ms, shadows } = useAppTheme();
+export function HomeHeader({ onMenuPress }: HomeHeaderProps) {
+  const { colors, spacing, ms } = useAppTheme();
   const insets = useSafeAreaInsets();
 
   return (
@@ -147,16 +145,10 @@ export function HomeHeader({
           icon="menu"
           onPress={onMenuPress}
           accessibilityLabel="Open menu"
-          tone="primary"
+          // tone="primary"
           shape="rounded"
           size={44}
           iconColor={colors.text}
-          style={{
-            backgroundColor: colors.primary,
-            borderWidth: 1,
-            borderColor: colors.primary,
-            ...shadows.sm,
-          }}
         />
       </View>
     </View>

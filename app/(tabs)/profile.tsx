@@ -228,8 +228,8 @@ export default function ProfileScreen() {
     },
     {
       icon: "briefcase-outline",
-      label: "Mother's occupation",
-      value: server?.motherOccupation ?? "",
+      label: "Father's occupation",
+      value: server?.occupation ?? "",
     },
     { icon: "people-outline", label: "Siblings", value: siblingsText },
     {
@@ -270,11 +270,21 @@ export default function ProfileScreen() {
     Boolean(meter?.assessmentCompleted) && typeof meter?.score === "number";
 
   // ── Handlers ────────────────────────────────────────────────────────────────
-  const onRefresh = useCallback(() => {
-    void serverQuery.refetch();
-    void statsQuery.refetch();
-    void meterQuery.refetch();
+  const onRefresh = useCallback(async () => {
+    await Promise.all([serverQuery.refetch(), statsQuery.refetch(), meterQuery.refetch()]);
   }, [serverQuery, statsQuery, meterQuery]);
+
+  // Spinner only for an explicit pull-to-refresh — tab switches and focus
+  // refetches update silently from cache, like WhatsApp/Instagram.
+  const [refreshing, setRefreshing] = useState(false);
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await onRefresh();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [onRefresh]);
 
   const openEditor = useCallback(
     (step?: "photos" | "lifestyle" | "basic") => {
@@ -307,11 +317,6 @@ export default function ProfileScreen() {
       message: `I'm on Restart Matrimony — take a look at my profile: ${name}`,
     }).catch(() => undefined);
   }, [name]);
-
-  const refreshing =
-    serverQuery.isRefetching ||
-    statsQuery.isRefetching ||
-    meterQuery.isRefetching;
 
   const isInitialLoading = serverQuery.isPending && !server;
 
@@ -452,12 +457,14 @@ export default function ProfileScreen() {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={onRefresh}
+            onRefresh={() => void handleRefresh()}
             tintColor={colors.primary}
             colors={[colors.primary]}
           />
         }
-        contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxxl }}
+        contentContainerStyle={{
+          paddingBottom: insets.bottom + spacing.xxxl + spacing.lg,
+        }}
       >
         <ProfileHero
           name={name}
@@ -640,14 +647,14 @@ export default function ProfileScreen() {
             />
           </Reveal>
 
-          <Reveal index={6}>
+          {/* <Reveal index={6}>
             <ProfileRestartMeter
               score={meter?.score}
               level={meter?.level}
               assessed={assessed}
               onPress={() => router.push("/screen/restart-meter")}
             />
-          </Reveal>
+          </Reveal> */}
         </View>
       </ScrollView>
 

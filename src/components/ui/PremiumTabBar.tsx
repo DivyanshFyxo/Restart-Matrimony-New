@@ -1,7 +1,8 @@
 // PremiumTabBar.tsx
 import type { ComponentProps } from "react";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
+  Keyboard,
   Platform,
   Pressable,
   StyleSheet,
@@ -150,10 +151,50 @@ export function PremiumTabBar({
     };
   });
 
+  // Slide the floating bar away while the keyboard is open (e.g. searching
+  // chats or notifications) instead of letting it ride up over the keyboard.
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const hideProgress = useSharedValue(0);
+
+  useEffect(() => {
+    const showEvent =
+      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent =
+      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const showSub = Keyboard.addListener(showEvent, () =>
+      setKeyboardVisible(true),
+    );
+    const hideSub = Keyboard.addListener(hideEvent, () =>
+      setKeyboardVisible(false),
+    );
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    hideProgress.set(
+      withSpring(keyboardVisible ? 1 : 0, SPRING),
+    );
+  }, [keyboardVisible, hideProgress]);
+
+  const wrapperStyle = useAnimatedStyle(() => ({
+    transform: [
+      {
+        translateY:
+          hideProgress.get() * (BAR_HEIGHT + bottomInset + 16),
+      },
+    ],
+    opacity: 1 - hideProgress.get(),
+  }));
+
   return (
-    <View
-      pointerEvents="box-none"
-      style={[styles.wrapper, { bottom: bottomInset }]}
+    <Animated.View
+      pointerEvents={keyboardVisible ? "none" : "box-none"}
+      accessibilityElementsHidden={keyboardVisible}
+      importantForAccessibility={keyboardVisible ? "no-hide-descendants" : "auto"}
+      style={[styles.wrapper, { bottom: bottomInset }, wrapperStyle]}
     >
       <View
         style={[
@@ -251,7 +292,7 @@ export function PremiumTabBar({
           );
         })}
       </View>
-    </View>
+    </Animated.View>
   );
 }
 

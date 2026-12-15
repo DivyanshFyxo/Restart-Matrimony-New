@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
+import { PressableOpacity } from '@/components/ui/PressableOpacity';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   interpolateColor,
@@ -60,7 +61,7 @@ export function NotificationHeader({
       >
         <Logo size={ms(34)} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <AppText variant="h2" style={{ fontWeight: '700' }}>
+          <AppText variant="h2" style={{ fontFamily: 'Poppins_700Bold' }}>
             Notifications
           </AppText>
           {unreadCount > 0 && (
@@ -73,7 +74,7 @@ export function NotificationHeader({
             </AppText>
           )}
         </View>
-        <Pressable
+        <PressableOpacity
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel="Mark all notifications as read"
@@ -82,18 +83,19 @@ export function NotificationHeader({
             lightImpactHaptic();
             onMarkAllRead?.();
           }}
-          style={({ pressed }) => ({
+          pressedOpacity={0.65}
+          style={{
             width: ms(38),
             height: ms(38),
             borderRadius: radii.pill,
             alignItems: 'center',
             justifyContent: 'center',
             backgroundColor: colors.primarySoft,
-            opacity: pressed ? 0.65 : unreadCount === 0 ? 0.45 : 1,
-          })}
+            opacity: unreadCount === 0 ? 0.45 : 1,
+          }}
         >
           <Ionicons name="checkmark-done-outline" size={ms(20)} color={colors.primary} />
-        </Pressable>
+        </PressableOpacity>
       </View>
 
       {/* Live search */}

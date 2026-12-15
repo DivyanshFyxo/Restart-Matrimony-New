@@ -29,6 +29,7 @@ export default function AboutMeStep() {
         aboutMe: aboutMe.trim() || undefined,
       });
       successNotificationHaptic();
+      notify("Saved", "Your bio has been updated.");
     } catch (error) {
       notify(
         "Could not save",
@@ -54,6 +55,9 @@ export default function AboutMeStep() {
           label="About Me"
           placeholder="Tell us about yourself…"
           numberOfLines={6}
+          maxLength={600}
+          minRows={5}
+          maxRows={10}
         />
       </View>
     </UpdateProfileShell>

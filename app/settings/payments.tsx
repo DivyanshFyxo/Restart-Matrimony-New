@@ -1,5 +1,5 @@
 
-import { Pressable } from 'react-native';
+import { PressableOpacity } from '@/components/ui/PressableOpacity';
 
 import { SettingsRow, SettingsScreen, SettingsSection } from '@/components/sidebar/screens';
 import { AppText } from '@/components/ui/AppText';
@@ -86,11 +86,12 @@ export default function PaymentsScreen() {
       </SettingsSection>
 
       {/* Add payment CTA */}
-      <Pressable
+      <PressableOpacity
         accessibilityRole="button"
         accessibilityLabel="Add new payment method"
         onPress={() => comingSoon('Add New Payment')}
-        style={({ pressed }) => ({
+        pressedOpacity={0.7}
+        style={{
           borderRadius: radii.xl,
           borderWidth: 1.5,
           borderColor: colors.primary,
@@ -98,13 +99,12 @@ export default function PaymentsScreen() {
           paddingVertical: spacing.md,
           alignItems: 'center',
           justifyContent: 'center',
-          opacity: pressed ? 0.7 : 1,
-        })}
+        }}
       >
         <AppText variant="bodyMedium" color="primary">
           + Add New Payment
         </AppText>
-      </Pressable>
+      </PressableOpacity>
     </SettingsScreen>
   );
 }

@@ -1,11 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import type { ReactNode } from "react";
+import { PressableOpacity } from "@/components/ui/PressableOpacity";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   View,
 } from "react-native";
@@ -171,7 +171,7 @@ export function EditSectionShell({
             backgroundColor: colors.background,
           }}
         >
-          <Pressable
+          <PressableOpacity
             accessibilityRole="button"
             accessibilityLabel={saving ? `${saveLabel} in progress` : saveLabel}
             accessibilityState={{ disabled: saving, busy: saving }}
@@ -181,7 +181,8 @@ export function EditSectionShell({
               selectionHaptic();
               onSave();
             }}
-            style={({ pressed }) => ({
+            pressedOpacity={0.86}
+            style={{
               height: ms(54),
               borderRadius: radii.pill,
               flexDirection: "row",
@@ -194,8 +195,8 @@ export function EditSectionShell({
               shadowOpacity: 0.24,
               shadowRadius: 12,
               elevation: 5,
-              opacity: saving ? 0.85 : pressed ? 0.86 : 1,
-            })}
+              opacity: saving ? 0.85 : 1,
+            }}
           >
             {saving ? (
               <ActivityIndicator size="small" color={colors.textInverse} />
@@ -213,7 +214,7 @@ export function EditSectionShell({
             >
               {saving ? "Saving..." : saveLabel}
             </AppText>
-          </Pressable>
+          </PressableOpacity>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>

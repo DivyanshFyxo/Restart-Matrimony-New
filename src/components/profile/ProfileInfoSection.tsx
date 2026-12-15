@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
+import { PressableOpacity } from '@/components/ui/PressableOpacity';
 
 import { AppText } from '@/components/ui/AppText';
 import type { UserProfile } from '@/components/profile/profile.types';
@@ -51,23 +52,23 @@ export function ProfileInfoSection({ profile, onEditPress }: ProfileInfoSectionP
             {profile.dob}
           </AppText>
         </View>
-        <Pressable
+        <PressableOpacity
           onPress={onEditPress}
           accessibilityLabel="Edit profile"
-          style={({ pressed }) => ({
+          pressedOpacity={0.7}
+          style={{
             paddingHorizontal: spacing.lg,
             paddingVertical: spacing.sm,
             borderRadius: radii.pill,
             borderWidth: 1.5,
             borderColor: colors.border,
-            opacity: pressed ? 0.7 : 1,
             marginTop: spacing.xxs,
-          })}
+          }}
         >
           <AppText variant="captionMedium" color="textMuted">
             Edit profile
           </AppText>
-        </Pressable>
+        </PressableOpacity>
       </View>
 
       {/* Stats rows */}

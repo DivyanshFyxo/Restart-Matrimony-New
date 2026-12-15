@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useCallback } from 'react';
-import { Alert, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { Alert, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { PressableOpacity } from '@/components/ui/PressableOpacity';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -178,12 +179,12 @@ function ScreenHeader({
         gap: spacing.sm,
       }}
     >
-      <Pressable
+      <PressableOpacity
         onPress={onBack}
         hitSlop={12}
         accessibilityRole="button"
         accessibilityLabel="Go back"
-        style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+        pressedOpacity={0.6}
       >
         <View
           style={{
@@ -199,7 +200,7 @@ function ScreenHeader({
         >
           <Ionicons name="arrow-back" size={ms(20)} color={colors.text} />
         </View>
-      </Pressable>
+      </PressableOpacity>
 
       <View style={{ flex: 1 }}>
         <AppText

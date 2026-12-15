@@ -1,4 +1,5 @@
 import { router, type Href } from "expo-router";
+import { useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { AppText } from "@/components/ui/AppText";
@@ -20,6 +21,7 @@ export function SeeAllButton({
   onPress,
   accessibilityLabel,
 }: SeeAllButtonProps) {
+  const [isPressed, setIsPressed] = useState(false);
   const { colors, radii, spacing, ms, isDark } = useAppTheme();
 
   const handlePress = () => {
@@ -36,27 +38,29 @@ export function SeeAllButton({
   return (
     <Pressable
       onPress={handlePress}
+      onPressIn={() => setIsPressed(true)}
+      onPressOut={() => setIsPressed(false)}
       hitSlop={8}
       accessibilityRole="button"
       accessibilityLabel={
         accessibilityLabel ??
         (count !== undefined ? `${label}, ${count} items` : label)
       }
-      style={({ pressed }) => ({
+      style={{
         flexDirection: "row",
         alignItems: "center",
         gap: spacing.xxs + 2,
         paddingHorizontal: spacing.sm + 2,
         paddingVertical: spacing.xxs + 3,
         borderRadius: radii.pill,
-        backgroundColor: pressed
+        backgroundColor: isPressed
           ? colors.primarySoft
           : isDark
             ? "rgba(255,255,255,0.06)"
             : colors.primarySoft,
-        opacity: pressed ? 0.85 : 1,
-        transform: [{ scale: pressed ? 0.97 : 1 }],
-      })}
+        opacity: isPressed ? 0.85 : 1,
+        transform: [{ scale: isPressed ? 0.97 : 1 }],
+      }}
     >
       <AppText
         style={{

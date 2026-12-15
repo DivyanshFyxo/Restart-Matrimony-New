@@ -1,7 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
+import { PressableOpacity } from "@/components/ui/PressableOpacity";
 import Animated, {
   FadeIn,
   LinearTransition,
@@ -84,8 +85,7 @@ function FaqItem({ item, open, first, onToggle }: ItemProps) {
         backgroundColor: open ? colors.primarySoft : "transparent",
       }}
     >
-      {/* Layout lives in the inner View so it is never lost when Pressable styles are wrapped. */}
-      <Pressable
+      <PressableOpacity
         accessibilityRole="button"
         accessibilityLabel={item.q}
         accessibilityState={{ expanded: open }}
@@ -93,7 +93,7 @@ function FaqItem({ item, open, first, onToggle }: ItemProps) {
           selectionHaptic();
           onToggle();
         }}
-        style={({ pressed }) => ({ opacity: pressed ? 0.65 : 1 })}
+        pressedOpacity={0.65}
       >
         <View
           style={{
@@ -130,7 +130,7 @@ function FaqItem({ item, open, first, onToggle }: ItemProps) {
             </Animated.View>
           </View>
         </View>
-      </Pressable>
+      </PressableOpacity>
 
       {open ? (
         <Animated.View

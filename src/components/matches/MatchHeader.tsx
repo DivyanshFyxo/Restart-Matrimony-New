@@ -34,7 +34,7 @@ export function MatchHeader({ count }: MatchHeaderProps) {
         >
           <AppText
             variant="h2"
-            style={{ fontWeight: "800", letterSpacing: -0.5 }}
+            style={{ fontFamily: "Poppins_700Bold" }}
           >
             Discover
           </AppText>
@@ -46,6 +46,7 @@ export function MatchHeader({ count }: MatchHeaderProps) {
             {count > 0 ? `${count} people nearby` : "No more people nearby"}
           </AppText>
         </View>
+        <View style={{ width: ms(32) }} />
         {/* <Pressable
           hitSlop={10}
           accessibilityRole="button"

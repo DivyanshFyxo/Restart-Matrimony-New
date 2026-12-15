@@ -1,4 +1,5 @@
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
+import { PressableOpacity } from "@/components/ui/PressableOpacity";
 
 import { useAuthStore } from "@/store/authStore";
 import {
@@ -88,11 +89,12 @@ export default function AccountScreen() {
           </AppText>
         </View>
 
-        <Pressable
+        <PressableOpacity
           accessibilityRole="button"
           accessibilityLabel="Edit profile"
           onPress={() => router.push("/edit-profile")}
-          style={({ pressed }) => ({
+          pressedOpacity={0.75}
+          style={{
             flexDirection: "row",
             alignItems: "center",
             gap: spacing.xs,
@@ -100,8 +102,7 @@ export default function AccountScreen() {
             paddingVertical: spacing.sm,
             borderRadius: radii.pill,
             backgroundColor: colors.primarySoft,
-            opacity: pressed ? 0.75 : 1,
-          })}
+          }}
         >
           <Ionicons
             name="pencil-outline"
@@ -111,7 +112,7 @@ export default function AccountScreen() {
           <AppText variant="captionMedium" color="primary">
             Edit Profile
           </AppText>
-        </Pressable>
+        </PressableOpacity>
       </View>
 
       <SettingsSection title="Current profile">

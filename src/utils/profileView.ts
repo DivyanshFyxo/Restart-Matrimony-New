@@ -464,7 +464,7 @@ export function buildProfileView(source: unknown): ProfileView {
         row("man-outline", "Father", fatherName),
         row("briefcase-outline", "Father's occupation", fatherOccupation),
         row("woman-outline", "Mother", motherName),
-        row("briefcase-outline", "Mother's occupation", motherOccupation),
+        row("briefcase-outline", "Father's occupation", motherOccupation),
         row(
           "people-outline",
           "Siblings",

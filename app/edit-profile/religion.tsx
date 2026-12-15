@@ -1,18 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from "react";
+import { View } from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
 
-import { useDropdownGroup, useDropdownOptions } from '@/api/dropdown/useDropdown';
-import { useMyProfile, useUpdateProfile } from '@/api/profile/hooks/useProfile';
-import { EditProfileShell } from '@/components/editProfile';
-import { CustomInput } from '@/components/ui/CustomInput';
-import { SelectField } from '@/components/ui/SelectField';
-import { TextArea } from '@/components/ui/TextArea';
-import { useAppTheme } from '@/theme/useAppTheme';
-import { successNotificationHaptic } from '@/utils/haptic';
-import { notify } from '@/utils/notify';
+import {
+  useDropdownGroup,
+  useDropdownOptions,
+} from "@/api/dropdown/useDropdown";
+import { useMyProfile, useUpdateProfile } from "@/api/profile/hooks/useProfile";
+import { EditProfileShell } from "@/components/editProfile";
+import { CustomInput } from "@/components/ui/CustomInput";
+import { SelectField } from "@/components/ui/SelectField";
+import { TextArea } from "@/components/ui/TextArea";
+import { useAppTheme } from "@/theme/useAppTheme";
+import { successNotificationHaptic } from "@/utils/haptic";
+import { notify } from "@/utils/notify";
 
-const NEXT_ROUTE = '/edit-profile/career' as const;
+const NEXT_ROUTE = "/edit-profile/career" as const;
 
 export default function ReligionFamilyStep() {
   const { spacing } = useAppTheme();
@@ -21,46 +24,48 @@ export default function ReligionFamilyStep() {
   const updateProfile = useUpdateProfile();
 
   const dropdowns = useDropdownOptions([
-    'religion',
-    'gothra',
-    'zodiac',
-    'family_type',
-    'family_status',
+    "religion",
+    "gothra",
+    "zodiac",
+    "family_type",
+    "family_status",
   ]);
   // Caste options are grouped by religion in the dropdown API response.
-  const casteGroups = useDropdownGroup('caste');
+  const casteGroups = useDropdownGroup("caste");
 
   // Every field of this step, declared explicitly on this page.
-  const [religion, setReligion] = useState('');
-  const [caste, setCaste] = useState('');
-  const [subCaste, setSubCaste] = useState('');
-  const [gothra, setGothra] = useState('');
-  const [zodiac, setZodiac] = useState('');
-  const [familyType, setFamilyType] = useState('');
-  const [familyStatus, setFamilyStatus] = useState('');
-  const [fatherName, setFatherName] = useState('');
-  const [motherOccupation, setMotherOccupation] = useState('');
-  const [numberOfSiblings, setNumberOfSiblings] = useState('');
-  const [aboutFamily, setAboutFamily] = useState('');
+  const [religion, setReligion] = useState("");
+  const [caste, setCaste] = useState("");
+  const [subCaste, setSubCaste] = useState("");
+  const [gothra, setGothra] = useState("");
+  const [zodiac, setZodiac] = useState("");
+  const [familyType, setFamilyType] = useState("");
+  const [familyStatus, setFamilyStatus] = useState("");
+  const [fatherName, setFatherName] = useState("");
+  const [motherOccupation, setMotherOccupation] = useState("");
+  const [numberOfSiblings, setNumberOfSiblings] = useState("");
+  const [aboutFamily, setAboutFamily] = useState("");
 
   // Prefill every field from the profile API as soon as it loads.
   const hydratedRef = useRef(false);
   useEffect(() => {
     if (!profile || hydratedRef.current) return;
     hydratedRef.current = true;
-    setReligion(profile.religion ?? '');
-    setCaste(profile.caste ?? '');
-    setSubCaste(profile.subCaste ?? '');
-    setGothra(profile.gothra ?? '');
-    setZodiac(profile.zodiac ?? profile.starSign ?? '');
-    setFamilyType(profile.familyType ?? '');
-    setFamilyStatus(profile.familyStatus ?? '');
-    setFatherName(profile.fatherName ?? '');
-    setMotherOccupation(profile.motherOccupation ?? '');
+    setReligion(profile.religion ?? "");
+    setCaste(profile.caste ?? "");
+    setSubCaste(profile.subCaste ?? "");
+    setGothra(profile.gothra ?? "");
+    setZodiac(profile.zodiac ?? profile.starSign ?? "");
+    setFamilyType(profile.familyType ?? "");
+    setFamilyStatus(profile.familyStatus ?? "");
+    setFatherName(profile.fatherName ?? "");
+    setMotherOccupation(profile.motherOccupation ?? "");
     setNumberOfSiblings(
-      profile.numberOfSiblings !== undefined ? String(profile.numberOfSiblings) : '',
+      profile.numberOfSiblings !== undefined
+        ? String(profile.numberOfSiblings)
+        : "",
     );
-    setAboutFamily(profile.aboutFamily ?? '');
+    setAboutFamily(profile.aboutFamily ?? "");
   }, [profile]);
 
   const casteOptions = useMemo(
@@ -72,11 +77,12 @@ export default function ReligionFamilyStep() {
     const next = value as string;
     setReligion(next);
     const group = casteGroups[next] ?? [];
-    if (caste && !group.some((option) => option.value === caste)) setCaste('');
+    if (caste && !group.some((option) => option.value === caste)) setCaste("");
   };
 
   const handleSave = async () => {
-    const optional = (value: string) => (value.trim() ? value.trim() : undefined);
+    const optional = (value: string) =>
+      value.trim() ? value.trim() : undefined;
 
     try {
       await updateProfile.mutateAsync({
@@ -90,16 +96,21 @@ export default function ReligionFamilyStep() {
         familyStatus: optional(familyStatus),
         fatherName: optional(fatherName),
         motherOccupation: optional(motherOccupation),
-        numberOfSiblings: numberOfSiblings ? Number(numberOfSiblings) : undefined,
+        numberOfSiblings: numberOfSiblings
+          ? Number(numberOfSiblings)
+          : undefined,
         aboutFamily: optional(aboutFamily),
       });
       successNotificationHaptic();
     } catch (error) {
-      notify('Could not save profile', error instanceof Error ? error.message : 'Please try again.');
+      notify(
+        "Could not save profile",
+        error instanceof Error ? error.message : "Please try again.",
+      );
       return;
     }
 
-    if (params.source === 'profile') router.replace('/(tabs)/profile');
+    if (params.source === "profile") router.replace("/(tabs)/profile");
     else router.push(NEXT_ROUTE);
   };
 
@@ -133,7 +144,9 @@ export default function ReligionFamilyStep() {
           value={caste}
           options={casteOptions}
           onChange={(value) => setCaste(value as string)}
-          placeholder={religion ? `Select caste (${religion})` : 'Select a religion first'}
+          placeholder={
+            religion ? `Select caste (${religion})` : "Select a religion first"
+          }
           icon="people-outline"
           disabled={!religion || casteOptions.length === 0}
           searchable
@@ -194,17 +207,19 @@ export default function ReligionFamilyStep() {
         />
 
         <CustomInput
-          label="Mother's occupation"
+          label="Father's occupation"
           value={motherOccupation}
           onChangeText={setMotherOccupation}
-          placeholder="Mother's occupation"
+          placeholder="Father's occupation"
           icon="briefcase-outline"
         />
 
         <CustomInput
           label="Number of siblings"
           value={numberOfSiblings}
-          onChangeText={(text) => setNumberOfSiblings(text.replace(/[^0-9]/g, ''))}
+          onChangeText={(text) =>
+            setNumberOfSiblings(text.replace(/[^0-9]/g, ""))
+          }
           placeholder="e.g. 2"
           icon="people-outline"
           keyboardType="number-pad"

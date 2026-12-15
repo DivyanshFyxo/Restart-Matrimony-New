@@ -27,7 +27,7 @@ export function PhotoTile({ profile, width, height, onPress }: PhotoTileProps) {
       style={{ width, height, borderRadius: radii.md, overflow: 'hidden', backgroundColor: colors.skeleton }}
     >
       <Image
-        source={profileImageSource(profile.photo)}
+        source={profileImageSource(profile.photo, profile.gender)}
         style={StyleSheet.absoluteFill}
         contentFit="cover"
         transition={250}

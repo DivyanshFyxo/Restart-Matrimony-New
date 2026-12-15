@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import { Pressable, View, useWindowDimensions } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
+import { PressableOpacity } from '@/components/ui/PressableOpacity';
 
 import { AppText } from '@/components/ui/AppText';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -21,14 +22,9 @@ function PhotoTile({
 }) {
   const { radii } = useAppTheme();
   return (
-    <Pressable
-      style={({ pressed }) => ({
-        width,
-        height,
-        borderRadius: radii.lg,
-        overflow: 'hidden',
-        opacity: pressed ? 0.88 : 1,
-      })}
+    <PressableOpacity
+      pressedOpacity={0.88}
+      style={{ width, height, borderRadius: radii.lg, overflow: 'hidden' }}
     >
       <Image
         source={profileImageSource(photo.uri)}
@@ -36,7 +32,7 @@ function PhotoTile({
         style={{ flex: 1 }}
         transition={180}
       />
-    </Pressable>
+    </PressableOpacity>
   );
 }
 
@@ -99,11 +95,11 @@ export function ProfileGallery({ photos }: ProfileGalleryProps) {
             </AppText>
           </View>
         </View>
-        <Pressable style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+        <PressableOpacity pressedOpacity={0.6}>
           <AppText style={{ fontFamily: 'Poppins_500Medium', fontSize: ms(12), color: colors.primary }}>
             Add +
           </AppText>
-        </Pressable>
+        </PressableOpacity>
       </View>
 
       {/* Row 1 — 2 large equal tiles */}

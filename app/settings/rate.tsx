@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
+import { PressableOpacity } from "@/components/ui/PressableOpacity";
 
 import { SettingsScreen, SettingsSection } from "@/components/sidebar/screens";
 import { AppText } from "@/components/ui/AppText";
@@ -65,22 +66,22 @@ export default function RateScreen() {
           )}
 
           {/* Submit */}
-          <Pressable
+          <PressableOpacity
             accessibilityRole="button"
             accessibilityLabel="Submit rating"
             onPress={() => comingSoon("Submit rating")}
-            style={({ pressed }) => ({
+            pressedOpacity={0.8}
+            style={{
               backgroundColor: rating > 0 ? colors.primary : colors.border,
               borderRadius: radii.lg,
               paddingHorizontal: spacing.xxl,
               paddingVertical: spacing.md,
-              opacity: pressed ? 0.8 : 1,
-            })}
+            }}
           >
             <AppText variant="bodyMedium" style={{ color: "#FFF" }}>
               Submit Rating
             </AppText>
-          </Pressable>
+          </PressableOpacity>
         </View>
       </SettingsSection>
     </SettingsScreen>

@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps } from 'react';
-import { Pressable, type StyleProp, type ViewStyle } from 'react-native';
+import { type StyleProp, type ViewStyle } from 'react-native';
+import { PressableOpacity } from '@/components/ui/PressableOpacity';
 
 import { selectionHaptic } from '@/utils/haptic';
 
@@ -52,7 +53,7 @@ export function IconButton({
   };
 
   return (
-    <Pressable
+    <PressableOpacity
       onPress={() => {
         selectionHaptic();
         onPress?.();
@@ -61,7 +62,9 @@ export function IconButton({
       hitSlop={8}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [
+      pressedOpacity={0.75}
+      pressedScale={0.94}
+      style={[
         {
           width: dim,
           height: dim,
@@ -71,13 +74,12 @@ export function IconButton({
           backgroundColor: bg[tone],
           borderWidth: tone === 'surface' ? 1 : 0,
           borderColor: colors.cardBorder,
-          opacity: pressed ? 0.75 : disabled ? 0.5 : 1,
-          transform: [{ scale: pressed ? 0.94 : 1 }],
+          opacity: disabled ? 0.5 : 1,
         },
         style,
       ]}
     >
       <Ionicons name={icon} size={dim * 0.5} color={iconColor ?? fg[tone]} />
-    </Pressable>
+    </PressableOpacity>
   );
 }

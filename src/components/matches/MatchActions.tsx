@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { useSharedValue, withSpring } from 'react-native-reanimated';
 import React from 'react';
@@ -35,14 +36,17 @@ function ActionButton({
   disabled = false,
   onPress,
 }: ActionButtonProps) {
+  const [isPressed, setIsPressed] = useState(false);
   const { ms } = useAppTheme();
   const scale = useSharedValue(1);
 
   const handlePressIn = () => {
+    setIsPressed(true);
     scale.set(withSpring(0.88));
     if (!disabled) lightImpactHaptic();
   };
   const handlePressOut = () => {
+    setIsPressed(false);
     scale.set(withSpring(1));
   };
 
@@ -54,7 +58,7 @@ function ActionButton({
       onPress={onPress}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
-      style={({ pressed }) => ({
+      style={{
         width: size,
         height: size,
         borderRadius: size / 2,
@@ -63,14 +67,14 @@ function ActionButton({
         backgroundColor: background,
         borderWidth: 1,
         borderColor: '#ECE6F5',
-        opacity: disabled ? 0.45 : pressed ? 0.85 : 1,
-        transform: [{ scale: pressed ? 0.92 : scale.get() }],
+        opacity: disabled ? 0.45 : isPressed ? 0.85 : 1,
+        transform: [{ scale: isPressed ? 0.92 : 1 }],
         shadowColor: '#000000',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.14,
         shadowRadius: ms(8),
         elevation: 4,
-      })}
+      }}
     >
       <Animated.View style={{ transform: [{ scale }] }}>
         {Icon}

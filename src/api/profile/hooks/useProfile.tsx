@@ -7,12 +7,17 @@ import {
 
 import { queryKeys } from "@/hooks/queries/queryKeys";
 import { useAuthStore } from "@/store/authStore";
-import { aiChatApi, type RestartMeterCompatibilityResult } from "@/api/aiChat";
+import {
+  aiChatApi,
+  type AiQuestionsProgress,
+  type RestartMeterCompatibilityResult,
+} from "@/api/aiChat";
 
 import { profileFeatureApi } from "../api/profile.api";
 import type {
   InteractionStats,
   InterestItem,
+  InterestStatusResponse,
   MyProfileResponse,
   PaginatedResponse,
   ProfilePreferences,
@@ -64,7 +69,10 @@ export function useProfileById(id: string) {
     queryKey: queryKeys.profile.byId(id),
     queryFn: () => profileFeatureApi.getProfileById(id),
     enabled: !!id,
-    staleTime: 1000 * 60 * 10,
+    // Relation state (saved / interest pending / connected) changes often —
+    // a long cache serves stale `interestStatus` and re-enables Send Interest.
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 }
 
@@ -117,24 +125,40 @@ export function useRestartMeter() {
   return useQuery<RestartMeterScore, Error>({
     queryKey: queryKeys.matches.restartMeter(),
     queryFn: async () => {
-      const result = await aiChatApi.getAssessment();
+      const [assessment, progress] = await Promise.all([
+        aiChatApi.getAssessment(),
+        aiChatApi.getProgress(),
+      ]);
       const computedLevel =
-        result.percentage >= 70
+        assessment.percentage >= 70
           ? "high"
-          : result.percentage >= 40
+          : assessment.percentage >= 40
             ? "medium"
             : "low";
       return {
-        score: result.percentage,
+        score: assessment.percentage,
         level:
-          (result.readinessLevel as "low" | "medium" | "high") ?? computedLevel,
-        assessmentCompleted: true,
-        breakdown: result.dimensions,
-        summary: result.summary,
+          (assessment.readinessLevel as "low" | "medium" | "high") ?? computedLevel,
+        assessmentCompleted: progress.completed ?? assessment.percentage >= 100,
+        breakdown: assessment.dimensions,
+        summary: assessment.summary,
       };
     },
     staleTime: 1000 * 60 * 15,
-    // New users get a 404 until they complete the assessment; retrying adds nothing.
+    retry: false,
+  });
+}
+
+/**
+ * How far the signed-in user got in the assessment. Unlike `useRestartMeter`
+ * this succeeds before the questionnaire is finished, which lets the UI say
+ * "Retake" instead of "Start" once at least one question has been answered.
+ */
+export function useAssessmentProgress() {
+  return useQuery<AiQuestionsProgress, Error>({
+    queryKey: queryKeys.matches.assessmentProgress(),
+    queryFn: () => aiChatApi.getProgress(),
+    staleTime: 1000 * 60 * 2,
     retry: false,
   });
 }
@@ -164,6 +188,16 @@ export function useReceivedInterests(page = 1, enabled = true, refreshOnMount = 
     staleTime: 1000 * 60 * 3,
     enabled,
     ...(refreshOnMount ? { refetchOnMount: 'always' as const } : {}),
+  });
+}
+
+export function useInterestStatus(userId: string) {
+  return useQuery<InterestStatusResponse, Error>({
+    queryKey: queryKeys.interests.status(userId),
+    queryFn: () => profileFeatureApi.getInterestStatus(userId),
+    enabled: !!userId,
+    staleTime: 1000 * 60 * 2,
+    retry: false,
   });
 }
 
@@ -236,8 +270,11 @@ export function useSendInterest() {
 
   return useMutation<void, Error, string>({
     mutationFn: (profileId) => profileFeatureApi.sendInterest(profileId),
-    onSuccess: () => {
+    onSuccess: (_, profileId) => {
       void qc.invalidateQueries({ queryKey: queryKeys.interests.all });
+      // Refresh the viewed profile so interestStatus reflects the sent state,
+      // which prevents the button re-enabling after navigating away and back.
+      void qc.invalidateQueries({ queryKey: queryKeys.profile.byId(profileId) });
     },
   });
 }

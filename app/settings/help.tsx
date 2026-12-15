@@ -2,7 +2,8 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import Constants from "expo-constants";
 import { router, type Href } from "expo-router";
 import { useMemo, useState } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
+import { PressableOpacity } from "@/components/ui/PressableOpacity";
 
 import { HelpSearch } from "@/components/help/HelpSearch";
 import { DocFooter, InfoCard } from "@/components/help/LegalDocument";
@@ -151,18 +152,18 @@ function FaqSearchResults({ query }: { query: string }) {
           }}
         >
           {results.map((item, index) => (
-            <Pressable
+            <PressableOpacity
               key={item.id}
               accessibilityRole="button"
               accessibilityLabel={item.question}
               onPress={() => openFaq(item.question)}
-              style={({ pressed }) => ({
+              pressedOpacity={0.65}
+              style={{
                 paddingHorizontal: spacing.lg,
                 paddingVertical: spacing.md,
                 borderTopWidth: index > 0 ? 1 : 0,
                 borderTopColor: colors.cardBorder,
-                opacity: pressed ? 0.65 : 1,
-              })}
+              }}
             >
               <View
                 style={{
@@ -183,7 +184,7 @@ function FaqSearchResults({ query }: { query: string }) {
                   color={colors.textMuted}
                 />
               </View>
-            </Pressable>
+            </PressableOpacity>
           ))}
         </View>
       ) : (
@@ -192,20 +193,20 @@ function FaqSearchResults({ query }: { query: string }) {
             We couldn’t find an answer for “{query.trim()}”. Try a shorter word,
             or ask our support team directly.
           </AppText>
-          <Pressable
+          <PressableOpacity
             accessibilityRole="button"
             onPress={() => {
               selectionHaptic();
               router.push("/settings/helpAndSupport/contactSupport");
             }}
-            style={({ pressed }) => ({
+            pressedOpacity={0.6}
+            style={{
               alignSelf: "flex-start",
               flexDirection: "row",
               alignItems: "center",
               gap: 6,
               paddingVertical: spacing.xs,
-              opacity: pressed ? 0.6 : 1,
-            })}
+            }}
           >
             <AppText variant="label" color="primary">
               Contact support
@@ -215,7 +216,7 @@ function FaqSearchResults({ query }: { query: string }) {
               size={ms(14)}
               color={colors.primary}
             />
-          </Pressable>
+          </PressableOpacity>
         </InfoCard>
       )}
 
@@ -230,17 +231,17 @@ function FaqSearchResults({ query }: { query: string }) {
         </AppText>
       ) : null}
 
-      <Pressable
+      <PressableOpacity
         accessibilityRole="button"
         onPress={() => openFaq()}
-        style={({ pressed }) => ({
+        pressedOpacity={0.6}
+        style={{
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "center",
           gap: 6,
           paddingVertical: spacing.sm,
-          opacity: pressed ? 0.6 : 1,
-        })}
+        }}
       >
         <AppText variant="label" color="primary">
           Browse all {FAQ_ITEMS.length} FAQs
@@ -250,7 +251,7 @@ function FaqSearchResults({ query }: { query: string }) {
           size={ms(14)}
           color={colors.primary}
         />
-      </Pressable>
+      </PressableOpacity>
     </View>
   );
 }

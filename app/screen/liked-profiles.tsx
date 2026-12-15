@@ -1,7 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useCallback } from "react";
-import { FlatList, Pressable, RefreshControl, View } from "react-native";
+import { FlatList, RefreshControl, View } from "react-native";
+import { PressableOpacity } from "@/components/ui/PressableOpacity";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { ProfileSummary } from "@/api/profile/api/profile.type";
@@ -142,13 +143,12 @@ function ScreenHeader({
         gap: spacing.sm,
       }}
     >
-      {/* Layout lives in the inner View so it is never lost on the Pressable. */}
-      <Pressable
+      <PressableOpacity
         onPress={onBack}
         hitSlop={12}
         accessibilityRole="button"
         accessibilityLabel="Go back"
-        style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+        pressedOpacity={0.6}
       >
         <View
           style={{
@@ -164,7 +164,7 @@ function ScreenHeader({
         >
           <Ionicons name="arrow-back" size={ms(20)} color={colors.text} />
         </View>
-      </Pressable>
+      </PressableOpacity>
 
       <View style={{ flex: 1 }}>
         <AppText

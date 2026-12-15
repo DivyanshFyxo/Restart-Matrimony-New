@@ -1,5 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
+import { PressableOpacity } from "@/components/ui/PressableOpacity";
 
 import { AppText } from "@/components/ui/AppText";
 import type { IconName } from "@/components/ui/IconButton";
@@ -68,12 +69,12 @@ export function ProfileSectionCard({
         </AppText>
 
         {onEdit ? (
-          <Pressable
+          <PressableOpacity
             onPress={onEdit}
             hitSlop={10}
             accessibilityRole="button"
             accessibilityLabel={`Edit ${title}`}
-            style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+            pressedOpacity={0.6}
           >
             <View
               style={{
@@ -89,7 +90,7 @@ export function ProfileSectionCard({
             >
               <Ionicons name="pencil" size={ms(14)} color={colors.primary} />
             </View>
-          </Pressable>
+          </PressableOpacity>
         ) : null}
       </View>
 

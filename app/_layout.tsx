@@ -92,7 +92,8 @@ function RootNavigator() {
     <>
       {isReady ? (
         <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
-          <Stack.Protected guard={isLoggedIn} redirectTo={hasOnboarded ? '/welcome' : '/intro'}>
+          <Stack.Protected guard={isLoggedIn} redirectTo={hasOnboarded ? '(auth)' : '(onboarding)'}>
+
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="chat/[id]" options={{ headerShown: false }} />
             <Stack.Screen name="screen/profile/[id]" options={{ headerShown: false, animation: 'slide_from_right' }} />
@@ -115,11 +116,13 @@ function RootNavigator() {
             <Stack.Screen name="settings" />
           </Stack.Protected>
 
-          <Stack.Protected guard={!isLoggedIn && !hasOnboarded} redirectTo={isLoggedIn ? '/' : '/welcome'}>
+          <Stack.Protected guard={!isLoggedIn && !hasOnboarded} redirectTo={isLoggedIn ? '(tabs)' : '(auth)'}>
+
             <Stack.Screen name="(onboarding)" />
           </Stack.Protected>
 
-          <Stack.Protected guard={!isLoggedIn && hasOnboarded} redirectTo={isLoggedIn ? '/' : '/intro'}>
+          <Stack.Protected guard={!isLoggedIn && hasOnboarded} redirectTo={isLoggedIn ? '(tabs)' : '(onboarding)'}>
+
             <Stack.Screen name="(auth)" />
           </Stack.Protected>
         </Stack>

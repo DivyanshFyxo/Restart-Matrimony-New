@@ -128,6 +128,13 @@ export interface MyProfileResponse {
   matchPercent?: number;
   isSaved?: boolean;
   interestStatus?: string;
+  /** From `relation` on GET /user/profile/:id — who sent the interest. */
+  interestSentByMe?: boolean;
+  likedByMe?: boolean;
+  /** True only when the two users are connected (interest accepted). */
+  isConnected?: boolean;
+  isOnline?: boolean;
+  lastSeenAt?: string;
 
   createdAt?: string;
   updatedAt?: string;
@@ -224,7 +231,19 @@ export interface RestartMeterScore {
   summary?: string;
 }
 
-// ─── Paginated wrapper ────────────────────────────────────────────────────────
+// ─── Interest status (GET /user/interests/status/:userId) ────────────────────────
+
+export interface InterestStatusResponse {
+  sent: {
+    id: string;
+    status: InterestStatus;
+  } | null;
+  received: {
+    id: string;
+    status: InterestStatus;
+  } | null;
+  isConnected: boolean;
+}
 
 export interface PaginatedResponse<T> {
   items: T[];

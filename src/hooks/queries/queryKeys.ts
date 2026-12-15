@@ -25,6 +25,8 @@ export const queryKeys = {
     suggestions: (page?: number) => [...queryKeys.matches.all, 'suggestions', page ?? 1] as const,
     best: () => [...queryKeys.matches.all, 'best'] as const,
     restartMeter: () => [...queryKeys.matches.all, 'restart-meter'] as const,
+    assessmentProgress: () =>
+      [...queryKeys.matches.all, 'assessment-progress'] as const,
   },
   chat: {
     all: ['chat'] as const,
@@ -45,6 +47,7 @@ export const queryKeys = {
     all: ['interests'] as const,
     sent: (page?: number) => [...queryKeys.interests.all, 'sent', page ?? 1] as const,
     received: (page?: number) => [...queryKeys.interests.all, 'received', page ?? 1] as const,
+    status: (userId: string) => [...queryKeys.interests.all, 'status', userId] as const,
   },
   compatibility: {
     all: ['compatibility'] as const,

@@ -6,6 +6,7 @@ import { env } from '@/config/env';
 import type {
   InteractionStats,
   InterestItem,
+  InterestStatusResponse,
   MatchSuggestion,
   MyProfileResponse,
   PaginatedResponse,
@@ -297,6 +298,10 @@ function normalizeMyProfile(rawValue: unknown): MyProfileResponse {
   const raw = asRecord(rawValue);
   const user = asRecord(raw.user);
   const grouped = asRecord(raw.profile);
+  // Viewing another user wraps the profile in an envelope:
+  // `{ userId, isOnline, profile: {...}, card: {...}, relation: {...} }`.
+  const card = asRecord(raw.card);
+  const relation = asRecord(raw.relation);
   const basic = asRecord(grouped.basicInfo ?? raw.basicInfo);
   const physical = asRecord(grouped.physicalInfo ?? raw.physicalInfo);
   const religious = asRecord(grouped.religiousInfo ?? raw.religiousInfo);
@@ -311,8 +316,8 @@ function normalizeMyProfile(rawValue: unknown): MyProfileResponse {
 
   const fullName = firstString(basic.fullName, user.fullName, raw.fullName, raw.name);
   const nameParts = (fullName ?? '').split(/\s+/).filter(Boolean);
-  const firstName = firstString(raw.firstName, basic.firstName) ?? nameParts[0] ?? '';
-  const lastName = firstString(raw.lastName, basic.lastName) ?? nameParts.slice(1).join(' ');
+  const firstName = firstString(raw.firstName, basic.firstName, card.firstName) ?? nameParts[0] ?? '';
+  const lastName = firstString(raw.lastName, basic.lastName, card.lastName) ?? nameParts.slice(1).join(' ');
 
   const dateOfBirth = firstString(basic.dateOfBirth, user.dateOfBirth, raw.dateOfBirth, raw.dob);
   const gallery = firstArray(
@@ -348,6 +353,7 @@ function normalizeMyProfile(rawValue: unknown): MyProfileResponse {
     readPhotoUrl(user.avatar),
     readPhotoUrl(raw.profilePhoto),
     readPhotoUrl(raw.displayPicture),
+    readPhotoUrl(card.displayPicture),
     readPhotoUrl(raw.avatar),
     photos[0],
   );
@@ -370,7 +376,7 @@ function normalizeMyProfile(rawValue: unknown): MyProfileResponse {
   const zodiac = firstString(religious.zodiac, raw.zodiac, raw.starSign);
 
   return {
-    id: readId(user.id, user._id, raw.id, raw._id, grouped.userId, basic.userId) ?? '',
+    id: readId(user.id, user._id, raw.id, raw._id, raw.userId, card.userId, grouped.userId, basic.userId) ?? '',
     firstName,
     lastName,
     name: fullName ?? [firstName, lastName].filter(Boolean).join(' '),
@@ -436,9 +442,21 @@ function normalizeMyProfile(rawValue: unknown): MyProfileResponse {
     kycStatus: firstString(raw.kycStatus, user.kycStatus) as MyProfileResponse['kycStatus'],
     phoneNumber: firstString(user.phone, raw.phone, raw.phoneNumber),
     plan: firstString(raw.plan, user.plan) as MyProfileResponse['plan'],
-    matchPercent: readNumber(raw.matchPercent ?? raw.compatibility),
-    isSaved: Boolean(raw.isSaved ?? raw.isFavorite ?? grouped.isSaved),
-    interestStatus: firstString(raw.interestStatus),
+    matchPercent: readNumber(raw.matchPercent ?? raw.compatibility ?? card.matchPercent),
+    isSaved: Boolean(relation.savedByMe ?? raw.isSaved ?? raw.isFavorite ?? grouped.isSaved),
+    interestStatus: firstString(relation.interestStatus, raw.interestStatus),
+    interestSentByMe:
+      typeof relation.interestSentByMe === 'boolean' ? relation.interestSentByMe : undefined,
+    likedByMe: typeof relation.likedByMe === 'boolean' ? relation.likedByMe : undefined,
+    isConnected:
+      typeof relation.isConnected === 'boolean' ? relation.isConnected : undefined,
+    isOnline:
+      typeof raw.isOnline === 'boolean'
+        ? raw.isOnline
+        : typeof card.isOnline === 'boolean'
+          ? card.isOnline
+          : undefined,
+    lastSeenAt: firstString(raw.lastSeenAt, card.lastSeenAt),
     createdAt: firstString(grouped.createdAt, user.createdAt, raw.createdAt),
     updatedAt: firstString(grouped.updatedAt, raw.updatedAt),
   };
@@ -606,7 +624,7 @@ export const profileFeatureApi = {
 
   async respondToInterest(interestId: string, action: 'accept' | 'reject'): Promise<void> {
     await apiClient.patch(API_ENDPOINTS.INTERESTS.RESPOND_BY_ID(interestId), {
-      action: action === 'accept' ? 'ACCEPT' : 'DECLINE',
+      action: action === 'accept' ? 'ACCEPT' : 'REJECT',
     });
   },
 
@@ -638,5 +656,10 @@ export const profileFeatureApi = {
       limit,
       hasMore: (raw.hasMore as boolean | undefined) ?? false,
     };
+  },
+
+  async getInterestStatus(userId: string): Promise<InterestStatusResponse> {
+    const response = await apiClient.get<unknown>(API_ENDPOINTS.INTERESTS.BY_ID(userId));
+    return extractApiData<InterestStatusResponse>(response.data);
   },
 };

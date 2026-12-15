@@ -2,7 +2,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { PressableOpacity } from '@/components/ui/PressableOpacity';
 
 import { AppText } from '@/components/ui/AppText';
 import type { UserProfile } from '@/components/profile/profile.types';
@@ -32,7 +33,7 @@ export function ProfileCoverPhoto({ profile, onUpdatePhoto }: ProfileCoverPhotoP
       {/* Photo / gradient carousel — full bleed */}
       {/* Default cover when the member has no photos yet */}
       <Image
-        source={profileImageSource(undefined)}
+        source={profileImageSource(undefined, profile.gender)}
         contentFit="cover"
         style={StyleSheet.absoluteFill}
       />
@@ -91,10 +92,11 @@ export function ProfileCoverPhoto({ profile, onUpdatePhoto }: ProfileCoverPhotoP
       </View>
 
       {/* Camera update button — top right */}
-      <Pressable
+      <PressableOpacity
         onPress={onUpdatePhoto}
         accessibilityLabel="Update profile photo"
-        style={({ pressed }) => ({
+        pressedOpacity={0.65}
+        style={{
           position: 'absolute',
           top: spacing.md,
           right: spacing.md,
@@ -106,11 +108,10 @@ export function ProfileCoverPhoto({ profile, onUpdatePhoto }: ProfileCoverPhotoP
           borderColor: 'rgba(255,255,255,0.3)',
           alignItems: 'center',
           justifyContent: 'center',
-          opacity: pressed ? 0.65 : 1,
-        })}
+        }}
       >
         <Ionicons name="camera-outline" size={ms(17)} color="#fff" />
-      </Pressable>
+      </PressableOpacity>
 
       {/* Pagination dots — bottom center */}
       {slides.length > 1 && (

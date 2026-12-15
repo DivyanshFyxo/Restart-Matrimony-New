@@ -1,19 +1,19 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { useState } from "react";
+import { Pressable, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
   interpolateColor,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
-} from 'react-native-reanimated';
+} from "react-native-reanimated";
 
-import { Logo } from '@/components/brand/Logo';
-import { AppText } from '@/components/ui/AppText';
-import { fonts } from '@/theme/tokens';
-import { useAppTheme } from '@/theme/useAppTheme';
-import { lightImpactHaptic } from '@/utils/haptic';
+import { Logo } from "@/components/brand/Logo";
+import { AppText } from "@/components/ui/AppText";
+import { fonts } from "@/theme/tokens";
+import { useAppTheme } from "@/theme/useAppTheme";
+import { lightImpactHaptic } from "@/utils/haptic";
 
 type MessagesHeaderProps = {
   query?: string;
@@ -23,7 +23,7 @@ type MessagesHeaderProps = {
 };
 
 export function MessagesHeader({
-  query = '',
+  query = "",
   onQueryChange,
   unreadCount = 0,
   onComposePress,
@@ -48,61 +48,40 @@ export function MessagesHeader({
   };
 
   return (
-    <View style={{ backgroundColor: colors.background, paddingTop: insets.top }}>
+    <View
+      style={{ backgroundColor: colors.background, paddingTop: insets.top }}
+    >
       {/* Title + compose */}
       <View
         style={{
           height: ms(60),
-          flexDirection: 'row',
-          alignItems: 'center',
+          flexDirection: "row",
+          alignItems: "center",
+          // justifyContent: "space-between",
           paddingHorizontal: spacing.lg,
         }}
       >
         <Logo size={ms(34)} />
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <AppText variant="h2" style={{ fontWeight: '700' }}>
+        <View
+          style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
+        >
+          <AppText variant="h2" style={{ fontFamily: "Poppins_700Bold" }}>
             Messages
           </AppText>
-          {unreadCount > 0 && (
-            <AppText
-              variant="caption"
-              color="primary"
-              style={{ fontSize: ms(10), marginTop: ms(1), fontWeight: '500' }}
-            >
-              {unreadCount} new {unreadCount === 1 ? 'message' : 'messages'}
-            </AppText>
-          )}
         </View>
-        <Pressable
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel="New message"
-          onPress={() => {
-            lightImpactHaptic();
-            onComposePress?.();
-          }}
-          style={({ pressed }) => ({
-            width: ms(38),
-            height: ms(38),
-            borderRadius: radii.pill,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: colors.primarySoft,
-            opacity: pressed ? 0.65 : 1,
-          })}
-        >
-          <Ionicons name="create-outline" size={ms(20)} color={colors.primary} />
-        </Pressable>
+        <View style={{ width: ms(34) }} />
       </View>
 
       {/* Live search */}
-      <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }}>
+      <View
+        style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }}
+      >
         <Animated.View
           style={[
             {
               height: ms(44),
-              flexDirection: 'row',
-              alignItems: 'center',
+              flexDirection: "row",
+              alignItems: "center",
               gap: spacing.sm,
               backgroundColor: colors.card,
               borderRadius: radii.lg,
@@ -143,10 +122,14 @@ export function MessagesHeader({
               hitSlop={8}
               accessibilityRole="button"
               accessibilityLabel="Clear search"
-              onPress={() => onQueryChange?.('')}
+              onPress={() => onQueryChange?.("")}
               style={{ opacity: 0.8 }}
             >
-              <Ionicons name="close-circle" size={ms(18)} color={colors.textMuted} />
+              <Ionicons
+                name="close-circle"
+                size={ms(18)}
+                color={colors.textMuted}
+              />
             </Pressable>
           )}
         </Animated.View>

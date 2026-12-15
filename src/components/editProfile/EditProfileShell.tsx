@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { type ReactNode, useState } from "react";
+import { PressableOpacity } from "@/components/ui/PressableOpacity";
 import {
   ActivityIndicator,
   Animated,
@@ -217,10 +218,10 @@ export function EditProfileShell({
 
   const closeEditor = () => {
     if (onCancel) {
+      router.replace("/(tabs)/profile");
       onCancel();
       return;
     }
-    router.replace("/(tabs)/profile");
   };
 
   const handleCancel = () => {
@@ -237,7 +238,7 @@ export function EditProfileShell({
   };
 
   const handleBack = () => {
-    selectionHaptic();
+    // selectionHaptic();
     onBack();
   };
 
@@ -431,7 +432,7 @@ export function EditProfileShell({
         <View style={styles.footer}>
           <View style={styles.footerRow}>
             {onSkip ? (
-              <Pressable
+              <PressableOpacity
                 accessibilityRole="button"
                 accessibilityLabel="Skip this step"
                 disabled={nextLoading}
@@ -439,13 +440,11 @@ export function EditProfileShell({
                   selectionHaptic();
                   onSkip();
                 }}
-                style={({ pressed }) => [
+                pressedOpacity={0.7}
+                style={[
                   styles.actionBase,
                   styles.skipButton,
-                  {
-                    flex: 1,
-                    opacity: nextLoading ? 0.45 : pressed ? 0.7 : 1,
-                  },
+                  { flex: 1, opacity: nextLoading ? 0.45 : 1 },
                 ]}
               >
                 <AppText
@@ -455,7 +454,7 @@ export function EditProfileShell({
                 >
                   Skip
                 </AppText>
-              </Pressable>
+              </PressableOpacity>
             ) : null}
 
             <Animated.View

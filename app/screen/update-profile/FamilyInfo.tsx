@@ -34,7 +34,8 @@ export default function FamilyInfo() {
     setFatherName(profile.fatherName ?? "");
     setMotherOccupation(profile.motherOccupation ?? "");
     setNumberOfSiblings(
-      profile.numberOfSiblings !== undefined && profile.numberOfSiblings !== null
+      profile.numberOfSiblings !== undefined &&
+        profile.numberOfSiblings !== null
         ? String(profile.numberOfSiblings)
         : "",
     );
@@ -59,6 +60,7 @@ export default function FamilyInfo() {
         aboutFamily: optional(aboutFamily),
       });
       successNotificationHaptic();
+      notify("Saved", "Your family details have been updated.");
     } catch (error) {
       notify(
         "Could not save family details",
@@ -105,7 +107,7 @@ export default function FamilyInfo() {
         />
 
         <CustomInput
-          label="Mother's occupation"
+          label="Father's occupation"
           value={motherOccupation}
           onChangeText={setMotherOccupation}
           placeholder="e.g. Homemaker, Teacher"

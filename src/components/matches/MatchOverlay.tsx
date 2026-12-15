@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { PressableOpacity } from '@/components/ui/PressableOpacity';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 
 import { AppText } from '@/components/ui/AppText';
@@ -153,22 +154,19 @@ export function MatchOverlay({
               onPress={onViewCompatibility}
             />
           ) : null}
-          <Pressable
+          <PressableOpacity
             accessibilityRole="button"
             onPress={() => {
               lightImpactHaptic();
               onKeepSwiping();
             }}
-            style={({ pressed }) => ({
-              paddingVertical: spacing.sm,
-              alignItems: 'center',
-              opacity: pressed ? 0.6 : 1,
-            })}
+            pressedOpacity={0.6}
+            style={{ paddingVertical: spacing.sm, alignItems: 'center' }}
           >
             <AppText variant="captionMedium" color="primary" style={{ fontSize: ms(12), fontWeight: '600' }}>
               Keep swiping
             </AppText>
-          </Pressable>
+          </PressableOpacity>
         </View>
       </Animated.View>
     </Animated.View>

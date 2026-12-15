@@ -12,6 +12,7 @@ import {
   ScrollView,
   View,
 } from "react-native";
+import { PressableOpacity } from "@/components/ui/PressableOpacity";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/ui/AppText";
@@ -193,19 +194,17 @@ export function UpdateProfileShell({
       >
         {/* Header */}
         <View style={styles.header}>
-          <Pressable
+          <PressableOpacity
             onPress={handleCancel}
             disabled={nextLoading}
             hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel="Go back"
-            style={({ pressed }) => [
-              styles.headerBack,
-              { opacity: pressed || nextLoading ? 0.6 : 1 },
-            ]}
+            pressedOpacity={0.6}
+            style={[styles.headerBack, { opacity: nextLoading ? 0.6 : 1 }]}
           >
             <Ionicons name="arrow-back" size={t.ms(22)} color={t.colors.text} />
-          </Pressable>
+          </PressableOpacity>
 
           <View style={styles.headerCenter}>
             <AppText
@@ -283,3 +282,5 @@ export function UpdateProfileShell({
     </SafeAreaView>
   );
 }
+
+export default UpdateProfileShell;

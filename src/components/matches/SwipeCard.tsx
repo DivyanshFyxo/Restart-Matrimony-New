@@ -168,7 +168,7 @@ export function SwipeCard({
         <View style={[styles.clip, { borderRadius: radii.xxl }]}>
           {/* Photo */}
           <Image
-            source={profileImageSource(profile.photo)}
+            source={profileImageSource(profile.photo, profile.gender)}
             contentFit="cover"
             transition={220}
             pointerEvents="none"

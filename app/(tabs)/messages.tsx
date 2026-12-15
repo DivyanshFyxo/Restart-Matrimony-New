@@ -44,6 +44,17 @@ export default function MessagesScreen() {
   });
   const refetchConversations = conversationsQuery.refetch;
   const refetchUnreadCount = unreadQuery.refetch;
+  // Spinner only for an explicit pull-to-refresh — tab switches and focus
+  // refetches update silently from cache, like WhatsApp/Instagram.
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await refetchConversations();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refetchConversations]);
   const storedConversations = useChatStore((state) => state.conversations);
   const currentUserId = useAuthStore((state) => state.user?.id);
 
@@ -158,17 +169,44 @@ export default function MessagesScreen() {
           ? p.name
           : [typeof p.firstName === "string" ? p.firstName : "", typeof p.lastName === "string" ? p.lastName : ""].filter(Boolean).join(" ") || "Member";
       if (!id || !name) return [];
+      const lastObj =
+        p.lastMessage && typeof p.lastMessage === "object"
+          ? (p.lastMessage as Record<string, unknown>)
+          : undefined;
+      const lastText =
+        typeof p.lastMessage === "string"
+          ? p.lastMessage
+          : typeof lastObj?.text === "string"
+            ? lastObj.text
+            : typeof lastObj?.message === "string"
+              ? lastObj.message
+              : typeof lastObj?.content === "string"
+                ? lastObj.content
+                : "";
+      const subtitle = [
+        typeof p.occupation === "string" ? p.occupation : "",
+        typeof p.city === "string" ? p.city : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      const avatar =
+        typeof p.profilePhoto === "string" && p.profilePhoto
+          ? p.profilePhoto
+          : typeof p.displayPicture === "string" && p.displayPicture
+            ? p.displayPicture
+            : undefined;
       return [
         {
           id,
-          conversationId: String(p.conversationId ?? p.id ?? ""),
+          conversationId:
+            typeof p.conversationId === "string" ? p.conversationId : "",
           name,
-          lastMessage: "",
+          lastMessage: lastText || subtitle || "Say hello to start chatting",
           timestamp: "",
-          unreadCount: 0,
-          isOnline: undefined,
-          ...(typeof p.profilePhoto === "string" && p.profilePhoto ? { avatarUri: p.profilePhoto } : {}),
-          ...(typeof p.displayPicture === "string" && p.displayPicture ? { avatarUri: p.displayPicture } : {}),
+          unreadCount:
+            typeof p.unreadCount === "number" ? p.unreadCount : 0,
+          isOnline: p.isOnline === true,
+          ...(avatar ? { avatarUri: avatar } : {}),
         },
       ];
     });
@@ -208,6 +246,8 @@ export default function MessagesScreen() {
     [filteredCalls],
   );
 
+  const isSearching = normalizedQuery.length > 0;
+
   const sections = useMemo<ConversationSection[]>(() => {
     const source =
       activeTab === "calls"
@@ -218,28 +258,34 @@ export default function MessagesScreen() {
 
     const grouped = new Map<string, MessageItem[]>();
     for (const item of source) {
-      const title = getDayLabel(item.timestamp);
+      const title =
+        isSearching && !item.conversationId && !item.timestamp
+          ? "People"
+          : getDayLabel(item.timestamp);
       const group = grouped.get(title);
       if (group) group.push(item);
       else grouped.set(title, [item]);
     }
     return Array.from(grouped, ([title, data]) => ({ title, data }));
-  }, [activeTab, filteredCalls, filteredMessages]);
-
-  const isSearching = normalizedQuery.length > 0;
+  }, [activeTab, filteredCalls, filteredMessages, isSearching]);
 
   const openChat = (item: MessageItem) => {
-    if (!item.conversationId) return;
+    if (!item.id) return;
     router.push({
       pathname: "/chat/[id]",
-      params: { id: item.id, conversationId: item.conversationId },
+      params: {
+        id: item.id,
+        ...(item.conversationId ? { conversationId: item.conversationId } : {}),
+        ...(item.name ? { name: item.name } : {}),
+        ...(item.avatarUri ? { avatarUri: item.avatarUri } : {}),
+      },
     });
   };
 
   const refreshControl = (
     <RefreshControl
-      refreshing={conversationsQuery.isRefetching}
-      onRefresh={() => void conversationsQuery.refetch()}
+      refreshing={refreshing}
+      onRefresh={() => void onRefresh()}
       tintColor={colors.primary}
       colors={[colors.primary]}
     />

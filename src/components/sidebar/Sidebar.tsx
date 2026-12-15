@@ -112,7 +112,8 @@ export function Sidebar() {
       if (inSection) return;
 
       // The profile card points at the current tab; don't duplicate it either.
-      const target = typeof href === "string" ? href.split("?")[0] : href.pathname;
+      const target =
+        typeof href === "string" ? href.split("?")[0] : href.pathname;
       if (target === pathname) return;
 
       router.push(href);

@@ -19,9 +19,11 @@ import { interactionsApi } from "@/api/interactions";
 import {
   useProfileById,
   useReceivedInterests,
+  useRespondToInterest,
   useSaveProfile,
   useSendInterest,
   useUnsaveProfile,
+  useInterestStatus,
 } from "@/api/profile/hooks/useProfile";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
@@ -31,9 +33,14 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { getDisplayName, formatValue } from "@/utils/format";
 import { navigateBack } from "@/utils/navigation";
-import { selectionHaptic, successNotificationHaptic } from "@/utils/haptic";
+import {
+  selectionHaptic,
+  successNotificationHaptic,
+  errorNotificationHaptic,
+} from "@/utils/haptic";
 import { notify } from "@/utils/notify";
 import { getProfilePhotos } from "@/utils/profile";
+import { profileImageSource } from "@/utils/image";
 
 type DetailRow = [string, string];
 
@@ -166,57 +173,48 @@ export default function MemberProfileScreen() {
   const profileId = Array.isArray(params.id)
     ? (params.id[0] ?? "")
     : (params.id ?? "");
-  const notificationInterestId = Array.isArray(params.interestId)
-    ? (params.interestId[0] ?? "")
-    : (params.interestId ?? "");
 
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors, spacing, radii, ms, width, isDark } = useAppTheme();
 
   const profileQuery = useProfileById(profileId);
+  const interestStatusQuery = useInterestStatus(profileId);
   const receivedInterestsQuery = useReceivedInterests(
     1,
     Boolean(profileId),
-    Boolean(notificationInterestId),
+    true, // always refresh on mount so received interests are fresh
   );
   const sendInterest = useSendInterest();
   const saveProfile = useSaveProfile();
   const unsaveProfile = useUnsaveProfile();
+  const respondInterest = useRespondToInterest();
 
   const profile = profileQuery.data;
-  console.log({ profile });
-  const receivedInterest = receivedInterestsQuery.data?.items.find(
-    (interest) =>
-      notificationInterestId
-        ? interest.id === notificationInterestId &&
-          interest.sender?.id === profileId
-        : interest.sender?.id === profileId &&
-          String(interest.status).toLowerCase() === "pending",
-  );
+  const interestStatus = interestStatusQuery.data;
+
+  // Derived state from the interest status API
+  const receivedInterestId = interestStatus?.received?.id;
+  const isConnected =
+    interestStatus?.isConnected ?? profile?.isConnected ?? false;
+  const sentInterestStatus = interestStatus?.sent?.status?.toUpperCase() ?? "";
+  const receivedInterestStatus =
+    interestStatus?.received?.status?.toUpperCase() ?? "";
+
+  const hasSentInterest = sentInterestStatus === "PENDING";
+  const hasReceivedInterest = receivedInterestStatus === "PENDING";
+  const hasAcceptedInterest =
+    isConnected ||
+    sentInterestStatus === "ACCEPTED" ||
+    receivedInterestStatus === "ACCEPTED";
+
   const viewLogged = useRef(false);
   const [photoIndex, setPhotoIndex] = useState(0);
   const [localSaved, setLocalSaved] = useState<boolean | null>(null);
-  const [interestSent, setInterestSent] = useState(false);
 
   const isSaved = localSaved ?? Boolean(profile?.isSaved);
-  const receivedInterestStatus = String(
-    receivedInterest?.status ?? "",
-  ).toUpperCase();
-  const interestStatus = profile?.interestStatus?.toUpperCase();
-  const hasAcceptedInterest =
-    receivedInterestStatus === "ACCEPTED" || interestStatus === "ACCEPTED";
-  const hasReceivedInterest =
-    receivedInterestStatus === "PENDING" ||
-    (!receivedInterest && Boolean(notificationInterestId)) ||
-    interestStatus === "RECEIVED" ||
-    interestStatus === "INTEREST_RECEIVED";
-  const hasSentInterest =
-    interestSent ||
-    interestStatus === "SENT" ||
-    interestStatus === "PENDING_SENT" ||
-    hasAcceptedInterest ||
-    (interestStatus === "PENDING" && !hasReceivedInterest);
+  // Chat unlocks only once the users are connected (interest accepted).
+  const canMessage = Boolean(profile?.isConnected) || hasAcceptedInterest;
 
   const photos = useMemo(() => getProfilePhotos(profile ?? {}), [profile]);
 
@@ -227,7 +225,6 @@ export default function MemberProfileScreen() {
     // Reset local UI state when viewing a different profile.
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time local state reset on profile change
     setLocalSaved(null);
-    setInterestSent(false);
     setPhotoIndex(0);
   }, [profileId]);
 
@@ -264,21 +261,63 @@ export default function MemberProfileScreen() {
   };
 
   const handleSendInterest = () => {
-    if (
-      !profileId ||
-      hasSentInterest ||
-      hasReceivedInterest ||
-      sendInterest.isPending
-    )
-      return;
+    if (!profileId) return;
+    if (sendInterest.isPending) return;
+
     sendInterest.mutate(profileId, {
       onSuccess: () => {
         successNotificationHaptic();
-        setInterestSent(true);
-        notify("Interest sent", `We will notify ${name.split(" ")[0]}.`);
+        void profileQuery.refetch();
+        void interestStatusQuery.refetch();
+        notify(
+          "Interest sent",
+          `${name.split(" ")[0]} will be notified. You can start chatting once they accept.`,
+        );
       },
-      onError: () => notify("Could not send interest"),
+      onError: (err: Error) => {
+        const msg = err?.message ?? "";
+        const status = (err as { status?: number } | undefined)?.status;
+        if (status === 409 || /already|duplicate|conflict/i.test(msg)) {
+          void profileQuery.refetch();
+          void interestStatusQuery.refetch();
+          notify(
+            "Already sent",
+            "You have already sent interest to this person.",
+          );
+        } else {
+          errorNotificationHaptic();
+          notify("Could not send interest", msg || "Please try again later.");
+        }
+      },
     });
+  };
+
+  const handleRespondInterest = (
+    action: "accept" | "reject",
+    interestId: string,
+  ) => {
+    if (!interestId || respondInterest.isPending) return;
+    respondInterest.mutate(
+      { interestId, action },
+      {
+        onSuccess: () => {
+          successNotificationHaptic();
+          void profileQuery.refetch();
+          void interestStatusQuery.refetch();
+          void receivedInterestsQuery.refetch();
+          notify(
+            action === "accept" ? "Interest accepted" : "Interest declined",
+            action === "accept"
+              ? "You are now connected and can start chatting."
+              : "They will not be notified.",
+          );
+        },
+        onError: (err: Error) => {
+          errorNotificationHaptic();
+          notify("Could not respond", err?.message ?? "Please try again.");
+        },
+      },
+    );
   };
 
   const onPhotoScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -514,21 +553,11 @@ export default function MemberProfileScreen() {
               />
             ))}
             {photos.length === 0 ? (
-              <View
-                style={{
-                  width,
-                  height: imageHeight,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: colors.primarySoft,
-                }}
-              >
-                <Ionicons
-                  name="person-outline"
-                  size={ms(72)}
-                  color={colors.primary}
-                />
-              </View>
+              <Image
+                source={profileImageSource(undefined, profile.gender)}
+                style={{ width, height: imageHeight }}
+                contentFit="cover"
+              />
             ) : null}
           </ScrollView>
 
@@ -641,32 +670,15 @@ export default function MemberProfileScreen() {
                 elevation: 5,
               }}
             >
-              {photos.length > 0 ? (
-                <Image
-                  source={{ uri: photos[0] }}
-                  style={{ width: "100%", height: "100%" }}
-                  contentFit="cover"
-                />
-              ) : (
-                <View
-                  style={{
-                    flex: 1,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <AppText
-                    style={{
-                      fontFamily: "Poppins_700Bold",
-                      fontSize: ms(28),
-                      lineHeight: ms(38),
-                      color: colors.primary,
-                    }}
-                  >
-                    {firstName[0]}
-                  </AppText>
-                </View>
-              )}
+              <Image
+                source={
+                  photos.length > 0
+                    ? { uri: photos[0] }
+                    : profileImageSource(undefined, profile.gender)
+                }
+                style={{ width: "100%", height: "100%" }}
+                contentFit="cover"
+              />
             </View>
 
             <View
@@ -904,6 +916,7 @@ export default function MemberProfileScreen() {
               a fixed-size circle instead of flex:1. */}
           <TouchableOpacity
             activeOpacity={0.85}
+            disabled={!canMessage}
             onPress={() => {
               if (!profileId) return;
               router.push({
@@ -912,17 +925,22 @@ export default function MemberProfileScreen() {
               });
             }}
             accessibilityRole="button"
-            accessibilityLabel={`Message ${firstName}`}
+            accessibilityLabel={
+              canMessage
+                ? `Message ${firstName}`
+                : `Message ${firstName} after you connect`
+            }
+            accessibilityState={{ disabled: !canMessage }}
             style={{
               width: ACTION_SIZE,
               height: ACTION_SIZE,
               borderRadius: ACTION_SIZE / 2,
-              backgroundColor: colors.primary,
+              backgroundColor: canMessage ? colors.primary : colors.border,
               alignItems: "center",
               justifyContent: "center",
               shadowColor: colors.primary,
               shadowOffset: { width: 0, height: 4 },
-              shadowOpacity: 0.3,
+              shadowOpacity: canMessage ? 0.3 : 0,
               shadowRadius: 8,
               elevation: 6,
             }}
@@ -930,31 +948,68 @@ export default function MemberProfileScreen() {
             <Ionicons
               name="chatbubble-ellipses"
               size={ms(24)}
-              color="#FFFFFF"
+              color={canMessage ? "#FFFFFF" : colors.textMuted}
             />
           </TouchableOpacity>
 
-          {/* Send Interest Button */}
+          {/* Send Interest / Respond Interest */}
           <View style={{ flex: 1 }}>
-            <Button
-              title={
-                hasAcceptedInterest
-                  ? "Interest Accepted"
-                  : hasReceivedInterest
-                    ? "Interest Received"
+            {hasReceivedInterest && receivedInterestId ? (
+              <View
+                style={{
+                  flexDirection: "row",
+                  gap: spacing.sm,
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Button
+                    title="Decline"
+                    variant="danger"
+                    onPress={() =>
+                      handleRespondInterest("reject", receivedInterestId!)
+                    }
+                    disabled={respondInterest.isPending}
+                    loading={respondInterest.isPending}
+                    shape="pill"
+                    fullWidth
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Button
+                    title="Accept"
+                    variant="primary"
+                    onPress={() =>
+                      handleRespondInterest("accept", receivedInterestId!)
+                    }
+                    disabled={respondInterest.isPending}
+                    loading={respondInterest.isPending}
+                    shape="pill"
+                    fullWidth
+                  />
+                </View>
+              </View>
+            ) : (
+              // {hasAcceptedInterest &&
+              <Button
+                title={
+                  hasAcceptedInterest
+                    ? "Interest Accepted"
                     : hasSentInterest
-                      ? "Interest Sent"
+                      ? "Pending"
                       : sendInterest.isPending
                         ? "Sending…"
                         : "Send Interest"
-              }
-              disabled={
-                hasSentInterest || hasReceivedInterest || hasAcceptedInterest
-              }
-              loading={sendInterest.isPending}
-              onPress={handleSendInterest}
-              shape="pill"
-            />
+                }
+                disabled={
+                  hasSentInterest ||
+                  hasAcceptedInterest ||
+                  sendInterest.isPending
+                }
+                loading={sendInterest.isPending}
+                onPress={handleSendInterest}
+                shape="pill"
+              />
+            )}
           </View>
         </View>
       </View>

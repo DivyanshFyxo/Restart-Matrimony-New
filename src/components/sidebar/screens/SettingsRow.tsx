@@ -4,7 +4,8 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
+import { PressableOpacity } from '@/components/ui/PressableOpacity';
 import { useEffect } from 'react';
 
 import type { IconName } from '@/components/ui/IconButton';
@@ -189,7 +190,7 @@ export function SettingsRow({
   if (!interactive) return content;
 
   return (
-    <Pressable
+    <PressableOpacity
       accessibilityRole={
         toggle !== undefined ? 'switch' : onSelect || selected ? 'radio' : 'button'
       }
@@ -207,9 +208,9 @@ export function SettingsRow({
         else if (onSelect) onSelect();
         else onPress?.();
       }}
-      style={({ pressed }) => ({ opacity: pressed ? 0.65 : 1 })}
+      pressedOpacity={0.65}
     >
       {content}
-    </Pressable>
+    </PressableOpacity>
   );
 }

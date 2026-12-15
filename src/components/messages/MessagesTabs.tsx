@@ -1,15 +1,15 @@
-import {useCallback, useEffect, useRef} from 'react';
-import {Pressable, View, type LayoutChangeEvent} from 'react-native';
+import { useCallback, useEffect, useRef } from "react";
+import { Pressable, View, type LayoutChangeEvent } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withTiming,
-} from 'react-native-reanimated';
+} from "react-native-reanimated";
 
-import {AppText} from '@/components/ui/AppText';
-import type {MessageTabType} from '@/components/messages/message.types';
-import {useAppTheme} from '@/theme/useAppTheme';
-import {selectionHaptic} from '@/utils/haptic';
+import { AppText } from "@/components/ui/AppText";
+import type { MessageTabType } from "@/components/messages/message.types";
+import { useAppTheme } from "@/theme/useAppTheme";
+import { selectionHaptic } from "@/utils/haptic";
 
 type MessagesTabsProps = {
   activeTab: MessageTabType;
@@ -24,9 +24,9 @@ type TabDef = {
   badge?: number;
 };
 
-type TabBounds = {x: number; width: number};
+type TabBounds = { x: number; width: number };
 
-const TIMING = {duration: 220} as const;
+const TIMING = { duration: 220 } as const;
 
 export function MessagesTabs({
   activeTab,
@@ -34,15 +34,19 @@ export function MessagesTabs({
   unreadCount,
   missedCallsCount,
 }: MessagesTabsProps) {
-  const {colors, spacing, radii, ms} = useAppTheme();
+  const { colors, spacing, radii, ms } = useAppTheme();
   const bounds = useRef<Partial<Record<MessageTabType, TabBounds>>>({});
   const indicatorX = useSharedValue(0);
   const indicatorWidth = useSharedValue(0);
 
   const tabs: TabDef[] = [
-    {key: 'all', label: 'All'},
-    {key: 'unread', label: 'Unread', badge: unreadCount > 0 ? unreadCount : undefined},
-    {key: 'calls', label: 'Calls', badge: missedCallsCount > 0 ? missedCallsCount : undefined},
+    { key: "all", label: "All" },
+    {
+      key: "unread",
+      label: "Unread",
+      badge: unreadCount > 0 ? unreadCount : undefined,
+    },
+    // {key: 'calls', label: 'Calls', badge: missedCallsCount > 0 ? missedCallsCount : undefined},
   ];
 
   const handleLayout = useCallback(
@@ -67,16 +71,16 @@ export function MessagesTabs({
   }, [activeTab, indicatorWidth, indicatorX]);
 
   const indicatorStyle = useAnimatedStyle(() => ({
-    transform: [{translateX: indicatorX.get()}],
+    transform: [{ translateX: indicatorX.get() }],
     width: indicatorWidth.get(),
     opacity: indicatorWidth.get() > 0 ? 1 : 0,
   }));
 
   return (
-    <View style={{paddingHorizontal: spacing.lg, paddingBottom: spacing.sm}}>
+    <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }}>
       <View
         style={{
-          flexDirection: 'row',
+          flexDirection: "row",
           backgroundColor: colors.card,
           borderWidth: 1,
           borderColor: colors.cardBorder,
@@ -87,13 +91,13 @@ export function MessagesTabs({
         <Animated.View
           style={[
             {
-              position: 'absolute',
+              position: "absolute",
               top: ms(4),
               bottom: ms(4),
               left: 0,
               borderRadius: radii.pill,
               backgroundColor: colors.primarySoft,
-              pointerEvents: 'none',
+              pointerEvents: "none",
             },
             indicatorStyle,
           ]}
@@ -111,13 +115,13 @@ export function MessagesTabs({
                 }
               }}
               accessibilityRole="tab"
-              accessibilityState={{selected: isActive}}
+              accessibilityState={{ selected: isActive }}
               style={{
                 flex: 1,
                 minWidth: 0,
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'center',
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
                 gap: spacing.xs,
                 paddingVertical: spacing.sm,
                 borderRadius: radii.pill,
@@ -129,7 +133,7 @@ export function MessagesTabs({
                 style={{
                   color: isActive ? colors.primary : colors.textMuted,
                   fontSize: ms(12.5),
-                  fontWeight: isActive ? '600' : '500',
+                  fontWeight: isActive ? "600" : "500",
                 }}
               >
                 {tab.label}
@@ -141,9 +145,11 @@ export function MessagesTabs({
                     height: ms(18),
                     flexShrink: 0,
                     borderRadius: radii.pill,
-                    backgroundColor: isActive ? colors.primary : colors.primarySoft,
-                    alignItems: 'center',
-                    justifyContent: 'center',
+                    backgroundColor: isActive
+                      ? colors.primary
+                      : colors.primarySoft,
+                    alignItems: "center",
+                    justifyContent: "center",
                     paddingHorizontal: ms(4),
                   }}
                 >
@@ -152,10 +158,10 @@ export function MessagesTabs({
                       color: isActive ? colors.textInverse : colors.primary,
                       fontSize: ms(10),
                       lineHeight: ms(13),
-                      fontWeight: '700',
+                      fontWeight: "700",
                     }}
                   >
-                    {tab.badge > 9 ? '9+' : tab.badge}
+                    {tab.badge > 9 ? "9+" : tab.badge}
                   </AppText>
                 </View>
               )}

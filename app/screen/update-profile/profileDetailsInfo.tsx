@@ -301,6 +301,7 @@ export default function ProfileDetailsInfo() {
       });
 
       successNotificationHaptic();
+      notify("Saved", "Your profile details have been updated.");
 
       if (router.canGoBack()) {
         router.back();
@@ -511,10 +512,10 @@ export default function ProfileDetailsInfo() {
         />
 
         <CustomInput
-          label="Mother's occupation"
+          label="Father's occupation"
           value={form.motherOccupation}
           onChangeText={(value) => updateField("motherOccupation", value)}
-          placeholder="Mother's occupation"
+          placeholder="Father's occupation"
           icon="briefcase-outline"
         />
 

@@ -3,7 +3,6 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useState } from "react";
 import {
-  Pressable,
   StyleSheet,
   TouchableOpacity,
   View,
@@ -13,6 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/ui/AppText";
 import type { IconName } from "@/components/ui/IconButton";
+import { PressableOpacity } from "@/components/ui/PressableOpacity";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { getHeroHeight } from "@/utils/profileView";
 import { profileImageSource } from "@/utils/image";
@@ -162,7 +162,7 @@ export function ProfileHero({
     <View style={{ width, height: heroHeight, backgroundColor: "#120E1A" }}>
       {/* Cover */}
       <Image
-        source={profileImageSource(photos[safeIdx])}
+        source={profileImageSource(photos[safeIdx], gender)}
         style={StyleSheet.absoluteFill}
         contentFit="cover"
         transition={220}
@@ -285,7 +285,7 @@ export function ProfileHero({
         }}
       >
         {/* Photo position indicator */}
-        {photos.length > 1 ? (
+        {/* {photos.length > 1 ? (
           <View
             pointerEvents="none"
             accessibilityLabel={`Photo ${safeIdx + 1} of ${photos.length}`}
@@ -304,7 +304,7 @@ export function ProfileHero({
               />
             ))}
           </View>
-        ) : null}
+        ) : null} */}
 
         {/* Name row: gender icon • name, age • edit icon • verified badge */}
         <View
@@ -351,12 +351,11 @@ export function ProfileHero({
             {age ? `, ${age}` : ""}
           </AppText>
 
-          <Pressable
+          <PressableOpacity
             onPress={onEditBasicInfo}
             accessibilityRole="button"
             accessibilityLabel="Edit basic info"
             hitSlop={12}
-            style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
           >
             <View
               style={{
@@ -372,7 +371,7 @@ export function ProfileHero({
             >
               <Ionicons name="pencil" size={ms(14)} color="#fff" />
             </View>
-          </Pressable>
+          </PressableOpacity>
 
           {kycVerified && (
             <View

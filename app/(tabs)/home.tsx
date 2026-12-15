@@ -1,9 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
-import { useMemo } from "react";
+import { router } from "expo-router";
+import { useCallback, useMemo, useState } from "react";
 import { Platform, RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useRestartMeter } from "@/api/profile/hooks/useProfile";
 import {
   HomeHeader,
   HomeSkeleton,
@@ -19,6 +21,7 @@ import {
   WelcomeCard,
   type QuickAction,
 } from "@/components/home";
+import { ProfileRestartMeter } from "@/components/profile";
 import { AppText } from "@/components/ui/AppText";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Reveal } from "@/components/ui/Reveal";
@@ -259,9 +262,24 @@ export default function HomeScreen() {
   const { colors, spacing, ms } = useAppTheme();
   const insets = useSafeAreaInsets();
   const actions = useHomeActions();
-  const { data: apiData, isPending, refetch, isRefetching } = useHomeFeed();
+  const { data: apiData, isPending, refetch } = useHomeFeed();
+  const meterQuery = useRestartMeter();
+  const meter = meterQuery.data;
+  const assessed =
+    Boolean(meter?.assessmentCompleted) && typeof meter?.score === "number";
 
   const data = apiData;
+  // Spinner only for an explicit pull-to-refresh — tab switches and focus
+  // refetches update silently from cache, like WhatsApp/Instagram.
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await refetch();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refetch]);
 
   const quickActions = useMemo(
     () => (data ? buildQuickActions(data.user, actions) : []),
@@ -317,6 +335,18 @@ export default function HomeScreen() {
             paddingBottom: spacing.xl,
           }}
         >
+          {/* Restart Meter banner */}
+          <Reveal index={next()}>
+            <View style={{ paddingHorizontal: spacing.lg }}>
+              <ProfileRestartMeter
+                score={meter?.score}
+                level={meter?.level}
+                assessed={assessed}
+                onPress={() => router.push("/screen/restart-meter")}
+              />
+            </View>
+          </Reveal>
+
           {/* Activity stats strip */}
           <Reveal index={next()}>
             <ActivityStrip
@@ -477,12 +507,11 @@ export default function HomeScreen() {
       />
       <ScrollView
         showsVerticalScrollIndicator={false}
-        // FIX: enough bottom space so the floating tab bar never hides content
         contentContainerStyle={{ paddingBottom: scrollBottomSpace }}
         refreshControl={
           <RefreshControl
-            refreshing={isRefetching && !isPending}
-            onRefresh={() => void refetch()}
+            refreshing={refreshing}
+            onRefresh={() => void onRefresh()}
             tintColor={colors.primary}
             colors={[colors.primary]}
           />

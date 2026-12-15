@@ -93,7 +93,7 @@ export function FavoriteCard<P extends FavoriteProfile>({
           }}
         >
           <Image
-            source={profileImageSource(photo)}
+            source={profileImageSource(photo, profile.gender)}
             style={StyleSheet.absoluteFill}
             contentFit="cover"
             transition={250}

@@ -1,5 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Pressable, TextInput, View } from "react-native";
+import { TextInput, View } from "react-native";
+import { PressableOpacity } from "@/components/ui/PressableOpacity";
 
 import { useAppTheme } from "@/theme/useAppTheme";
 import { fonts } from "@/theme/tokens";
@@ -53,19 +54,19 @@ export function HelpSearch({
       />
 
       {value.length > 0 ? (
-        <Pressable
+        <PressableOpacity
           onPress={() => onChangeText("")}
           hitSlop={10}
           accessibilityRole="button"
           accessibilityLabel="Clear search"
-          style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+          pressedOpacity={0.6}
         >
           <Ionicons
             name="close-circle"
             size={ms(18)}
             color={colors.textMuted}
           />
-        </Pressable>
+        </PressableOpacity>
       ) : null}
     </View>
   );

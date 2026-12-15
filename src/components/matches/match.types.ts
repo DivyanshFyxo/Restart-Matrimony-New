@@ -10,6 +10,7 @@ export interface MatchProfile {
   bio: string;
   interests: string[];
   verified?: boolean;
+  gender?: string;
 }
 
 export function getInitials(name: string): string {

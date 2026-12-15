@@ -13,6 +13,7 @@ import {
   type NativeSyntheticEvent,
   type ScrollViewInstance,
 } from "react-native";
+import { PressableOpacity } from "@/components/ui/PressableOpacity";
 
 import { AppText } from "@/components/ui/AppText";
 import type { IconName } from "@/components/ui/IconButton";
@@ -35,12 +36,12 @@ const EditLink = memo(function EditLink({
 }) {
   const { colors, ms } = useAppTheme();
   return (
-    <Pressable
+    <PressableOpacity
       onPress={onPress}
       hitSlop={10}
       accessibilityRole="button"
       accessibilityLabel={`Edit ${title ?? ""}`}
-      style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+      pressedOpacity={0.6}
     >
       <View
         style={{
@@ -56,7 +57,7 @@ const EditLink = memo(function EditLink({
       >
         <Ionicons name="pencil" size={ms(14)} color={colors.primary} />
       </View>
-    </Pressable>
+    </PressableOpacity>
   );
 });
 
@@ -89,11 +90,12 @@ const SoftButton = memo(function SoftButton({
 }) {
   const t = useAppTheme();
   return (
-    <Pressable
+    <PressableOpacity
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => ({
+      pressedOpacity={0.7}
+      style={{
         alignSelf: "flex-start",
         minHeight: t.minTouchTarget - 6,
         flexDirection: "row",
@@ -104,8 +106,7 @@ const SoftButton = memo(function SoftButton({
         backgroundColor: t.colors.primarySoft,
         borderWidth: 1,
         borderColor: t.colors.primary + "33",
-        opacity: pressed ? 0.7 : 1,
-      })}
+      }}
     >
       <Ionicons
         name={icon}
@@ -121,7 +122,7 @@ const SoftButton = memo(function SoftButton({
       >
         {label}
       </AppText>
-    </Pressable>
+    </PressableOpacity>
   );
 });
 
@@ -382,7 +383,9 @@ export const ProfileDetailsCard = memo(function ProfileDetailsCard({
               {row.map((item) => (
                 <DetailCell key={item.label} item={item} wide={item.wide} />
               ))}
-              {row.length === 1 && !row[0]?.wide && <View style={{ flex: 1 }} />}
+              {row.length === 1 && !row[0]?.wide && (
+                <View style={{ flex: 1 }} />
+              )}
             </View>
           ))}
         </View>
@@ -790,17 +793,15 @@ export const ProfilePhotosCard = memo(function ProfilePhotosCard({
           <CountLabel text={`${photos.length}`} />
         </View>
       )}
-      <Pressable
+      <PressableOpacity
         onPress={onAdd}
         accessibilityRole="button"
         accessibilityLabel="Add photos"
-        style={({ pressed }) => [
-          styles.addButton,
-          { opacity: pressed ? 0.7 : 1 },
-        ]}
+        pressedOpacity={0.7}
+        style={styles.addButton}
       >
         <Ionicons name="add" size={t.iconSizes.sm} color={t.colors.primary} />
-      </Pressable>
+      </PressableOpacity>
     </View>
   );
 
@@ -808,14 +809,12 @@ export const ProfilePhotosCard = memo(function ProfilePhotosCard({
     <View style={styles.card}>
       {header}
       {photos.length === 0 ? (
-        <Pressable
+        <PressableOpacity
           onPress={onAdd}
           accessibilityRole="button"
           accessibilityLabel="Add your first photo"
-          style={({ pressed }) => [
-            styles.emptyBox,
-            { opacity: pressed ? 0.8 : 1 },
-          ]}
+          pressedOpacity={0.8}
+          style={styles.emptyBox}
         >
           <View style={styles.emptyContent}>
             <View
@@ -840,7 +839,7 @@ export const ProfilePhotosCard = memo(function ProfilePhotosCard({
               <AppText style={styles.emptyBtnText}>Add photos</AppText>
             </View>
           </View>
-        </Pressable>
+        </PressableOpacity>
       ) : (
         <>
           <ScrollView
@@ -998,6 +997,7 @@ const AccountRow = memo(function AccountRow({
   verified?: boolean;
   onPress: (href: Href) => void;
 }) {
+  const [rowPressed, setRowPressed] = useState(false);
   const t = useAppTheme();
   const styles = useThemedStyles((th) => ({
     row: {
@@ -1049,10 +1049,12 @@ const AccountRow = memo(function AccountRow({
       accessibilityRole="button"
       accessibilityLabel={row.label}
       onPress={() => onPress(row.href)}
-      style={({ pressed }) => [
+      onPressIn={() => setRowPressed(true)}
+      onPressOut={() => setRowPressed(false)}
+      style={[
         styles.row,
         !first && styles.divider,
-        { backgroundColor: pressed ? t.colors.surface : t.colors.card },
+        { backgroundColor: rowPressed ? t.colors.surface : t.colors.card },
       ]}
     >
       <View style={[styles.iconBox, { backgroundColor: row.tone + "14" }]}>
@@ -1184,16 +1186,14 @@ export const ProfileAccountCard = memo(function ProfileAccountCard({
         ))}
       </View>
 
-      <Pressable
+      <PressableOpacity
         onPress={handleLogout}
         disabled={loggingOut}
         accessibilityRole="button"
         accessibilityLabel="Log out"
         accessibilityState={{ busy: loggingOut, disabled: loggingOut }}
-        style={({ pressed }) => [
-          styles.logout,
-          { opacity: pressed || loggingOut ? 0.6 : 1 },
-        ]}
+        pressedOpacity={0.6}
+        style={[styles.logout, { opacity: loggingOut ? 0.6 : 1 }]}
       >
         {loggingOut ? (
           <ActivityIndicator size="small" color={t.colors.danger} />
@@ -1207,7 +1207,7 @@ export const ProfileAccountCard = memo(function ProfileAccountCard({
         <AppText style={styles.logoutText}>
           {loggingOut ? "Signing out…" : "Log out"}
         </AppText>
-      </Pressable>
+      </PressableOpacity>
 
       {onDeleteAccount && (
         <Pressable

@@ -9,57 +9,54 @@ import { registerForPushNotificationsAsync } from '@/services/notifications/expo
 import { useChatStore } from '@/api/chat/store/chat.store';
 import { useNotificationsStore } from '@/api/notifications/store/notifications.store';
 import { queryKeys } from '@/hooks/queries/queryKeys';
+import { selectIsLoggedIn, useAuthStore } from '@/store/authStore';
 
 const NOTIFICATION_TITLE = 'New message';
 
 /**
- * Registers for push notifications on mount and wires up notification tap
- * handling (opens the chat screen for message notifications).
+ * Registers for push notifications once per signed-in user and wires up
+ * notification tap handling (opens the chat screen for message notifications).
  */
 export function usePushNotifications() {
-  const pathname = usePathname();
+  const isLoggedIn = useAuthStore(selectIsLoggedIn);
+  const userId = useAuthStore((s) => s.user?.id);
 
+  // Tap handling should stay mounted across navigation; it doesn't depend on
+  // the current route.
   useEffect(() => {
-    let responseSubscription: Notifications.Subscription;
+    const responseSubscription =
+      Notifications.addNotificationResponseReceivedListener((response) => {
+        const data =
+          response.notification.request.content.data as
+            | { conversationId?: string; userId?: string; type?: string }
+            | undefined;
+        if (data?.conversationId) {
+          router.push({
+            pathname: '/chat/[id]',
+            params: {
+              id: data.userId ?? '',
+              conversationId: data.conversationId,
+            },
+          });
+        } else if (
+          data?.type === 'interest_received' ||
+          data?.type === 'like_received'
+        ) {
+          router.push('/(tabs)/matches');
+        } else {
+          router.push('/(tabs)/notifications');
+        }
+      });
 
-    const start = async () => {
-      await registerForPushNotificationsAsync();
+    return () => responseSubscription.remove();
+  }, []);
 
-      responseSubscription =
-        Notifications.addNotificationResponseReceivedListener((response) => {
-          const data =
-            response.notification.request.content.data as
-              | { conversationId?: string; userId?: string; type?: string }
-              | undefined;
-          if (data?.conversationId) {
-            router.push({
-              pathname: '/chat/[id]',
-              params: {
-                id: data.userId ?? '',
-                conversationId: data.conversationId,
-              },
-            });
-          } else if (
-            data?.type === 'interest_received' ||
-            data?.type === 'like_received'
-          ) {
-            router.push('/(tabs)/matches');
-          } else {
-            router.push('/(tabs)/notifications');
-          }
-        });
-
-      return () => {
-        responseSubscription.remove();
-      };
-    };
-
-    void start();
-
-    return () => {
-      responseSubscription?.remove();
-    };
-  }, [pathname]);
+  // Only ask for notification permission after sign-in, and never as a side
+  // effect of changing screens.
+  useEffect(() => {
+    if (!isLoggedIn || !userId) return;
+    void registerForPushNotificationsAsync(userId);
+  }, [isLoggedIn, userId]);
 }
 
 /**

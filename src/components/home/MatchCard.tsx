@@ -2,7 +2,8 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { PressableOpacity } from "@/components/ui/PressableOpacity";
 
 import { AppText } from "@/components/ui/AppText";
 import { PressableScale } from "@/components/ui/PressableScale";
@@ -102,7 +103,7 @@ export function MatchCard({
           {/* Photo */}
           <View style={{ height: photoH, backgroundColor: colors.skeleton }}>
             <Image
-              source={profileImageSource(profile.photo)}
+              source={profileImageSource(profile.photo, profile.gender)}
               style={StyleSheet.absoluteFill}
               contentFit="cover"
               transition={250}
@@ -222,14 +223,16 @@ export function MatchCard({
 
       {/* Send interest — purple circle, bottom right (sibling of the card pressable).
           Filled coral plane once sent, soft mail icon when they sent first. */}
-      <Pressable
+      <PressableOpacity
         onPress={() => void handleSendInterest()}
         disabled={interestDisabled}
         accessibilityState={{ disabled: interestDisabled, busy: sending }}
         hitSlop={10}
         accessibilityRole="button"
         accessibilityLabel={interestLabel}
-        style={({ pressed }) => ({
+        pressedOpacity={1}
+        pressedScale={0.9}
+        style={{
           position: "absolute",
           right: frame + spacing.sm,
           bottom: actionBottom,
@@ -239,13 +242,12 @@ export function MatchCard({
           backgroundColor: interestBg,
           alignItems: "center",
           justifyContent: "center",
-          transform: [{ scale: pressed && !interestDisabled ? 0.9 : 1 }],
           shadowColor: interestBg,
           shadowOffset: { width: 0, height: 3 },
           shadowOpacity: interestReceived ? 0.15 : 0.4,
           shadowRadius: 6,
           elevation: 5,
-        })}
+        }}
       >
         {sending ? (
           <ActivityIndicator size="small" color="#fff" />
@@ -256,7 +258,7 @@ export function MatchCard({
         ) : (
           <Ionicons name="paper-plane-outline" size={ms(19)} color="#fff" />
         )}
-      </Pressable>
+      </PressableOpacity>
     </View>
   );
 }

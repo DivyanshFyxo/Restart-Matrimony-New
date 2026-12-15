@@ -455,6 +455,10 @@ export function SelectField({
         statusBarTranslucent
         onRequestClose={cancel}
       >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={{ flex: 1 }}
+        >
         <View style={{ flex: 1, justifyContent: 'flex-end' }}>
           <Animated.View
             pointerEvents="box-none"
@@ -469,8 +473,7 @@ export function SelectField({
           </Animated.View>
 
           <Animated.View style={[{ maxHeight: '85%' }, sheetStyle]}>
-            <KeyboardAvoidingView
-              behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            <View
               style={{
                 flexShrink: 1,
                 backgroundColor: colors.card,
@@ -608,9 +611,10 @@ export function SelectField({
               ) : (
                 <View style={{ height: insets.bottom + spacing.sm }} />
               )}
-            </KeyboardAvoidingView>
+            </View>
           </Animated.View>
         </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );

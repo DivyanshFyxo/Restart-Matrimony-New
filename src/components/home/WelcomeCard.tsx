@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { Pressable, StyleSheet, View } from "react-native";
+import { PressableOpacity } from "@/components/ui/PressableOpacity";
 
 import { AppText } from "@/components/ui/AppText";
 import type { HomeUser } from "@/schemas/home";
@@ -116,31 +117,31 @@ export function WelcomeCard({
             </View>
 
             {/* Edit Button (Fixed Icon: create-outline) */}
-            <Pressable
+            <PressableOpacity
               onPress={onEdit}
               accessibilityRole="button"
               accessibilityLabel="Edit profile"
               hitSlop={8}
-              style={({ pressed }) => ({
+              pressedOpacity={0.8}
+              style={{
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 6,
                 paddingHorizontal: ms(14),
                 paddingVertical: ms(9),
-                borderRadius: ms(14), // Slightly squared but soft
+                borderRadius: ms(14),
                 backgroundColor: colors.card,
                 borderWidth: 1,
                 borderColor: colors.cardBorder,
-                opacity: pressed ? 0.8 : 1,
                 shadowColor: colors.shadow,
                 shadowOffset: { width: 0, height: 2 },
                 shadowOpacity: isDark ? 0.16 : 0.05,
                 shadowRadius: 4,
                 elevation: 1,
-              })}
+              }}
             >
               <Ionicons name="create-outline" size={ms(16)} color={colors.text} />
-            </Pressable>
+            </PressableOpacity>
           </View>
         </View>
       </View>

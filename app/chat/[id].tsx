@@ -1,5 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useLocalSearchParams } from "expo-router";
+import { PressableOpacity } from "@/components/ui/PressableOpacity";
 import { useQuery } from "@tanstack/react-query";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -453,8 +454,16 @@ export default function ChatScreen() {
   const params = useLocalSearchParams<{
     id: string;
     conversationId?: string | string[];
+    name?: string | string[];
+    avatarUri?: string | string[];
   }>();
   const profileId = Array.isArray(params.id) ? params.id[0] : params.id;
+  const fallbackName = Array.isArray(params.name)
+    ? (params.name[0] ?? "")
+    : (params.name ?? "");
+  const fallbackAvatar = Array.isArray(params.avatarUri)
+    ? (params.avatarUri[0] ?? "")
+    : (params.avatarUri ?? "");
   const [createdConversationId, setCreatedConversationId] = useState("");
   const routeConversationId = Array.isArray(params.conversationId)
     ? (params.conversationId[0] ?? "")
@@ -521,7 +530,19 @@ export default function ChatScreen() {
 
   const contact = useMemo<MessageItem | undefined>(() => {
     const profile = profileQuery.data;
-    if (!profile) return undefined;
+    if (!profile) {
+      if (!fallbackName) return undefined;
+      return {
+        id: profileId,
+        name: fallbackName,
+        lastMessage: "",
+        timestamp: "",
+        unreadCount: 0,
+        isOnline: presence?.isOnline ?? false,
+        ...(fallbackAvatar ? { avatarUri: fallbackAvatar } : {}),
+      };
+    }
+    const avatar = profile.profilePhoto || fallbackAvatar;
     return {
       id: profileId,
       name: getDisplayName(profile),
@@ -529,9 +550,9 @@ export default function ChatScreen() {
       timestamp: "",
       unreadCount: 0,
       isOnline: presence?.isOnline ?? false,
-      ...(profile.profilePhoto ? { avatarUri: profile.profilePhoto } : {}),
+      ...(avatar ? { avatarUri: avatar } : {}),
     };
-  }, [profileId, presence?.isOnline, profileQuery.data]);
+  }, [profileId, presence?.isOnline, profileQuery.data, fallbackName, fallbackAvatar]);
 
   const rows = useMemo(
     () => buildRows(parseMessages(historyQuery.data, conversationId, userId)),
@@ -768,19 +789,19 @@ export default function ChatScreen() {
               borderBottomColor: colors.border,
             }}
           >
-            <Pressable
+            <PressableOpacity
               hitSlop={10}
               accessibilityRole="button"
               accessibilityLabel="Go back"
               onPress={goBack}
-              style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+              pressedOpacity={0.6}
             >
               <Ionicons
                 name="arrow-back-outline"
                 size={ms(23)}
                 color={colors.text}
               />
-            </Pressable>
+            </PressableOpacity>
 
             <Pressable
               accessibilityRole="button"
