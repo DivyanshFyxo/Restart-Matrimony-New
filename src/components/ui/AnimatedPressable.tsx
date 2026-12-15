@@ -1,4 +1,5 @@
 import type { PressableProps, StyleProp, ViewStyle } from "react-native";
+import { Pressable } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -12,7 +13,7 @@ type PressableScaleProps = Omit<PressableProps, "style"> & {
   pressedScale?: number;
 };
 
-function PressableScale({
+export function PressableScale({
   style,
   pressedScale = 0.94,
   onPressIn,
@@ -31,10 +32,12 @@ function PressableScale({
     <AnimatedPressable
       {...rest}
       onPressIn={(e) => {
+        // eslint-disable-next-line react-hooks/immutability
         scale.value = withTiming(pressedScale, { duration: 90 });
         onPressIn?.(e);
       }}
       onPressOut={(e) => {
+        // eslint-disable-next-line react-hooks/immutability
         scale.value = withTiming(1, { duration: 120 });
         onPressOut?.(e);
       }}

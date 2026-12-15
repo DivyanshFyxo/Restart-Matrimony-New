@@ -119,6 +119,20 @@ export default function ProfileScreen() {
   const phone = server?.phoneNumber;
   const email = server?.email;
 
+  // Check if required fields for hiding completion card at 90+ are complete
+  const profilePic = server?.profilePhoto;
+  const galleryPhotos = server?.photos ?? server?.galleryPictures ?? [];
+  const hasRequiredFields =
+    !!gender &&
+    !!server?.dateOfBirth &&
+    !!email &&
+    !!maritalStatus &&
+    !!profilePic &&
+    galleryPhotos.length >= 3;
+
+  // Hide completion card when 90+ AND all required fields are complete
+  const shouldShowCompletionCard = server && (completion < 90 || !hasRequiredFields);
+
   const locationText = [city, state].filter(Boolean).join(", ") || city;
   const weightText =
     server?.weight != null && String(server.weight).trim()
@@ -599,7 +613,7 @@ export default function ProfileScreen() {
             </View>
           )}
 
-          {server && completion < 100 && (
+          {shouldShowCompletionCard && (
             <Reveal index={0}>
               <ProfileCompletionCard
                 value={completion}

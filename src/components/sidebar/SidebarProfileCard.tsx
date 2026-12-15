@@ -23,15 +23,14 @@ export function SidebarProfileCard({ onPress }: Props) {
 
   const username = email ? `@${email.split("@")[0]}` : "Your Restart profile";
   const ringSize = ms(64);
-  const ringWidth = 3;
-  const photoSize = ringSize - ringWidth * 2 - 4;
+  const ringWidth = 2;
+  const photoSize = ringSize - ringWidth * 2 - 3;
 
   return (
     <SidebarPressable
       accessibilityRole="button"
       accessibilityLabel="View your account"
       onPress={() => {
-        selectionHaptic();
         onPress();
       }}
       style={{

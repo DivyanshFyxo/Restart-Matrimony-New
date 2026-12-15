@@ -382,36 +382,36 @@ function normalizeMyProfile(rawValue: unknown): MyProfileResponse {
     name: fullName ?? [firstName, lastName].filter(Boolean).join(' '),
     fullName,
     dateOfBirth,
-    age: readNumber(basic.age) ?? readNumber(raw.age) ?? calculateAge(dateOfBirth),
-    gender: titleCase(firstString(basic.gender, raw.gender)),
-    maritalStatus: titleCase(firstString(basic.maritalStatus, raw.maritalStatus)),
+    age: readNumber(basic.age) ?? readNumber(raw.age) ?? readNumber(card.age) ?? calculateAge(dateOfBirth),
+    gender: titleCase(firstString(basic.gender, raw.gender, card.gender)),
+    maritalStatus: titleCase(firstString(basic.maritalStatus, raw.maritalStatus, card.maritalStatus)),
     profileCreatedBy: firstString(basic.profileCreatedBy, raw.profileCreatedBy, user.profileCreatedBy),
-    height: formatHeight(physical.height ?? raw.height),
-    heightCm: parseHeightCm(physical.height ?? raw.height),
+    height: formatHeight(physical.height ?? raw.height ?? card.height),
+    heightCm: parseHeightCm(physical.height ?? raw.height ?? card.height),
     weight: weightNumber !== undefined ? String(weightNumber) : firstString(weightRaw),
     bloodGroup: firstString(physical.bloodGroup, basic.bloodGroup, raw.bloodGroup),
     healthInfo: firstString(physical.healthInfo, basic.healthInfo, personal.healthInfo, raw.healthInfo),
     email: firstString(user.email, raw.email, basic.email),
     privacy: firstString(basic.privacy, settings.privacy, media.privacy, raw.privacy, user.privacy),
-    religion: firstString(religious.religion, raw.religion),
-    caste: firstString(religious.caste, raw.caste),
+    religion: firstString(religious.religion, raw.religion, card.religion),
+    caste: firstString(religious.caste, raw.caste, card.caste),
     subCaste: firstString(religious.subCaste, raw.subCaste),
     gothra: firstString(religious.gothra, raw.gothra),
     motherTongue: firstString(religious.motherTongue, raw.motherTongue),
     starSign: zodiac,
     zodiac,
-    education: firstString(career.highestEducation, raw.education, raw.highestEducation),
-    highestEducation: firstString(career.highestEducation, raw.highestEducation, raw.education),
+    education: firstString(career.highestEducation, raw.education, raw.highestEducation, card.highestEducation),
+    highestEducation: firstString(career.highestEducation, raw.highestEducation, raw.education, card.highestEducation),
     college: firstString(career.college, raw.college),
     employedIn: titleCase(firstString(career.employedIn, raw.employedIn)),
-    occupation: firstString(career.occupation, raw.occupation),
+    occupation: firstString(career.occupation, raw.occupation, card.occupation),
     organization: firstString(career.organization, raw.organization),
     annualIncome: formatIncome(incomeRaw),
     annualIncomeAmount: incomeRaw === null ? null : readNumber(incomeRaw),
     nativePlace: firstString(location.nativePlace, raw.nativePlace),
-    city: firstString(location.city, raw.city),
-    state: firstString(location.state, raw.state),
-    country: firstString(location.country, raw.country),
+    city: firstString(location.city, raw.city, card.city),
+    state: firstString(location.state, raw.state, card.state),
+    country: firstString(location.country, raw.country, card.country),
     familyType: titleCase(firstString(family.familyType, raw.familyType)),
     familyStatus: firstString(family.familyStatus, raw.familyStatus),
     fatherName: firstString(family.fatherName, raw.fatherName),
@@ -436,6 +436,7 @@ function normalizeMyProfile(rawValue: unknown): MyProfileResponse {
       readNumber(grouped.completeness) ??
       readNumber(completeness.percentage) ??
       readNumber(completeness.percent) ??
+      readNumber(card.completeness) ??
       readNumber(raw.profileCompletion) ??
       readNumber(user.profileCompletion),
     basicInfoCompleted: Boolean(fullName ?? basic.fullName ?? raw.firstName),
@@ -628,12 +629,23 @@ export const profileFeatureApi = {
     });
   },
 
-  async getReceivedInterests(page = 1, limit = 20): Promise<PaginatedResponse<InterestItem>> {
+  async getReceivedInterests(page = 1, limit = 20, status?: string): Promise<PaginatedResponse<InterestItem>> {
     const response = await apiClient.get<unknown>(API_ENDPOINTS.INTERESTS.RECEIVED, {
-      params: { page, limit },
+      params: { page, limit, status },
     });
     const raw = extractApiData<Record<string, unknown>>(response.data);
-    const items = (Array.isArray(raw) ? raw : (raw.items ?? [])) as InterestItem[];
+    const rawItems = (Array.isArray(raw) ? raw : (raw.items ?? [])) as Record<string, unknown>[];
+    const items = rawItems.map((item) => {
+      const interest = item as Record<string, unknown>;
+      const userData = (interest.user ?? interest.sender ?? interest.receiver) as Record<string, unknown> | undefined;
+      const profile = userData ? toProfileSummary(extractUser(userData)) : { id: '', name: 'Unknown' };
+      // For received interests, the user is the sender
+      return {
+        ...interest,
+        sender: profile,
+        receiver: profile,
+      };
+    }) as InterestItem[];
     return {
       items,
       total: (raw.total as number | undefined) ?? items.length,
@@ -643,12 +655,23 @@ export const profileFeatureApi = {
     };
   },
 
-  async getSentInterests(page = 1, limit = 20): Promise<PaginatedResponse<InterestItem>> {
+  async getSentInterests(page = 1, limit = 20, status?: string): Promise<PaginatedResponse<InterestItem>> {
     const response = await apiClient.get<unknown>(API_ENDPOINTS.INTERESTS.SENT, {
-      params: { page, limit },
+      params: { page, limit, status },
     });
     const raw = extractApiData<Record<string, unknown>>(response.data);
-    const items = (Array.isArray(raw) ? raw : (raw.items ?? [])) as InterestItem[];
+    const rawItems = (Array.isArray(raw) ? raw : (raw.items ?? [])) as Record<string, unknown>[];
+    const items = rawItems.map((item) => {
+      const interest = item as Record<string, unknown>;
+      const userData = (interest.user ?? interest.sender ?? interest.receiver) as Record<string, unknown> | undefined;
+      const profile = userData ? toProfileSummary(extractUser(userData)) : { id: '', name: 'Unknown' };
+      // For sent interests, the user is the receiver
+      return {
+        ...interest,
+        sender: profile,
+        receiver: profile,
+      };
+    }) as InterestItem[];
     return {
       items,
       total: (raw.total as number | undefined) ?? items.length,

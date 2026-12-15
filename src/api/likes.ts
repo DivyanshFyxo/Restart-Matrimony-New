@@ -2,10 +2,13 @@ import { extractApiData } from "@/api/client/apiResponse";
 import { apiClient } from "@/api/client/client";
 import { API_ENDPOINTS } from "@/api/client/endpoints";
 
+export type LikeStatus = "pending" | "accepted" | "rejected" | "withdrawn";
+
 export interface Like {
   id: string;
   likerId?: string;
   likedId?: string;
+  status?: LikeStatus;
   isMutual?: boolean;
   createdAt?: string;
   liker?: {
@@ -42,22 +45,27 @@ export const likesApi = {
   },
 
   async getSentLikes(
-    params: { page?: number; limit?: number } = { page: 1, limit: 20 },
+    params: { status?: LikeStatus | LikeStatus[]; page?: number; limit?: number } = { page: 1, limit: 20 },
   ): Promise<Like[]> {
+    const statusParam = Array.isArray(params.status) 
+      ? params.status.map(s => s.toUpperCase()).join(',')
+      : params.status?.toUpperCase();
     const response = await apiClient.get<unknown>(API_ENDPOINTS.LIKES.SENT, {
-      params,
+      params: { ...params, status: statusParam },
     });
     const data = extractApiData(response.data) as { items?: Like[] } | Like[];
     return Array.isArray(data) ? data : (data?.items ?? []);
   },
 
   async getReceivedLikes(
-    params: { page?: number; limit?: number } = { page: 1, limit: 20 },
+    params: { status?: LikeStatus | LikeStatus[]; page?: number; limit?: number } = { page: 1, limit: 20 },
   ): Promise<Like[]> {
-    const response = await apiClient.get<unknown>(
-      API_ENDPOINTS.LIKES.RECEIVED,
-      { params },
-    );
+    const statusParam = Array.isArray(params.status) 
+      ? params.status.map(s => s.toUpperCase()).join(',')
+      : params.status?.toUpperCase();
+    const response = await apiClient.get<unknown>(API_ENDPOINTS.LIKES.RECEIVED, {
+      params: { ...params, status: statusParam },
+    });
     const data = extractApiData(response.data) as { items?: Like[] } | Like[];
     return Array.isArray(data) ? data : (data?.items ?? []);
   },

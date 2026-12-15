@@ -15,7 +15,8 @@ export type SidebarMenuId =
   | "rate"
   | "help"
   | "saved"
-  | "liked";
+  | "liked"
+  | "interest";
 
 export type SidebarMenuItemConfig = {
   id: SidebarMenuId;
@@ -67,6 +68,13 @@ export const SIDEBAR_MENU_GROUPS: SidebarMenuGroup[] = [
         description: "Profiles you've liked",
         icon: "heart-outline",
         href: "/screen/liked-profiles" as Href,
+      },
+      {
+        id: "interest",
+        label: "Interested Profiles",
+        description: "Profiles who've shown interest in you",
+        icon: "heart-outline",
+        href: "/screen/interests-profile" as Href,
       },
       // {
       //   id: 'security',

@@ -1,34 +1,34 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { Image } from 'expo-image';
-import type { ComponentProps } from 'react';
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { Image } from "expo-image";
+import type { ComponentProps } from "react";
+import { useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
 import Animated, {
   FadeInDown,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
-} from 'react-native-reanimated';
+} from "react-native-reanimated";
 
-import { AppText } from '@/components/ui/AppText';
+import { AppText } from "@/components/ui/AppText";
 import {
   getNotificationTime,
   type NotificationItem as NotificationItemType,
   type NotificationType,
-} from '@/components/notifications/notification.types';
-import { useAppTheme } from '@/theme/useAppTheme';
-import { lightImpactHaptic } from '@/utils/haptic';
-import { profileImageSource } from '@/utils/image';
+} from "@/components/notifications/notification.types";
+import { useAppTheme } from "@/theme/useAppTheme";
+import { lightImpactHaptic } from "@/utils/haptic";
+import { profileImageSource } from "@/utils/image";
 
-type IconName = ComponentProps<typeof Ionicons>['name'];
+type IconName = ComponentProps<typeof Ionicons>["name"];
 
 const SPRING = { damping: 18, stiffness: 320, mass: 0.6 } as const;
 const AVATAR_SIZE = 50;
 
 const staticStyles = StyleSheet.create({
-  fullWidth: { width: '100%' },
+  fullWidth: { width: "100%" },
   flexOne: { flex: 1, minWidth: 0 },
-  lineRow: { flexDirection: 'row', alignItems: 'center' },
+  lineRow: { flexDirection: "row", alignItems: "center" },
 });
 
 type Presentation = {
@@ -40,36 +40,36 @@ type Presentation = {
 
 function getPresentation(
   type: NotificationType,
-  colors: ReturnType<typeof useAppTheme>['colors'],
+  colors: ReturnType<typeof useAppTheme>["colors"],
 ): Presentation {
   switch (type) {
-    case 'interest':
+    case "interest":
       return {
-        icon: 'heart',
+        icon: "heart",
         tint: colors.primary,
         soft: colors.primarySoft,
-        label: 'Interested in you',
+        label: "Interested in you",
       };
-    case 'match':
+    case "match":
       return {
-        icon: 'sparkles',
+        icon: "sparkles",
         tint: colors.accent,
         soft: colors.accentSoft,
-        label: 'New match',
+        label: "New match",
       };
-    case 'like':
+    case "like":
       return {
-        icon: 'thumbs-up',
+        icon: "thumbs-up",
         tint: colors.primary,
         soft: colors.primarySoft,
-        label: 'Liked your profile',
+        label: "Liked your profile",
       };
     default:
       return {
-        icon: 'megaphone',
+        icon: "megaphone",
         tint: colors.textMuted,
         soft: colors.card,
-        label: 'Update',
+        label: "Update",
       };
   }
 }
@@ -88,18 +88,24 @@ type NotificationItemProps = {
  * IMPORTANT: Pressable has NO style function. Layout lives on the inner View
  * and the pressed color comes from state, so the row layout can never be lost.
  */
-export function NotificationItem({ item, index = 0, onPress }: NotificationItemProps) {
+export function NotificationItem({
+  item,
+  index = 0,
+  onPress,
+}: NotificationItemProps) {
   const { colors, spacing, ms, isDark } = useAppTheme();
   const [pressed, setPressed] = useState(false);
   const scale = useSharedValue(1);
-  const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.get() }],
+  }));
 
   const presentation = getPresentation(item.type, colors);
-  const isSystem = item.type === 'system';
+  const isSystem = item.type === "system";
   const unread = !item.isRead;
   const size = ms(AVATAR_SIZE);
 
-  const unreadTint = isDark ? 'rgba(253,89,92,0.08)' : 'rgba(253,89,92,0.05)';
+  const unreadTint = isDark ? "rgba(253,89,92,0.08)" : "rgba(253,89,92,0.05)";
   const backgroundColor = pressed
     ? colors.primarySoft
     : unread
@@ -107,7 +113,9 @@ export function NotificationItem({ item, index = 0, onPress }: NotificationItemP
       : colors.background;
 
   return (
-    <Animated.View entering={FadeInDown.delay(Math.min(index, 8) * 45).duration(320)}>
+    <Animated.View
+      entering={FadeInDown.delay(Math.min(index, 8) * 45).duration(320)}
+    >
       <Animated.View style={animatedStyle}>
         <Pressable
           onPress={() => {
@@ -123,14 +131,14 @@ export function NotificationItem({ item, index = 0, onPress }: NotificationItemP
             scale.set(withSpring(1, SPRING));
           }}
           accessibilityRole="button"
-          accessibilityLabel={`${item.name}, ${item.description}${unread ? ', unread' : ''}${item.profileId ? ', View profile' : ''}`}
+          accessibilityLabel={`${item.name}, ${item.description}${unread ? ", unread" : ""}${item.profileId ? ", View profile" : ""}`}
           style={staticStyles.fullWidth}
         >
           <View
             style={{
-              flexDirection: 'row',
-              alignItems: 'flex-start',
-              width: '100%',
+              flexDirection: "row",
+              alignItems: "flex-start",
+              width: "100%",
               minHeight: ms(84),
               paddingHorizontal: spacing.lg,
               paddingVertical: spacing.md,
@@ -142,7 +150,7 @@ export function NotificationItem({ item, index = 0, onPress }: NotificationItemP
             {unread && (
               <View
                 style={{
-                  position: 'absolute',
+                  position: "absolute",
                   left: 0,
                   top: ms(18),
                   bottom: ms(18),
@@ -155,7 +163,7 @@ export function NotificationItem({ item, index = 0, onPress }: NotificationItemP
             )}
 
             {/* Avatar or system icon */}
-            <View style={{ position: 'relative', flexShrink: 0 }}>
+            <View style={{ position: "relative", flexShrink: 0 }}>
               {isSystem ? (
                 <View
                   style={{
@@ -165,11 +173,15 @@ export function NotificationItem({ item, index = 0, onPress }: NotificationItemP
                     backgroundColor: presentation.soft,
                     borderWidth: 1,
                     borderColor: colors.cardBorder,
-                    alignItems: 'center',
-                    justifyContent: 'center',
+                    alignItems: "center",
+                    justifyContent: "center",
                   }}
                 >
-                  <Ionicons name={presentation.icon} size={ms(22)} color={presentation.tint} />
+                  <Ionicons
+                    name={presentation.icon}
+                    size={ms(22)}
+                    color={presentation.tint}
+                  />
                 </View>
               ) : (
                 <>
@@ -181,9 +193,9 @@ export function NotificationItem({ item, index = 0, onPress }: NotificationItemP
                       backgroundColor: presentation.soft,
                       borderWidth: unread ? 2 : 1,
                       borderColor: unread ? colors.primary : colors.cardBorder,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      overflow: 'hidden',
+                      alignItems: "center",
+                      justifyContent: "center",
+                      overflow: "hidden",
                     }}
                   >
                     <Image
@@ -197,7 +209,7 @@ export function NotificationItem({ item, index = 0, onPress }: NotificationItemP
                   {/* Type badge */}
                   <View
                     style={{
-                      position: 'absolute',
+                      position: "absolute",
                       bottom: -ms(2),
                       right: -ms(2),
                       width: ms(21),
@@ -206,11 +218,15 @@ export function NotificationItem({ item, index = 0, onPress }: NotificationItemP
                       backgroundColor: presentation.tint,
                       borderWidth: 2,
                       borderColor: colors.background,
-                      alignItems: 'center',
-                      justifyContent: 'center',
+                      alignItems: "center",
+                      justifyContent: "center",
                     }}
                   >
-                    <Ionicons name={presentation.icon} size={ms(11)} color={colors.textInverse} />
+                    <Ionicons
+                      name={presentation.icon}
+                      size={ms(11)}
+                      color={colors.textInverse}
+                    />
                   </View>
                 </>
               )}
@@ -227,7 +243,7 @@ export function NotificationItem({ item, index = 0, onPress }: NotificationItemP
                     flex: 1,
                     color: colors.text,
                     fontSize: ms(15),
-                    fontWeight: unread ? '700' : '600',
+                    fontWeight: unread ? "700" : "600",
                   }}
                 >
                   {item.name}
@@ -238,7 +254,7 @@ export function NotificationItem({ item, index = 0, onPress }: NotificationItemP
                   style={{
                     color: unread ? colors.primary : colors.textMuted,
                     fontSize: ms(11.5),
-                    fontWeight: unread ? '600' : '400',
+                    fontWeight: unread ? "600" : "400",
                   }}
                 >
                   {getNotificationTime(item.timestamp)}
@@ -263,7 +279,7 @@ export function NotificationItem({ item, index = 0, onPress }: NotificationItemP
                   color: unread ? colors.text : colors.textMuted,
                   fontSize: ms(13.5),
                   lineHeight: ms(19),
-                  fontWeight: unread ? '500' : '400',
+                  fontWeight: unread ? "500" : "400",
                 }}
               >
                 {item.description}
@@ -272,9 +288,9 @@ export function NotificationItem({ item, index = 0, onPress }: NotificationItemP
               {/* Line 3: type chip */}
               <View
                 style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  alignSelf: 'flex-start',
+                  flexDirection: "row",
+                  alignItems: "center",
+                  alignSelf: "flex-start",
                   gap: ms(5),
                   marginTop: ms(2),
                   paddingHorizontal: ms(9),
@@ -283,25 +299,29 @@ export function NotificationItem({ item, index = 0, onPress }: NotificationItemP
                   backgroundColor: presentation.soft,
                 }}
               >
-                <Ionicons name={presentation.icon} size={ms(11)} color={presentation.tint} />
+                <Ionicons
+                  name={presentation.icon}
+                  size={ms(11)}
+                  color={presentation.tint}
+                />
                 <AppText
                   variant="caption"
                   numberOfLines={1}
                   style={{
                     color: presentation.tint,
                     fontSize: ms(11),
-                    fontWeight: '600',
+                    fontWeight: "600",
                   }}
                 >
                   {presentation.label}
                 </AppText>
               </View>
-              {item.profileId ? (
+              {/* {item.profileId ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: ms(5), marginTop: ms(5), paddingHorizontal: ms(10), paddingVertical: ms(5), borderRadius: ms(14), backgroundColor: colors.primarySoft }}>
                   <AppText variant="caption" color="primary" style={{ fontSize: ms(11), fontWeight: '600' }}>View profile</AppText>
                   <Ionicons name="arrow-forward" size={ms(12)} color={colors.primary} />
                 </View>
-              ) : null}
+              ) : null} */}
             </View>
           </View>
         </Pressable>

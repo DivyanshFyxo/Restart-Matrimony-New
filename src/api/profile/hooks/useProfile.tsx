@@ -173,18 +173,18 @@ export function useCompatibilityScore(userId?: string) {
   });
 }
 
-export function useSentInterests(page = 1) {
+export function useSentInterests(page = 1, status?: string) {
   return useQuery<PaginatedResponse<InterestItem>, Error>({
-    queryKey: queryKeys.interests.sent(page),
-    queryFn: () => profileFeatureApi.getSentInterests(page),
+    queryKey: [...queryKeys.interests.sent(page), status ?? 'all'],
+    queryFn: () => profileFeatureApi.getSentInterests(page, 20, status),
     staleTime: 1000 * 60 * 3,
   });
 }
 
-export function useReceivedInterests(page = 1, enabled = true, refreshOnMount = false) {
+export function useReceivedInterests(page = 1, enabled = true, refreshOnMount = false, status?: string) {
   return useQuery<PaginatedResponse<InterestItem>, Error>({
-    queryKey: queryKeys.interests.received(page),
-    queryFn: () => profileFeatureApi.getReceivedInterests(page),
+    queryKey: [...queryKeys.interests.received(page), status ?? 'all'],
+    queryFn: () => profileFeatureApi.getReceivedInterests(page, 20, status),
     staleTime: 1000 * 60 * 3,
     enabled,
     ...(refreshOnMount ? { refetchOnMount: 'always' as const } : {}),

@@ -12,7 +12,23 @@ import profileActiveIcon from "./icons/tab-icons/profile-active.svg";
 import LikeIcon from "./icons/like-icon.svg";
 import DislikeIcon from "./icons/dislike-icon.svg";
 import EmptyProfile from "./images/profile-placeholder.png";
+
+import bannerChat from "./images/banner-chat.png";
+import bannerHoroscope from "./images/banner-horoscope.png";
+import bannerInterest from "./images/banner-interest.png";
+import bannerPremium from "./images/banner-premium.png";
+import bannerRings from "./images/banner-rings.png";
+import bannerSearch from "./images/banner-search.png";
+import bannerVerify from "./images/banner-verify.png";
+
 export {
+  bannerChat,
+  bannerHoroscope,
+  bannerInterest,
+  bannerPremium,
+  bannerRings,
+  bannerSearch,
+  bannerVerify,
   EmptyProfile,
   LikeIcon,
   DislikeIcon,

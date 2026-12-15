@@ -43,6 +43,43 @@ import { getProfilePhotos } from "@/utils/profile";
 import { profileImageSource } from "@/utils/image";
 
 type DetailRow = [string, string];
+type Fact = { icon: IconName; text: string };
+
+/* ───────────────────────── Small building blocks ───────────────────────── */
+
+function SectionHeader({ title, icon }: { title: string; icon?: IconName }) {
+  const { colors, spacing, ms } = useAppTheme();
+  return (
+    <View
+      style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}
+    >
+      {icon ? (
+        <View
+          style={{
+            width: ms(30),
+            height: ms(30),
+            borderRadius: ms(15),
+            backgroundColor: colors.primarySoft,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Ionicons name={icon} size={ms(16)} color={colors.primary} />
+        </View>
+      ) : null}
+      <AppText
+        style={{
+          fontFamily: "Poppins_600SemiBold",
+          fontSize: ms(16),
+          lineHeight: ms(24),
+          color: colors.text,
+        }}
+      >
+        {title}
+      </AppText>
+    </View>
+  );
+}
 
 function DetailCard({
   title,
@@ -53,37 +90,12 @@ function DetailCard({
   icon: IconName;
   rows: DetailRow[];
 }) {
-  const { colors, spacing, radii, ms, isDark } = useAppTheme();
+  const { colors, spacing, radii, ms } = useAppTheme();
   if (rows.length === 0) return null;
 
   return (
     <View style={{ gap: spacing.sm }}>
-      <View
-        style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}
-      >
-        <View
-          style={{
-            width: ms(28),
-            height: ms(28),
-            borderRadius: ms(8),
-            backgroundColor: colors.primarySoft,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <Ionicons name={icon} size={ms(16)} color={colors.primary} />
-        </View>
-        <AppText
-          style={{
-            fontFamily: "Poppins_600SemiBold",
-            fontSize: ms(15),
-            lineHeight: ms(22),
-            color: colors.text,
-          }}
-        >
-          {title}
-        </AppText>
-      </View>
+      <SectionHeader title={title} icon={icon} />
 
       <View
         style={{
@@ -91,64 +103,98 @@ function DetailCard({
           borderWidth: 1,
           borderColor: colors.cardBorder,
           backgroundColor: colors.card,
-          padding: spacing.md,
-          gap: spacing.sm,
+          paddingHorizontal: spacing.md,
+          overflow: "hidden",
         }}
       >
         {rows.map(([label, value], index) => (
-          <View key={label}>
-            <View
+          <View
+            key={label}
+            style={{
+              flexDirection: "row",
+              alignItems: "flex-start",
+              justifyContent: "space-between",
+              gap: spacing.md,
+              paddingVertical: spacing.sm + 2,
+              borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
+              borderTopColor: colors.border,
+            }}
+          >
+            <AppText
               style={{
-                flexDirection: "row",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: spacing.md,
-                paddingVertical: spacing.xs,
+                flex: 2,
+                fontFamily: "Poppins_400Regular",
+                fontSize: ms(13),
+                lineHeight: ms(20),
+                color: colors.textMuted,
               }}
             >
-              <AppText
-                style={{
-                  fontFamily: "Poppins_400Regular",
-                  fontSize: ms(12),
-                  lineHeight: ms(18),
-                  color: colors.textMuted,
-                }}
-              >
-                {label}
-              </AppText>
+              {label}
+            </AppText>
+            <AppText
+              style={{
+                flex: 3,
+                textAlign: "right",
+                fontFamily: "Poppins_500Medium",
+                fontSize: ms(13),
+                lineHeight: ms(20),
+                color: colors.text,
+              }}
+            >
+              {value}
+            </AppText>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
 
-              <View
-                style={{
-                  backgroundColor: isDark ? colors.surface : "#F3F4F6",
-                  paddingHorizontal: ms(10),
-                  paddingVertical: ms(4),
-                  borderRadius: radii.md,
-                  maxWidth: "60%",
-                }}
-              >
-                <AppText
-                  style={{
-                    fontFamily: "Poppins_500Medium",
-                    fontSize: ms(12),
-                    lineHeight: ms(18),
-                    color: colors.text,
-                  }}
-                  numberOfLines={2}
-                >
-                  {value}
-                </AppText>
-              </View>
-            </View>
-            {index < rows.length - 1 ? (
-              <View
-                style={{
-                  height: 1,
-                  backgroundColor: colors.border,
-                  opacity: 0.5,
-                  marginTop: spacing.xs,
-                }}
-              />
-            ) : null}
+function ChipGroup({
+  title,
+  icon,
+  items,
+  tone,
+}: {
+  title: string;
+  icon: IconName;
+  items: string[];
+  tone: "soft" | "outline";
+}) {
+  const { colors, spacing, radii, ms, isDark } = useAppTheme();
+  if (items.length === 0) return null;
+
+  return (
+    <View style={{ gap: spacing.sm }}>
+      <SectionHeader title={title} icon={icon} />
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
+        {items.map((item) => (
+          <View
+            key={item}
+            style={{
+              backgroundColor:
+                tone === "soft"
+                  ? colors.primarySoft
+                  : isDark
+                    ? colors.surface
+                    : colors.card,
+              borderWidth: tone === "soft" ? 0 : 1,
+              borderColor: colors.border,
+              borderRadius: radii.pill,
+              paddingHorizontal: spacing.md,
+              paddingVertical: ms(7),
+            }}
+          >
+            <AppText
+              style={{
+                fontFamily: "Poppins_500Medium",
+                fontSize: ms(12),
+                lineHeight: ms(18),
+                color: tone === "soft" ? colors.primary : colors.text,
+              }}
+            >
+              {item}
+            </AppText>
           </View>
         ))}
       </View>
@@ -165,6 +211,8 @@ function toDetailRows(
     .filter(([_, val]) => val.length > 0);
 }
 
+/* ───────────────────────────────── Screen ───────────────────────────────── */
+
 export default function MemberProfileScreen() {
   const params = useLocalSearchParams<{
     id?: string | string[];
@@ -176,7 +224,7 @@ export default function MemberProfileScreen() {
 
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { colors, spacing, radii, ms, width, isDark } = useAppTheme();
+  const { colors, spacing, radii, ms, width } = useAppTheme();
 
   const profileQuery = useProfileById(profileId);
   const interestStatusQuery = useInterestStatus(profileId);
@@ -252,10 +300,8 @@ export default function MemberProfileScreen() {
 
     const mutation = next ? saveProfile : unsaveProfile;
     mutation.mutate(profileId, {
-      // onSuccess: () => notify(next ? "Profile saved" : "Removed from saved"),
       onError: () => {
         setLocalSaved(!next);
-        // notify("Could not update saved status");
       },
     });
   };
@@ -326,21 +372,25 @@ export default function MemberProfileScreen() {
     if (next !== photoIndex) setPhotoIndex(next);
   };
 
-  const renderHeader = (overPhoto: boolean) => (
+  /* ───── layout numbers ───── */
+  const HEADER_BTN = 44;
+  const imageHeight = Math.min(ms(470), width * 1.2);
+  const SHEET_RADIUS = 28;
+  const OVERLAP = ms(36); // how far the content sheet rises over the photo
+
+  const ACTION_SIZE = ms(52);
+  const footerBottom =
+    Platform.OS === "ios"
+      ? Math.max(insets.bottom - 12, spacing.md)
+      : Math.max(insets.bottom, spacing.md);
+  const footerHeight = ACTION_SIZE + spacing.sm * 2 + 2;
+  const scrollBottomSpace = footerHeight + footerBottom + spacing.xl;
+
+  const renderHeader = () => (
     <View
       pointerEvents="box-none"
       style={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 100 }}
     >
-      {overPhoto ? (
-        <LinearGradient
-          pointerEvents="none"
-          colors={["rgba(0,0,0,0.5)", "rgba(0,0,0,0)"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 0, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
-      ) : null}
-
       <View
         pointerEvents="box-none"
         style={{
@@ -349,64 +399,66 @@ export default function MemberProfileScreen() {
           gap: spacing.xs,
           paddingTop: insets.top + spacing.xs,
           paddingHorizontal: spacing.md,
-          paddingBottom: spacing.lg,
         }}
       >
         <IconButton
           icon="chevron-back-outline"
           tone="glass"
           iconColor={colors.primary}
-          size={44}
+          size={HEADER_BTN}
           accessibilityLabel="Go back"
           onPress={goBack}
         />
         <View style={{ flex: 1 }} />
         {profile ? (
-          <>
-            {/* <IconButton
-              icon="ellipsis-vertical-outline"
-              tone="glass"
-              iconColor={colors.primar
-              size={44}
-              accessibilityLabel="More options"
-              onPress={() => notify("More options coming soon")}
-            /> */}
-            <IconButton
-              icon={isSaved ? "bookmark" : "bookmark-outline"}
-              tone="glass"
-              iconColor={colors.primary}
-              size={44}
-              accessibilityLabel={
-                isSaved ? "Remove from saved" : "Save profile"
-              }
-              onPress={handleToggleSave}
-            />
-          </>
+          <IconButton
+            icon={isSaved ? "bookmark" : "bookmark-outline"}
+            tone="glass"
+            iconColor={colors.primary}
+            size={HEADER_BTN}
+            accessibilityLabel={isSaved ? "Remove from saved" : "Save profile"}
+            onPress={handleToggleSave}
+          />
         ) : null}
       </View>
     </View>
   );
 
+  /* ───── loading state ───── */
   if (profileQuery.isPending) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.background }}>
-        {renderHeader(false)}
+        {renderHeader()}
+        <Skeleton width="100%" height={imageHeight} radius={0} />
         <View
-          style={{ padding: spacing.lg, gap: spacing.md, marginTop: ms(320) }}
+          style={{
+            marginTop: -OVERLAP,
+            borderTopLeftRadius: SHEET_RADIUS,
+            borderTopRightRadius: SHEET_RADIUS,
+            backgroundColor: colors.background,
+            padding: spacing.lg,
+            gap: spacing.md,
+          }}
         >
-          <Skeleton width="64%" height={ms(24)} />
-          <Skeleton width="42%" height={ms(16)} />
-          <Skeleton height={ms(110)} radius={radii.lg} />
-          <Skeleton height={ms(110)} radius={radii.lg} />
+          <Skeleton width="60%" height={ms(26)} />
+          <Skeleton width="40%" height={ms(16)} />
+          <View style={{ flexDirection: "row", gap: spacing.xs }}>
+            <Skeleton width={ms(90)} height={ms(32)} radius={radii.pill} />
+            <Skeleton width={ms(110)} height={ms(32)} radius={radii.pill} />
+            <Skeleton width={ms(80)} height={ms(32)} radius={radii.pill} />
+          </View>
+          <Skeleton height={ms(110)} radius={radii.xl} />
+          <Skeleton height={ms(150)} radius={radii.xl} />
         </View>
       </View>
     );
   }
 
+  /* ───── empty / error state ───── */
   if (!profile) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.background }}>
-        {renderHeader(false)}
+        {renderHeader()}
         <View
           style={{ flex: 1, justifyContent: "center", padding: spacing.lg }}
         >
@@ -434,7 +486,7 @@ export default function MemberProfileScreen() {
     );
   }
 
-  // Apply formatValue to raw strings before joining them
+  /* ───── derived display data ───── */
   const locationText = [profile.city, profile.state, profile.country]
     .map(formatValue)
     .filter(Boolean)
@@ -488,25 +540,34 @@ export default function MemberProfileScreen() {
   ]);
 
   const firstName = name.split(" ")[0] || "Member";
+  const isVerified = profile.kycStatus === "verified";
 
-  // ---- layout numbers ----
-  const imageHeight = ms(380);
-  const AVATAR = ms(84);
-  const OVERLAP = ms(30); // how far the content card rises over the photo
+  const subtitle = [formatValue(profile.occupation), formatValue(profile.city)]
+    .filter(Boolean)
+    .join(" · ");
 
-  // Floating footer. On iOS the home-indicator area is already empty,
-  // so we reuse part of it instead of stacking extra space on top.
-  const ACTION_SIZE = ms(52);
-  const footerBottom =
-    Platform.OS === "ios"
-      ? Math.max(insets.bottom - 12, spacing.md)
-      : Math.max(insets.bottom, spacing.md);
-  const footerHeight = ACTION_SIZE + spacing.sm * 2 + 2; // bar + border
-  const scrollBottomSpace = footerHeight + footerBottom + spacing.lg;
+  // Quick facts: the most useful things, visible without scrolling
+  const facts: Fact[] = (
+    [
+      {
+        icon: "calendar-outline",
+        text: profile.age ? `${profile.age} yrs` : "",
+      },
+      { icon: "resize-outline", text: formatValue(profile.height) },
+      { icon: "heart-outline", text: formatValue(profile.maritalStatus) },
+      { icon: "sparkles-outline", text: formatValue(profile.religion) },
+      { icon: "school-outline", text: formatValue(profile.education) },
+    ] as Fact[]
+  ).filter((f) => f.text.length > 0);
+
+  const languages = (profile.language ?? []).map(formatValue).filter(Boolean);
+  const interests = (profile.interests ?? []).map(formatValue).filter(Boolean);
+
+  const showPhotoBars = photos.length > 1;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      {renderHeader(true)}
+      {renderHeader()}
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -521,15 +582,8 @@ export default function MemberProfileScreen() {
           />
         }
       >
-        {/* ─── CURVED PHOTO GALLERY ─── */}
-        <View
-          style={{
-            position: "relative",
-            borderBottomLeftRadius: 32,
-            borderBottomRightRadius: 32,
-            overflow: "hidden",
-          }}
-        >
+        {/* ─── HERO: photo gallery with name on top of the photo ─── */}
+        <View style={{ height: imageHeight }}>
           <ScrollView
             horizontal
             pagingEnabled
@@ -561,10 +615,25 @@ export default function MemberProfileScreen() {
             ) : null}
           </ScrollView>
 
-          {/* Soft bottom fade (smoother than a flat dark band) */}
+          {/* Top shade so the header buttons stay readable */}
           <LinearGradient
             pointerEvents="none"
-            colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.35)"]}
+            colors={["rgba(0,0,0,0.45)", "rgba(0,0,0,0)"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 0, y: 1 }}
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              height: insets.top + ms(110),
+            }}
+          />
+
+          {/* Bottom shade so the name is readable on any photo */}
+          <LinearGradient
+            pointerEvents="none"
+            colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.72)"]}
             start={{ x: 0, y: 0 }}
             end={{ x: 0, y: 1 }}
             style={{
@@ -572,173 +641,186 @@ export default function MemberProfileScreen() {
               bottom: 0,
               left: 0,
               right: 0,
-              height: ms(110),
+              height: ms(240),
             }}
           />
 
-          {photos.length > 1 ? (
+          {/* Story-style photo progress bars */}
+          {showPhotoBars ? (
             <View
               pointerEvents="none"
               style={{
                 position: "absolute",
-                bottom: OVERLAP + ms(12),
-                left: 0,
-                right: 0,
+                top: insets.top + spacing.xs + HEADER_BTN + ms(10),
+                left: spacing.md,
+                right: spacing.md,
                 flexDirection: "row",
-                justifyContent: "center",
-                gap: 6,
+                gap: 4,
               }}
             >
               {photos.map((_, i) => (
                 <View
                   key={i}
                   style={{
-                    width: i === photoIndex ? 20 : 6,
-                    height: 6,
-                    borderRadius: 3,
+                    flex: 1,
+                    height: 3,
+                    borderRadius: 2,
                     backgroundColor:
-                      i === photoIndex ? "#FFF" : "rgba(255,255,255,0.4)",
+                      i === photoIndex ? "#FFFFFF" : "rgba(255,255,255,0.35)",
                   }}
                 />
               ))}
             </View>
           ) : null}
 
-          {profile.matchPercent !== undefined ? (
-            <View
-              pointerEvents="none"
-              style={{
-                position: "absolute",
-                bottom: OVERLAP + ms(12),
-                right: spacing.lg,
-                backgroundColor: colors.primary,
-                borderRadius: radii.pill,
-                paddingHorizontal: spacing.md,
-                paddingVertical: ms(6),
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 4,
-              }}
-            >
-              <Ionicons name="flame" size={ms(12)} color="#FFF" />
-              <AppText
-                style={{
-                  fontFamily: "Poppins_600SemiBold",
-                  fontSize: ms(11),
-                  lineHeight: ms(16),
-                  color: "#FFF",
-                }}
-              >
-                {profile.matchPercent}% Match
-              </AppText>
-            </View>
-          ) : null}
-        </View>
-
-        {/* ─── OVERLAPPING CONTENT ─── */}
-        <View
-          style={{
-            paddingHorizontal: spacing.lg,
-            marginTop: -OVERLAP,
-            gap: spacing.lg,
-          }}
-        >
-          {/* Identity row.
-              FIX: the name column now starts BELOW the photo edge.
-              Before, the top of the name sat on top of the dark photo,
-              so dark text on a dark photo looked "cut off". */}
+          {/* Name block, sits on the photo */}
           <View
+            pointerEvents="none"
             style={{
-              flexDirection: "row",
-              alignItems: "flex-start",
-              gap: spacing.md,
+              position: "absolute",
+              left: spacing.lg,
+              right: spacing.lg,
+              bottom: OVERLAP + spacing.md,
+              gap: 4,
             }}
           >
-            <View
-              style={{
-                width: AVATAR,
-                height: AVATAR,
-                borderRadius: AVATAR / 2,
-                borderWidth: 3,
-                borderColor: colors.background,
-                backgroundColor: colors.card,
-                overflow: "hidden",
-                shadowColor: "#000",
-                shadowOffset: { width: 0, height: 4 },
-                shadowOpacity: 0.15,
-                shadowRadius: 8,
-                elevation: 5,
-              }}
-            >
-              <Image
-                source={
-                  photos.length > 0
-                    ? { uri: photos[0] }
-                    : profileImageSource(undefined, profile.gender)
-                }
-                style={{ width: "100%", height: "100%" }}
-                contentFit="cover"
-              />
-            </View>
-
-            <View
-              style={{
-                flex: 1,
-                paddingTop: OVERLAP + spacing.xs,
-                gap: 2,
-              }}
-            >
+            {profile.matchPercent !== undefined ? (
               <View
-                style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+                style={{
+                  alignSelf: "flex-start",
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 4,
+                  backgroundColor: colors.primary,
+                  borderRadius: radii.pill,
+                  paddingHorizontal: spacing.sm,
+                  paddingVertical: ms(4),
+                  marginBottom: spacing.xs,
+                }}
               >
+                <Ionicons name="flame" size={ms(12)} color="#FFF" />
                 <AppText
                   style={{
-                    flexShrink: 1,
-                    fontFamily: "Poppins_700Bold",
-                    fontSize: ms(22),
-                    lineHeight: ms(32),
-                    color: colors.text,
+                    fontFamily: "Poppins_600SemiBold",
+                    fontSize: ms(11),
+                    lineHeight: ms(16),
+                    color: "#FFF",
                   }}
-                  numberOfLines={1}
                 >
-                  {name}
+                  {profile.matchPercent}% Match
                 </AppText>
-                {profile.kycStatus === "verified" && (
-                  <Ionicons
-                    name="checkmark-circle"
-                    size={ms(20)}
-                    color={colors.primary}
-                  />
-                )}
               </View>
+            ) : null}
+
+            <View
+              style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
+            >
               <AppText
                 style={{
-                  fontFamily: "Poppins_400Regular",
-                  fontSize: ms(13),
-                  lineHeight: ms(19),
-                  color: colors.textMuted,
+                  flexShrink: 1,
+                  fontFamily: "Poppins_700Bold",
+                  fontSize: ms(26),
+                  lineHeight: ms(36),
+                  color: "#FFFFFF",
+                  textShadowColor: "rgba(0,0,0,0.35)",
+                  textShadowOffset: { width: 0, height: 1 },
+                  textShadowRadius: 4,
                 }}
                 numberOfLines={1}
               >
-                {[formatValue(profile.occupation), formatValue(profile.city)]
-                  .filter(Boolean)
-                  .join(" · ")}
+                {name}
               </AppText>
+              {isVerified ? (
+                <Ionicons
+                  name="checkmark-circle"
+                  size={ms(22)}
+                  color="#FFFFFF"
+                />
+              ) : null}
             </View>
-          </View>
 
-          {profile.about ? (
-            <View style={{ gap: spacing.sm }}>
+            {subtitle ? (
               <AppText
                 style={{
-                  fontFamily: "Poppins_600SemiBold",
-                  fontSize: ms(15),
-                  lineHeight: ms(22),
-                  color: colors.text,
+                  fontFamily: "Poppins_400Regular",
+                  fontSize: ms(14),
+                  lineHeight: ms(20),
+                  color: "rgba(255,255,255,0.9)",
                 }}
+                numberOfLines={1}
               >
-                About {firstName}
+                {subtitle}
               </AppText>
+            ) : null}
+          </View>
+        </View>
+
+        {/* ─── CONTENT SHEET: rises over the photo ─── */}
+        <View
+          style={{
+            marginTop: -OVERLAP,
+            backgroundColor: colors.background,
+            borderTopLeftRadius: SHEET_RADIUS,
+            borderTopRightRadius: SHEET_RADIUS,
+            paddingTop: spacing.lg,
+            paddingHorizontal: spacing.lg,
+            gap: spacing.lg,
+          }}
+        >
+          {/* Quick facts: scrollable chips */}
+          {facts.length > 0 ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: spacing.xs }}
+              style={{ marginHorizontal: -spacing.lg }}
+              contentInset={{ left: spacing.lg, right: spacing.lg }}
+            >
+              <View style={{ width: spacing.lg - spacing.xs }} />
+              {facts.map((f) => (
+                <View
+                  key={f.text}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 6,
+                    backgroundColor: colors.card,
+                    borderWidth: 1,
+                    borderColor: colors.cardBorder,
+                    borderRadius: radii.pill,
+                    paddingHorizontal: spacing.md,
+                    paddingVertical: ms(8),
+                  }}
+                >
+                  <Ionicons
+                    name={f.icon}
+                    size={ms(14)}
+                    color={colors.primary}
+                  />
+                  <AppText
+                    style={{
+                      fontFamily: "Poppins_500Medium",
+                      fontSize: ms(12),
+                      lineHeight: ms(18),
+                      color: colors.text,
+                    }}
+                    numberOfLines={1}
+                  >
+                    {f.text}
+                  </AppText>
+                </View>
+              ))}
+              <View style={{ width: spacing.lg - spacing.xs }} />
+            </ScrollView>
+          ) : null}
+
+          {/* About */}
+          {profile.about ? (
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader
+                title={`About ${firstName}`}
+                icon="chatbox-outline"
+              />
               <View
                 style={{
                   borderRadius: radii.xl,
@@ -751,8 +833,8 @@ export default function MemberProfileScreen() {
                 <AppText
                   style={{
                     fontFamily: "Poppins_400Regular",
-                    fontSize: ms(13),
-                    lineHeight: ms(20),
+                    fontSize: ms(14),
+                    lineHeight: ms(22),
                     color: colors.text,
                   }}
                 >
@@ -763,19 +845,19 @@ export default function MemberProfileScreen() {
           ) : null}
 
           <DetailCard
-            title="Basic Details"
+            title="Basic details"
             icon="person-outline"
             rows={basicRows}
           />
           <DetailCard
-            title="Background & Faith"
-            icon="globe-outline"
-            rows={backgroundRows}
-          />
-          <DetailCard
-            title="Education & Career"
+            title="Education & career"
             icon="briefcase-outline"
             rows={careerRows}
+          />
+          <DetailCard
+            title="Background & faith"
+            icon="globe-outline"
+            rows={backgroundRows}
           />
           <DetailCard title="Family" icon="people-outline" rows={familyRows} />
           <DetailCard
@@ -784,103 +866,22 @@ export default function MemberProfileScreen() {
             rows={lifestyleRows}
           />
 
-          {profile.language?.length ? (
-            <View style={{ gap: spacing.sm }}>
-              <AppText
-                style={{
-                  fontFamily: "Poppins_600SemiBold",
-                  fontSize: ms(15),
-                  lineHeight: ms(22),
-                  color: colors.text,
-                }}
-              >
-                Languages
-              </AppText>
-              <View
-                style={{
-                  flexDirection: "row",
-                  flexWrap: "wrap",
-                  gap: spacing.xs,
-                }}
-              >
-                {profile.language.map((lang) => (
-                  <View
-                    key={lang}
-                    style={{
-                      backgroundColor: isDark
-                        ? colors.surface
-                        : colors.background,
-                      borderWidth: 1,
-                      borderColor: colors.border,
-                      borderRadius: radii.pill,
-                      paddingHorizontal: spacing.md,
-                      paddingVertical: spacing.xs,
-                    }}
-                  >
-                    <AppText
-                      style={{
-                        fontFamily: "Poppins_500Medium",
-                        fontSize: ms(12),
-                        lineHeight: ms(18),
-                        color: colors.text,
-                      }}
-                    >
-                      {formatValue(lang)}
-                    </AppText>
-                  </View>
-                ))}
-              </View>
-            </View>
-          ) : null}
-
-          {profile.interests?.length ? (
-            <View style={{ gap: spacing.sm }}>
-              <AppText
-                style={{
-                  fontFamily: "Poppins_600SemiBold",
-                  fontSize: ms(15),
-                  lineHeight: ms(22),
-                  color: colors.text,
-                }}
-              >
-                Interests
-              </AppText>
-              <View
-                style={{
-                  flexDirection: "row",
-                  flexWrap: "wrap",
-                  gap: spacing.xs,
-                }}
-              >
-                {profile.interests.map((interest) => (
-                  <View
-                    key={interest}
-                    style={{
-                      backgroundColor: colors.primarySoft,
-                      borderRadius: radii.pill,
-                      paddingHorizontal: spacing.md,
-                      paddingVertical: spacing.xs,
-                    }}
-                  >
-                    <AppText
-                      style={{
-                        fontFamily: "Poppins_500Medium",
-                        fontSize: ms(12),
-                        lineHeight: ms(18),
-                        color: colors.primary,
-                      }}
-                    >
-                      {formatValue(interest)}
-                    </AppText>
-                  </View>
-                ))}
-              </View>
-            </View>
-          ) : null}
+          <ChipGroup
+            title="Languages"
+            icon="language-outline"
+            items={languages}
+            tone="outline"
+          />
+          <ChipGroup
+            title="Interests"
+            icon="heart-circle-outline"
+            items={interests}
+            tone="soft"
+          />
         </View>
       </ScrollView>
 
-      {/* ─── FLOATING BOTTOM ACTION BAR ─── */}
+      {/* ─── FLOATING ACTION BAR ─── */}
       <View
         pointerEvents="box-none"
         style={{
@@ -894,12 +895,8 @@ export default function MemberProfileScreen() {
       >
         <View
           style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: spacing.sm,
             backgroundColor: colors.card,
-            paddingHorizontal: spacing.sm,
-            paddingVertical: spacing.sm,
+            padding: spacing.sm,
             borderRadius: radii.pill,
             borderWidth: 1,
             borderColor: colors.border,
@@ -910,107 +907,98 @@ export default function MemberProfileScreen() {
             elevation: 12,
           }}
         >
-          {/* Message button.
-              FIX: static style (the old Pressable style-function was not
-              applied on iOS), icon is white on the primary circle, and it is
-              a fixed-size circle instead of flex:1. */}
-          <TouchableOpacity
-            activeOpacity={0.85}
-            disabled={!canMessage}
-            onPress={() => {
-              if (!profileId) return;
-              router.push({
-                pathname: "/chat/[id]",
-                params: { id: profileId },
-              });
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={
-              canMessage
-                ? `Message ${firstName}`
-                : `Message ${firstName} after you connect`
-            }
-            accessibilityState={{ disabled: !canMessage }}
-            style={{
-              width: ACTION_SIZE,
-              height: ACTION_SIZE,
-              borderRadius: ACTION_SIZE / 2,
-              backgroundColor: canMessage ? colors.primary : colors.border,
-              alignItems: "center",
-              justifyContent: "center",
-              shadowColor: colors.primary,
-              shadowOffset: { width: 0, height: 4 },
-              shadowOpacity: canMessage ? 0.3 : 0,
-              shadowRadius: 8,
-              elevation: 6,
-            }}
-          >
-            <Ionicons
-              name="chatbubble-ellipses"
-              size={ms(24)}
-              color={canMessage ? "#FFFFFF" : colors.textMuted}
-            />
-          </TouchableOpacity>
-
-          {/* Send Interest / Respond Interest */}
-          <View style={{ flex: 1 }}>
-            {hasReceivedInterest && receivedInterestId ? (
-              <View
+          {hasAcceptedInterest ? (
+            // Connected: one clear, wide message button
+            <TouchableOpacity
+              activeOpacity={0.85}
+              disabled={!canMessage}
+              onPress={() => {
+                if (!profileId) return;
+                router.push({
+                  pathname: "/chat/[id]",
+                  params: { id: profileId },
+                });
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={
+                canMessage
+                  ? `Message ${firstName}`
+                  : `Message ${firstName} after you connect`
+              }
+              accessibilityState={{ disabled: !canMessage }}
+              style={{
+                height: ACTION_SIZE,
+                borderRadius: ACTION_SIZE / 2,
+                backgroundColor: canMessage ? colors.primary : colors.border,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: spacing.xs,
+              }}
+            >
+              <Ionicons
+                name="chatbubble-ellipses"
+                size={ms(20)}
+                color={canMessage ? "#FFFFFF" : colors.textMuted}
+              />
+              <AppText
                 style={{
-                  flexDirection: "row",
-                  gap: spacing.sm,
+                  fontFamily: "Poppins_600SemiBold",
+                  fontSize: ms(15),
+                  lineHeight: ms(22),
+                  color: canMessage ? "#FFFFFF" : colors.textMuted,
                 }}
               >
-                <View style={{ flex: 1 }}>
-                  <Button
-                    title="Decline"
-                    variant="danger"
-                    onPress={() =>
-                      handleRespondInterest("reject", receivedInterestId!)
-                    }
-                    disabled={respondInterest.isPending}
-                    loading={respondInterest.isPending}
-                    shape="pill"
-                    fullWidth
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Button
-                    title="Accept"
-                    variant="primary"
-                    onPress={() =>
-                      handleRespondInterest("accept", receivedInterestId!)
-                    }
-                    disabled={respondInterest.isPending}
-                    loading={respondInterest.isPending}
-                    shape="pill"
-                    fullWidth
-                  />
-                </View>
+                Message {firstName}
+              </AppText>
+            </TouchableOpacity>
+          ) : hasReceivedInterest && receivedInterestId ? (
+            // They sent you interest: accept or decline
+            <View style={{ flexDirection: "row", gap: spacing.sm }}>
+              <View style={{ flex: 1 }}>
+                <Button
+                  title="Decline"
+                  variant="outline"
+                  onPress={() =>
+                    handleRespondInterest("reject", receivedInterestId)
+                  }
+                  disabled={respondInterest.isPending}
+                  loading={respondInterest.isPending}
+                  shape="pill"
+                  fullWidth
+                />
               </View>
-            ) : (
-              // {hasAcceptedInterest &&
-              <Button
-                title={
-                  hasAcceptedInterest
-                    ? "Interest Accepted"
-                    : hasSentInterest
-                      ? "Pending"
-                      : sendInterest.isPending
-                        ? "Sending…"
-                        : "Send Interest"
-                }
-                disabled={
-                  hasSentInterest ||
-                  hasAcceptedInterest ||
-                  sendInterest.isPending
-                }
-                loading={sendInterest.isPending}
-                onPress={handleSendInterest}
-                shape="pill"
-              />
-            )}
-          </View>
+              <View style={{ flex: 1 }}>
+                <Button
+                  title="Accept"
+                  variant="primary"
+                  onPress={() =>
+                    handleRespondInterest("accept", receivedInterestId)
+                  }
+                  disabled={respondInterest.isPending}
+                  loading={respondInterest.isPending}
+                  shape="pill"
+                  fullWidth
+                />
+              </View>
+            </View>
+          ) : (
+            // Default: send interest, or show pending
+            <Button
+              title={
+                hasSentInterest
+                  ? "Interest sent · Pending"
+                  : sendInterest.isPending
+                    ? "Sending…"
+                    : `Send interest to ${firstName}`
+              }
+              disabled={hasSentInterest || sendInterest.isPending}
+              loading={sendInterest.isPending}
+              onPress={handleSendInterest}
+              shape="pill"
+              fullWidth
+            />
+          )}
         </View>
       </View>
     </View>

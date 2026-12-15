@@ -216,8 +216,7 @@ function ActivityStrip({
 
 function SectionDivider() {
   const { colors, spacing } = useAppTheme();
-  // FIX: no more `${colors.text}08` hex-alpha strings. They only work when the
-  // colour is a 6-digit hex and silently break for rgb()/named colours.
+
   return (
     <View
       style={{
