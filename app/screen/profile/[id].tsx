@@ -5,6 +5,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Platform,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -40,6 +41,7 @@ import {
 } from "@/utils/haptic";
 import { notify } from "@/utils/notify";
 import { getProfilePhotos } from "@/utils/profile";
+import { PhotoViewer } from "@/components/ui/PhotoViewer";
 import { profileImageSource } from "@/utils/image";
 
 type DetailRow = [string, string];
@@ -258,6 +260,7 @@ export default function MemberProfileScreen() {
 
   const viewLogged = useRef(false);
   const [photoIndex, setPhotoIndex] = useState(0);
+  const [viewerOpen, setViewerOpen] = useState(false);
   const [localSaved, setLocalSaved] = useState<boolean | null>(null);
 
   const isSaved = localSaved ?? Boolean(profile?.isSaved);
@@ -487,7 +490,7 @@ export default function MemberProfileScreen() {
   }
 
   /* ───── derived display data ───── */
-  const locationText = [profile.city, profile.state, profile.country]
+  const locationText = [profile.city, profile.state]
     .map(formatValue)
     .filter(Boolean)
     .join(", ");
@@ -593,18 +596,27 @@ export default function MemberProfileScreen() {
             style={{ height: imageHeight }}
           >
             {photos.map((photo, i) => (
-              <Image
+              <Pressable
                 key={`${photo}-${i}`}
-                source={{ uri: photo }}
-                contentFit="cover"
-                transition={200}
-                cachePolicy="memory-disk"
-                style={{
-                  width,
-                  height: imageHeight,
-                  backgroundColor: colors.skeleton,
+                accessibilityRole="imagebutton"
+                accessibilityLabel="View photo full screen"
+                onPress={() => {
+                  setPhotoIndex(i);
+                  setViewerOpen(true);
                 }}
-              />
+              >
+                <Image
+                  source={{ uri: photo }}
+                  contentFit="cover"
+                  transition={200}
+                  cachePolicy="memory-disk"
+                  style={{
+                    width,
+                    height: imageHeight,
+                    backgroundColor: colors.skeleton,
+                  }}
+                />
+              </Pressable>
             ))}
             {photos.length === 0 ? (
               <Image
@@ -614,6 +626,14 @@ export default function MemberProfileScreen() {
               />
             ) : null}
           </ScrollView>
+
+          <PhotoViewer
+            visible={viewerOpen}
+            photos={photos}
+            initialIndex={photoIndex}
+            gender={profile.gender}
+            onClose={() => setViewerOpen(false)}
+          />
 
           {/* Top shade so the header buttons stay readable */}
           <LinearGradient

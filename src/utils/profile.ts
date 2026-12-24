@@ -16,3 +16,6 @@ export function getProfilePhotos(profile: {
   );
   return Array.from(new Set(list));
 }
+
+/** Most photos a member can add. */
+export const MAX_PHOTOS = 6;

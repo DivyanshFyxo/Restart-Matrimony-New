@@ -76,8 +76,8 @@ export function OtpInput({ value, onChange, length, invalid = false, shakeKey = 
             : isActive
               ? palette.accent
               : char
-                ? (isDark ? '#3B2A44' : '#E2D6F8')
-                : (isDark ? '#3B2A44' : '#EEE8F7');
+                ? (isDark ? '#3D3250' : '#E2D6F8')
+                : (isDark ? '#3D3250' : '#EEE8F7');
           return (
             <View
               key={i}

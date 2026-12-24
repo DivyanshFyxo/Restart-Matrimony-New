@@ -1,3 +1,4 @@
+import { placeName } from '@/utils/place';
 import { extractApiData } from '@/api/client/apiResponse';
 import { apiClient } from '@/api/client/client';
 import { API_ENDPOINTS } from '@/api/client/endpoints';
@@ -112,7 +113,7 @@ function mapRawProfile(
         typeof p.location === 'object' && p.location !== null
             ? (p.location as Record<string, unknown>)
             : undefined;
-    const city = readNonEmptyString(p.city) ?? readNonEmptyString(location?.city);
+    const city = placeName(p.city) ?? placeName(location?.city);
     const profession = readNonEmptyString(p.occupation) ?? readNonEmptyString(p.profession);
 
     const rawMatch =

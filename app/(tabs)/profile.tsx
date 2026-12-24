@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   RefreshControl,
   ScrollView,
@@ -41,6 +41,10 @@ import { useSideNavStore } from "@/store/sideNavStore";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { getDisplayName } from "@/utils/format";
 import { selectionHaptic } from "@/utils/haptic";
+import {
+  computeProfileStrength,
+  type ProfileSectionId,
+} from "@/utils/profileStrength";
 import { getProfilePhotos } from "@/utils/profile";
 import {
   formatBloodGroup,
@@ -70,7 +74,40 @@ const INTEREST_ICONS: Record<string, IconName> = {
   Dancing: "musical-note-outline",
 };
 
+const MONTHS = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
 const DEFAULT_COVER: [string, string] = ["#2E1065", "#7C3AED"];
+
+type UpdateScreen =
+  | "basicInfo"
+  | "LocationInfo"
+  | "physicalInfo"
+  | "ReligionInfo"
+  | "careerLocationInfo"
+  | "FamilyInfo"
+  | "aboutMeinfo"
+  | "lifeStyleInfo"
+  | "intrestInfo"
+  | "gellery";
+
+type DetailSection = {
+  title: string;
+  icon: IconName;
+  /** Update screen its pencil opens. */
+  screen: UpdateScreen;
+  emptyText: string;
+  items: ProfileDetailItem[];
+};
+
+/** "2003-12-19…" -> "19 Dec 2003", without time zone shifts. */
+function formatDob(value?: string): string {
+  const [, year, month, day] = value?.match(/^(\d{4})-(\d{2})-(\d{2})/) ?? [];
+  const name = MONTHS[Number(month) - 1];
+  return name ? `${Number(day)} ${name} ${year}` : (value ?? "");
+}
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
@@ -104,7 +141,10 @@ export default function ProfileScreen() {
     server?.height !== undefined ? String(server.height) : undefined;
   const education = server?.education;
   const about = server?.about ?? server?.bio;
-  const completion = Math.round(server?.profileCompletion ?? 0);
+  // Recalculated from the filled-in fields, so it moves as soon as a step is saved
+  // (the API value only refreshes once the backend re-scores the profile).
+  const strength = useMemo(() => computeProfileStrength(server), [server]);
+  const completion = server ? strength.percent : 0;
   const kycVerified = server?.kycStatus === "verified";
   const maritalStatus = server?.maritalStatus;
   const photos = getProfilePhotos(server ?? {});
@@ -133,7 +173,6 @@ export default function ProfileScreen() {
   // Hide completion card when 90+ AND all required fields are complete
   const shouldShowCompletionCard = server && (completion < 90 || !hasRequiredFields);
 
-  const locationText = [city, state].filter(Boolean).join(", ") || city;
   const weightText =
     server?.weight != null && String(server.weight).trim()
       ? `${server.weight} kg`
@@ -146,114 +185,175 @@ export default function ProfileScreen() {
       ? server.aboutFamily
       : "";
 
-  const detailCandidates = [
-    { icon: "resize-outline", label: "Height", value: heightText ?? "" },
-    { icon: "barbell-outline", label: "Weight", value: weightText },
+  // The same groups, names and icons as the edit forms.
+  const detailSections: DetailSection[] = [
     {
-      icon: "water-outline",
-      label: "Blood group",
-      value: formatBloodGroup(server?.bloodGroup) ?? "",
-    },
-    {
-      icon: "diamond-outline",
-      label: "Marital status",
-      value: humanize(maritalStatus) ?? "",
-    },
-    {
-      icon: "sparkles-outline",
-      label: "Religion",
-      value: server?.religion ?? "",
-    },
-    { icon: "people-outline", label: "Caste", value: server?.caste ?? "" },
-    {
-      icon: "people-circle-outline",
-      label: "Sub caste",
-      value: server?.subCaste ?? "",
-    },
-    { icon: "flower-outline", label: "Gothra", value: server?.gothra ?? "" },
-    {
-      icon: "star-outline",
-      label: "Zodiac",
-      value: server?.zodiac ?? server?.starSign ?? "",
-    },
-    {
-      icon: "language-outline",
-      label: "Mother tongue",
-      value: server?.motherTongue ?? "",
-    },
-    {
-      icon: "school-outline",
-      label: "Highest education",
-      value: education ?? "",
-    },
-    {
-      icon: "library-outline",
-      label: "College",
-      value: server?.college ?? "",
-    },
-    {
-      icon: "business-outline",
-      label: "Employed in",
-      value: formatEmployedIn(server?.employedIn) ?? "",
-    },
-    {
-      icon: "briefcase-outline",
-      label: "Occupation",
-      value: occupation ?? "",
-    },
-    {
-      icon: "business-outline",
-      label: "Organization",
-      value: server?.organization ?? "",
-    },
-    {
-      icon: "cash-outline",
-      label: "Annual income",
-      value:
-        server?.annualIncome !== undefined && server?.annualIncome !== null
-          ? String(server.annualIncome)
-          : "",
-    },
-    { icon: "location-outline", label: "Location", value: locationText ?? "" },
-    {
-      icon: "globe-outline",
-      label: "Country",
-      value: server?.country ?? "",
-    },
-    {
-      icon: "navigate-outline",
-      label: "Native place",
-      value: server?.nativePlace ?? "",
-    },
-    {
-      icon: "home-outline",
-      label: "Family type",
-      value: humanize(server?.familyType) ?? "",
-    },
-    {
-      icon: "layers-outline",
-      label: "Family status",
-      value: humanize(server?.familyStatus) ?? "",
-    },
-    {
+      title: "Basic info",
       icon: "person-outline",
-      label: "Father's name",
-      value: server?.fatherName ?? "",
+      screen: "basicInfo",
+      emptyText: "Add your date of birth and marital status.",
+      items: [
+        {
+          icon: "calendar-outline",
+          label: "Date of birth",
+          value: formatDob(server?.dateOfBirth),
+        },
+        {
+          icon: "diamond-outline",
+          label: "Marital status",
+          value: humanize(maritalStatus) ?? "",
+        },
+        {
+          icon: "person-add-outline",
+          label: "Profile created by",
+          value: humanize(server?.profileCreatedBy) ?? "",
+        },
+      ],
     },
     {
-      icon: "briefcase-outline",
-      label: "Father's occupation",
-      value: server?.occupation ?? "",
+      title: "Location",
+      icon: "location-outline",
+      screen: "LocationInfo",
+      emptyText: "Add your pincode, state and city.",
+      items: [
+        { icon: "business-outline", label: "City", value: city ?? "" },
+        { icon: "map-outline", label: "State", value: state ?? "" },
+        { icon: "pin-outline", label: "Pincode", value: server?.pincode ?? "" },
+        {
+          icon: "home-outline",
+          label: "Native place",
+          value: server?.nativePlace ?? "",
+        },
+      ],
     },
-    { icon: "people-outline", label: "Siblings", value: siblingsText },
     {
-      icon: "document-text-outline",
-      label: "About family",
-      value: aboutFamilyText,
-      wide: true,
+      title: "Physical details",
+      icon: "body-outline",
+      screen: "physicalInfo",
+      emptyText: "Add your height, weight and blood group.",
+      items: [
+        { icon: "resize-outline", label: "Height", value: heightText ?? "" },
+        { icon: "barbell-outline", label: "Weight", value: weightText },
+        {
+          icon: "water-outline",
+          label: "Blood group",
+          value: formatBloodGroup(server?.bloodGroup) ?? "",
+        },
+        {
+          icon: "medkit-outline",
+          label: "Health information",
+          value: server?.healthInfo ?? "",
+        },
+      ],
     },
-  ] satisfies ProfileDetailItem[];
-  const detailItems = detailCandidates.filter((item) => Boolean(item.value));
+    {
+      title: "Religion & community",
+      icon: "sparkles-outline",
+      screen: "ReligionInfo",
+      emptyText: "Add your religion, caste and zodiac sign.",
+      items: [
+        {
+          icon: "sparkles-outline",
+          label: "Religion",
+          value: server?.religion ?? "",
+        },
+        { icon: "people-outline", label: "Caste", value: server?.caste ?? "" },
+        {
+          icon: "people-circle-outline",
+          label: "Sub caste",
+          value: server?.subCaste ?? "",
+        },
+        {
+          icon: "flower-outline",
+          label: "Gothra",
+          value: server?.gothra ?? "",
+        },
+        {
+          icon: "star-outline",
+          label: "Zodiac",
+          value: server?.zodiac ?? server?.starSign ?? "",
+        },
+        {
+          icon: "language-outline",
+          label: "Mother tongue",
+          value: server?.motherTongue ?? "",
+        },
+      ],
+    },
+    {
+      title: "Education & career",
+      icon: "school-outline",
+      screen: "careerLocationInfo",
+      emptyText: "Add what you studied and what you do.",
+      items: [
+        {
+          icon: "school-outline",
+          label: "Highest education",
+          value: education ?? "",
+        },
+        {
+          icon: "library-outline",
+          label: "College",
+          value: server?.college ?? "",
+        },
+        {
+          icon: "business-outline",
+          label: "Employed in",
+          value: formatEmployedIn(server?.employedIn) ?? "",
+        },
+        {
+          icon: "briefcase-outline",
+          label: "Occupation",
+          value: occupation ?? "",
+        },
+        {
+          icon: "business-outline",
+          label: "Organization",
+          value: server?.organization ?? "",
+        },
+        {
+          icon: "cash-outline",
+          label: "Annual income",
+          value: server?.annualIncome != null ? String(server.annualIncome) : "",
+        },
+      ],
+    },
+    {
+      title: "Family",
+      icon: "home-outline",
+      screen: "FamilyInfo",
+      emptyText: "Add your family type, parents and siblings.",
+      items: [
+        {
+          icon: "home-outline",
+          label: "Family type",
+          value: humanize(server?.familyType) ?? "",
+        },
+        {
+          icon: "ribbon-outline",
+          label: "Family status",
+          value: humanize(server?.familyStatus) ?? "",
+        },
+        {
+          icon: "person-outline",
+          label: "Father's name",
+          value: server?.fatherName ?? "",
+        },
+        {
+          icon: "briefcase-outline",
+          label: "Mother's occupation",
+          value: server?.motherOccupation ?? "",
+        },
+        { icon: "people-outline", label: "Siblings", value: siblingsText },
+        {
+          icon: "document-text-outline",
+          label: "About family",
+          value: aboutFamilyText,
+          wide: true,
+        },
+      ],
+    },
+  ];
 
   const lifestyleItems: ProfileLifestyleItem[] = [
     server?.diet
@@ -264,7 +364,7 @@ export default function ProfileScreen() {
           icon: "ban-outline" as IconName,
           label: /^(never|no|none|non)/i.test(server.smoke)
             ? "Non-smoker"
-            : `${server.smoke} smoker`,
+            : `${server.smoke.replace(/ly$/i, "")} smoker`,
         }
       : null,
     server?.drink
@@ -272,7 +372,7 @@ export default function ProfileScreen() {
           icon: "wine-outline" as IconName,
           label: /^(never|no|none|non)/i.test(server.drink)
             ? "Non-drinker"
-            : `${server.drink} drinker`,
+            : `${server.drink.replace(/ly$/i, "")} drinker`,
         }
       : null,
     server?.pets
@@ -310,16 +410,16 @@ export default function ProfileScreen() {
     [router],
   );
 
+  const openSection = useCallback(
+    (section: ProfileSectionId) => {
+      selectionHaptic();
+      router.push(`/edit-profile/${section}`);
+    },
+    [router],
+  );
+
   const openUpdateScreen = useCallback(
-    (
-      screen:
-        | "basicInfo"
-        | "aboutMeinfo"
-        | "profileDetailsInfo"
-        | "lifeStyleInfo"
-        | "intrestInfo"
-        | "gellery",
-    ) => {
+    (screen: UpdateScreen) => {
       selectionHaptic();
       router.push(`/screen/update-profile/${screen}` as never);
     },
@@ -616,8 +716,9 @@ export default function ProfileScreen() {
           {shouldShowCompletionCard && (
             <Reveal index={0}>
               <ProfileCompletionCard
-                value={completion}
-                onPress={() => openEditor()}
+                strength={strength}
+                onOpenSection={openSection}
+                onViewAll={() => openEditor()}
               />
             </Reveal>
           )}
@@ -631,12 +732,17 @@ export default function ProfileScreen() {
             </Reveal>
           )}
 
-          <Reveal index={2}>
-            <ProfileDetailsCard
-              items={detailItems}
-              onEdit={() => openUpdateScreen("profileDetailsInfo")}
-            />
-          </Reveal>
+          {detailSections.map((section) => (
+            <Reveal key={section.title} index={2}>
+              <ProfileDetailsCard
+                title={section.title}
+                icon={section.icon}
+                emptyText={section.emptyText}
+                items={section.items.filter((item) => Boolean(item.value))}
+                onEdit={() => openUpdateScreen(section.screen)}
+              />
+            </Reveal>
+          ))}
 
           <Reveal index={3}>
             <ProfileLifestyleCard

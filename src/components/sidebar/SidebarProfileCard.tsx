@@ -1,121 +1,111 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
 import { View } from "react-native";
 
-import { AppText } from "@/components/ui/AppText";
 import { useMyProfile } from "@/api/profile/hooks/useProfile";
-import { useAuthStore } from "@/store/authStore";
+import { AppText } from "@/components/ui/AppText";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { profileImageSource } from "@/utils/image";
-import { selectionHaptic } from "@/utils/haptic";
 
 import { SidebarPressable } from "./SidebarPressable";
 
 type Props = {
   onPress: () => void;
+  onClose: () => void;
+  topInset: number;
 };
 
-/** Profile card at the top of the drawer: gradient avatar ring, name, username, edit. */
-export function SidebarProfileCard({ onPress }: Props) {
+/** Drawer header in the app's own colours: title, close button and profile link. */
+export function SidebarProfileCard({ onPress, onClose, topInset }: Props) {
   const { colors, spacing, radii, ms } = useAppTheme();
   const { data: profile } = useMyProfile();
-  const email = useAuthStore((state) => state.user?.email);
 
-  const username = email ? `@${email.split("@")[0]}` : "Your Restart profile";
-  const ringSize = ms(64);
-  const ringWidth = 2;
-  const photoSize = ringSize - ringWidth * 2 - 3;
+  const name =
+    [profile?.firstName, profile?.lastName].filter(Boolean).join(" ") ||
+    profile?.fullName ||
+    "Your Profile";
+  const photo = ms(52);
 
   return (
-    <SidebarPressable
-      accessibilityRole="button"
-      accessibilityLabel="View your account"
-      onPress={() => {
-        onPress();
-      }}
+    <View
       style={{
-        flexDirection: "row",
-        alignItems: "center",
+        paddingTop: topInset + spacing.sm,
+        paddingHorizontal: spacing.lg,
         gap: spacing.md,
-        marginHorizontal: spacing.lg,
-        marginTop: spacing.sm,
-        padding: spacing.md,
-        borderRadius: radii.xl,
-        backgroundColor: colors.surface,
-        borderWidth: 1,
-        borderColor: colors.cardBorder,
       }}
-      pressedStyle={{ opacity: 0.8 }}
     >
-      {/* Avatar with gradient ring */}
-      <LinearGradient
-        colors={["#FD595C", "#FF9500"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
+      <View style={{ flexDirection: "row", alignItems: "center" }}>
+        <AppText variant="h3" accessibilityRole="header" style={{ flex: 1 }}>
+          Menu
+        </AppText>
+        <SidebarPressable
+          accessibilityRole="button"
+          accessibilityLabel="Close menu"
+          hitSlop={10}
+          onPress={onClose}
+          style={{
+            width: ms(36),
+            height: ms(36),
+            borderRadius: radii.md,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: colors.cardBorder,
+          }}
+          pressedStyle={{ opacity: 0.6 }}
+        >
+          <Ionicons name="close" size={ms(20)} color={colors.text} />
+        </SidebarPressable>
+      </View>
+
+      <SidebarPressable
+        accessibilityRole="button"
+        accessibilityLabel={`${name}, view profile`}
+        onPress={onPress}
         style={{
-          width: ringSize,
-          height: ringSize,
-          borderRadius: ringSize / 2,
+          flexDirection: "row",
           alignItems: "center",
-          justifyContent: "center",
+          gap: spacing.md,
+          padding: spacing.md,
+          borderRadius: radii.lg,
+          backgroundColor: colors.primarySoft,
         }}
+        pressedStyle={{ opacity: 0.7 }}
       >
         <View
           style={{
-            width: ringSize - ringWidth * 2,
-            height: ringSize - ringWidth * 2,
-            borderRadius: (ringSize - ringWidth * 2) / 2,
+            width: photo,
+            height: photo,
+            borderRadius: photo / 2,
+            borderWidth: 2,
+            borderColor: colors.primary,
+            overflow: "hidden",
             backgroundColor: colors.card,
-            alignItems: "center",
-            justifyContent: "center",
           }}
         >
-          <View
-            style={{
-              width: photoSize,
-              height: photoSize,
-              borderRadius: photoSize / 2,
-              overflow: "hidden",
-              backgroundColor: colors.accentSoft,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Image
-              source={profileImageSource(profile?.profilePhoto)}
-              contentFit="cover"
-              style={{ width: photoSize, height: photoSize }}
-            />
-          </View>
+          <Image
+            source={profileImageSource(profile?.profilePhoto, profile?.gender)}
+            contentFit="cover"
+            style={{ width: "100%", height: "100%" }}
+          />
         </View>
-      </LinearGradient>
 
-      {/* Name + username */}
-      <View style={{ flex: 1, gap: 2 }}>
-        <AppText variant="h3" numberOfLines={1}>
-          {[profile?.firstName, profile?.lastName].filter(Boolean).join(" ") ||
-            "Your Profile"}
-        </AppText>
-        <AppText variant="caption" color="textMuted" numberOfLines={1}>
-          {username}
-        </AppText>
-      </View>
+        <View style={{ flex: 1 }}>
+          <AppText variant="lead" numberOfLines={1}>
+            {name}
+          </AppText>
+          <AppText variant="captionMedium" color="primary">
+            View profile
+          </AppText>
+        </View>
 
-      {/* Edit button */}
-      {/* <View
-        style={{
-          width: ms(36),
-          height: ms(36),
-          borderRadius: ms(18),
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: colors.card,
-          borderWidth: 1,
-          borderColor: colors.cardBorder,
-        }}
-      >
-        <Ionicons name="create-outline" size={ms(18)} color={colors.primary} />
-      </View> */}
-    </SidebarPressable>
+        <Ionicons
+          name="chevron-forward"
+          size={ms(18)}
+          color={colors.primary}
+        />
+      </SidebarPressable>
+    </View>
   );
 }

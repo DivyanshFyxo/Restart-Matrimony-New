@@ -1,4 +1,5 @@
 import type { IconName } from "@/components/ui/IconButton";
+import { placeName } from "@/utils/place";
 
 // ─── Hero sizing (shared by the hero and the screen's scroll logic) ──────────
 
@@ -377,9 +378,8 @@ export function buildProfileView(source: unknown): ProfileView {
   const organization = str(pick(flat, "organization"));
   const income = formatIncome(pick(flat, "annualIncome"));
 
-  const country = str(pick(flat, "country"));
-  const state = str(pick(flat, "state"));
-  const city = str(pick(flat, "city"));
+  const state = placeName(pick(flat, "state"));
+  const city = placeName(pick(flat, "city"));
   const nativePlace = str(pick(flat, "nativePlace"));
   const livesIn = [city, state].filter(Boolean).join(", ") || undefined;
 
@@ -448,7 +448,6 @@ export function buildProfileView(source: unknown): ProfileView {
       editTarget: "careerLocationInfo",
       rows: compact([
         row("location-outline", "Lives in", livesIn),
-        row("globe-outline", "Country", country),
         row("home-outline", "Native place", nativePlace),
       ]),
       notes: [],
@@ -464,7 +463,7 @@ export function buildProfileView(source: unknown): ProfileView {
         row("man-outline", "Father", fatherName),
         row("briefcase-outline", "Father's occupation", fatherOccupation),
         row("woman-outline", "Mother", motherName),
-        row("briefcase-outline", "Father's occupation", motherOccupation),
+        row("briefcase-outline", "Mother's occupation", motherOccupation),
         row(
           "people-outline",
           "Siblings",

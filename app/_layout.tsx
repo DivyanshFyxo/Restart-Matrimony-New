@@ -99,6 +99,7 @@ function RootNavigator() {
             <Stack.Screen name="screen/profile/[id]" options={{ headerShown: false, animation: 'slide_from_right' }} />
             <Stack.Screen name="screen/home/recent-activity" options={{ headerShown: false, animation: 'slide_from_right' }} />
             <Stack.Screen name="screen/update-profile/basicInfo" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="screen/update-profile/LocationInfo" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
             <Stack.Screen name="screen/update-profile/aboutMeinfo" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
             <Stack.Screen name="screen/update-profile/profileDetailsInfo" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
             <Stack.Screen name="screen/update-profile/lifeStyleInfo" options={{ headerShown: false, animation: 'slide_from_bottom' }} />

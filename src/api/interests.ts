@@ -1,6 +1,7 @@
 import { extractApiData } from "@/api/client/apiResponse";
 import { apiClient } from "@/api/client/client";
 import { API_ENDPOINTS } from "@/api/client/endpoints";
+import type { Place } from "@/utils/place";
 
 export type InterestStatus = "pending" | "accepted" | "declined" | "withdrawn";
 
@@ -18,7 +19,7 @@ export interface Interest {
     lastName?: string;
     profilePhoto?: string;
     age?: number;
-    city?: string;
+    city?: Place | null;
   };
   receiver?: {
     id: string;
@@ -27,7 +28,7 @@ export interface Interest {
     lastName?: string;
     profilePhoto?: string;
     age?: number;
-    city?: string;
+    city?: Place | null;
   };
   [key: string]: unknown;
 }

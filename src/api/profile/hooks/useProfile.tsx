@@ -23,6 +23,7 @@ import type {
   ProfilePreferences,
   ProfileSummary,
   RestartMeterScore,
+  UpdatePreferencesPayload,
   UpdateProfilePayload,
 } from "../api/profile.type";
 import { useProfileStore } from "../store/profile.store";
@@ -209,10 +210,30 @@ export function useUpdateProfile() {
 
   return useMutation<MyProfileResponse, Error, UpdateProfilePayload>({
     mutationFn: (payload) => profileFeatureApi.updateMyProfile(payload),
-    onSuccess: (data) => {
-      updateProfile(data);
-      qc.setQueryData(queryKeys.profile.me(), data);
+    onSuccess: (data, payload) => {
+      // The PATCH response can omit fields (photos, completion…): merge it over
+      // the cached profile instead of replacing it.
+      const previous = qc.getQueryData<MyProfileResponse>(queryKeys.profile.me());
+      const defined = Object.fromEntries(
+        Object.entries(data).filter(([, value]) => value !== undefined),
+      ) as MyProfileResponse;
+      const merged = { ...previous, ...defined } as MyProfileResponse;
+      // A new state clears the city and pincode on the server, so an empty
+      // location field here is a real value, not an omitted one.
+      if ("stateId" in payload || "cityId" in payload || "pincodeId" in payload) {
+        merged.state = data.state;
+        merged.stateId = data.stateId;
+        merged.city = data.city;
+        merged.cityId = data.cityId;
+        merged.pincode = data.pincode;
+        merged.pincodeId = data.pincodeId;
+      }
+
+      updateProfile(merged);
+      qc.setQueryData(queryKeys.profile.me(), merged);
       void qc.invalidateQueries({ queryKey: queryKeys.profile.me() });
+      // Home shows profile completion too.
+      void qc.invalidateQueries({ queryKey: queryKeys.home.feed() });
     },
   });
 }
@@ -235,7 +256,7 @@ export function useUploadPhoto() {
 export function useUpdatePreferences() {
   const qc = useQueryClient();
 
-  return useMutation<ProfilePreferences, Error, Partial<ProfilePreferences>>({
+  return useMutation<ProfilePreferences, Error, UpdatePreferencesPayload>({
     mutationFn: (payload) => profileFeatureApi.updatePreferences(payload),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.profile.preferences() });

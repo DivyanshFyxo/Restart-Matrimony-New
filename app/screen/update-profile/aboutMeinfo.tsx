@@ -3,11 +3,11 @@ import { View } from "react-native";
 import { router } from "expo-router";
 
 import { useMyProfile, useUpdateProfile } from "@/api/profile/hooks/useProfile";
+import { UpdateProfileShell } from "@/components/editProfile";
 import { TextArea } from "@/components/ui/TextArea";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { successNotificationHaptic } from "@/utils/haptic";
 import { notify } from "@/utils/notify";
-import { UpdateProfileShell } from "./updateProfileShell";
 
 export default function AboutMeStep() {
   const { spacing } = useAppTheme();

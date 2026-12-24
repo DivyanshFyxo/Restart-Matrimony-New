@@ -3,6 +3,7 @@ import { apiClient } from '@/api/client/client';
 import { API_ENDPOINTS } from '@/api/client/endpoints';
 import type { MatchSuggestion, ProfileSummary } from '@/api/profile/api/profile.type';
 import type { PaginatedResult } from '@/api/types/pagination.types';
+import { placeName } from '@/utils/place';
 import type { PageParams } from './matches.type';
 
 type RawRecord = Record<string, unknown>;
@@ -28,7 +29,8 @@ function profileFrom(value: unknown): ProfileSummary | null {
     id: String(id),
     name,
     ...(typeof raw.age === 'number' ? { age: raw.age } : {}),
-    ...(asString(raw.city) ? { city: asString(raw.city) } : {}),
+    ...(placeName(raw.city) ? { city: placeName(raw.city) } : {}),
+    ...(placeName(raw.state) ? { state: placeName(raw.state) } : {}),
     ...(asString(raw.occupation) ?? asString(raw.profession) ? { occupation: asString(raw.occupation) ?? asString(raw.profession) } : {}),
     ...(photo ? { profilePhoto: photo } : {}),
     ...(asString(raw.bio) ?? asString(raw.aboutMe) ? { bio: asString(raw.bio) ?? asString(raw.aboutMe) } : {}),

@@ -73,7 +73,7 @@ export const SIDEBAR_MENU_GROUPS: SidebarMenuGroup[] = [
         id: "interest",
         label: "Interested Profiles",
         description: "Profiles who've shown interest in you",
-        icon: "heart-outline",
+        icon: "people-outline",
         href: "/screen/interests-profile" as Href,
       },
       // {

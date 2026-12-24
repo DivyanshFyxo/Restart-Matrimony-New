@@ -85,8 +85,8 @@ export function PremiumTabBar({
   emitter,
   navigateToTab,
 }: BottomTabBarProps) {
-  const scheme = useColorScheme();
-  const t = THEME[scheme === "dark" ? "dark" : "light"];
+  const isDark = useColorScheme() === "dark";
+  const t = THEME[isDark ? "dark" : "light"];
 
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -202,7 +202,9 @@ export function PremiumTabBar({
           {
             width: barWidth,
             borderColor:
-              Platform.OS === "ios" ? "rgba(255,255,255,0.35)" : t.border,
+              Platform.OS === "ios" && !isDark
+                ? "rgba(255,255,255,0.35)"
+                : t.border,
             borderWidth:
               Platform.OS === "ios"
                 ? StyleSheet.hairlineWidth * 0.7
@@ -231,7 +233,11 @@ export function PremiumTabBar({
             StyleSheet.absoluteFill,
             {
               backgroundColor:
-                Platform.OS === "ios" ? "rgba(255,255,255,0.12)" : t.overlay,
+                Platform.OS === "ios" && !isDark
+                  ? "rgba(255,255,255,0.12)"
+                  : isDark && Platform.OS === "ios"
+                    ? "rgba(31,24,43,0.6)"
+                    : t.overlay,
             },
           ]}
         />
@@ -242,7 +248,9 @@ export function PremiumTabBar({
             styles.pill,
             {
               backgroundColor:
-                Platform.OS === "ios" ? "rgba(255,255,255,0.9)" : t.pill,
+                Platform.OS === "ios" && !isDark
+                  ? "rgba(255,255,255,0.9)"
+                  : t.pill,
             },
             pillStyle,
           ]}

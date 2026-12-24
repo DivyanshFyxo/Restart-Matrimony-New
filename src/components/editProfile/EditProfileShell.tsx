@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { PressableOpacity } from "@/components/ui/PressableOpacity";
 import {
   ActivityIndicator,
@@ -13,41 +13,40 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { useMyProfile } from "@/api/profile/hooks/useProfile";
 import { AppText } from "@/components/ui/AppText";
 import { IconButton } from "@/components/ui/IconButton";
 import { useAppTheme, useThemedStyles } from "@/theme/useAppTheme";
 import { selectionHaptic } from "@/utils/haptic";
+import {
+  computeProfileStrength,
+  PROFILE_SECTIONS,
+  type ProfileSectionId,
+} from "@/utils/profileStrength";
+
+import { StepRail } from "./StepRail";
 
 type EditProfileShellProps = {
-  stepIndex: number;
-  totalSteps: number;
-  icon?: string;
-  eyebrow?: string;
-  title: string;
-  subtitle: string;
+  section: ProfileSectionId;
   nextLabel: string;
   nextLoading?: boolean;
+  /** Blocks the main button, e.g. until the profile has loaded. */
+  nextDisabled?: boolean;
   /** Shows a "Skip" button next to the main button when provided. */
   onSkip?: () => void;
-  onBack: () => void;
-  /** Called after the user confirms discarding. Defaults to the profile tab. */
-  onCancel?: () => void;
+  /** Called with the tapped step of the rail. */
+  onSelectSection: (section: ProfileSectionId) => void;
   onNext: () => void;
   children: ReactNode;
 };
 
 export function EditProfileShell({
-  stepIndex,
-  totalSteps,
-  icon,
-  eyebrow,
-  title,
-  subtitle,
+  section,
   nextLabel,
   nextLoading = false,
+  nextDisabled = false,
   onSkip,
-  onBack,
-  onCancel,
+  onSelectSection,
   onNext,
   children,
 }: EditProfileShellProps) {
@@ -55,8 +54,12 @@ export function EditProfileShell({
   // Stable Animated.Value via lazy state initializer: reading
   // `useRef(...).current` during render trips the React Compiler.
   const [scale] = useState(() => new Animated.Value(1));
-  const canGoBack = stepIndex > 0;
+  const { data: profile } = useMyProfile();
+  const { sections } = useMemo(() => computeProfileStrength(profile), [profile]);
+  const stepIndex = sections.findIndex((item) => item.id === section);
+  const totalSteps = sections.length;
   const isLastStep = stepIndex + 1 === totalSteps;
+  const { title, description, icon } = PROFILE_SECTIONS[stepIndex]!;
 
   const styles = useThemedStyles((th) => ({
     root: {
@@ -73,6 +76,8 @@ export function EditProfileShell({
       paddingTop: th.spacing.sm,
       paddingBottom: th.spacing.md,
       gap: th.spacing.md,
+      borderBottomWidth: 1,
+      borderBottomColor: th.colors.cardBorder,
       backgroundColor: th.colors.background,
     },
     headerRow: {
@@ -93,52 +98,19 @@ export function EditProfileShell({
       fontWeight: "700",
       letterSpacing: -0.2,
     },
-    headerStepBadge: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 4,
-      paddingHorizontal: th.spacing.sm,
-      paddingVertical: 2,
-      borderRadius: th.radii.pill,
-      backgroundColor: th.colors.primarySoft,
-    },
-    headerStepText: {
-      fontWeight: "600",
-      fontSize: th.ms(11),
-      letterSpacing: 0.3,
-    },
-
-    /* ── Progress ──────────────────────────────────────────────── */
-    progressWrap: {
-      gap: 6,
-    },
-    progressRow: {
-      flexDirection: "row",
-      gap: 6,
-    },
-    segment: {
-      flex: 1,
-      height: th.ms(4),
-      borderRadius: th.radii.pill,
-      overflow: "hidden",
-    },
-
     /* ── Content ───────────────────────────────────────────────── */
     scrollContent: {
       flexGrow: 1,
       paddingHorizontal: th.spacing.lg,
-      paddingTop: th.spacing.xl,
-      paddingBottom: th.spacing.xxl ?? th.spacing.xl,
-    },
-    eyebrow: {
-      letterSpacing: th.ms(1.2),
-      marginBottom: th.spacing.sm,
+      paddingTop: th.spacing.lg,
+      paddingBottom: th.spacing.xxl,
+      backgroundColor: th.colors.surface,
     },
     titleRow: {
       flexDirection: "row",
       alignItems: "center",
       gap: th.spacing.md,
-      marginBottom: th.spacing.sm,
+      marginBottom: th.spacing.lg,
     },
     iconBox: {
       width: th.ms(44),
@@ -148,14 +120,8 @@ export function EditProfileShell({
       justifyContent: "center",
       backgroundColor: th.colors.primarySoft,
     },
-    title: {
-      fontWeight: "800",
-      flexShrink: 1,
-      letterSpacing: -0.4,
-    },
-    subtitle: {
-      lineHeight: th.ms(22),
-      marginBottom: th.spacing.xl,
+    titleTexts: {
+      flex: 1,
     },
 
     /* ── Footer ────────────────────────────────────────────────── */
@@ -216,30 +182,9 @@ export function EditProfileShell({
     },
   }));
 
-  const closeEditor = () => {
-    if (onCancel) {
-      router.replace("/(tabs)/profile");
-      onCancel();
-      return;
-    }
-  };
-
-  const handleCancel = () => {
-    // selectionHaptic();
-    closeEditor();
-    // Alert.alert(
-    //   "Discard changes?",
-    //   "Your changes on this step will not be saved.",
-    //   [
-    //     { text: "Keep editing", style: "cancel" },
-    //     { text: "Discard", style: "destructive", onPress: closeEditor },
-    //   ],
-    // );
-  };
-
-  const handleBack = () => {
-    // selectionHaptic();
-    onBack();
+  const goBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace("/(tabs)/profile");
   };
 
   const animateScale = (to: number) =>
@@ -266,54 +211,29 @@ export function EditProfileShell({
         <View style={styles.header}>
           <View style={styles.headerRow}>
             <View style={styles.headerSide}>
-              {canGoBack ? (
-                <IconButton
-                  icon="arrow-back"
-                  tone="ghost"
-                  size={40}
-                  accessibilityLabel="Go back to previous step"
-                  disabled={nextLoading}
-                  onPress={handleBack}
-                />
-              ) : (
-                <IconButton
-                  icon="arrow-back"
-                  tone="ghost"
-                  size={40}
-                  accessibilityLabel="Go back to profile"
-                  disabled={nextLoading}
-                  onPress={handleCancel}
-                />
-              )}
+              <IconButton
+                icon="arrow-back"
+                tone="ghost"
+                size={40}
+                accessibilityLabel="Go back"
+                disabled={nextLoading}
+                onPress={goBack}
+              />
             </View>
 
             <View style={styles.headerCenter}>
               <AppText
-                variant="h2"
+                variant="h3"
                 align="center"
                 style={styles.headerTitle}
                 accessibilityRole="header"
               >
-                Update profile
+                Edit profile
               </AppText>
 
-              <View style={styles.headerStepBadge}>
-                <View
-                  style={{
-                    width: 5,
-                    height: 5,
-                    borderRadius: 3,
-                    backgroundColor: t.colors.primary,
-                  }}
-                />
-                <AppText
-                  color="primary"
-                  style={styles.headerStepText}
-                  accessibilityLabel={`Step ${stepIndex + 1} of ${totalSteps}`}
-                >
-                  STEP {stepIndex + 1} OF {totalSteps}
-                </AppText>
-              </View>
+              <AppText variant="caption" color="textMuted">
+                Step {stepIndex + 1} of {totalSteps}
+              </AppText>
             </View>
 
             <View style={[styles.headerSide, { alignItems: "flex-end" }]}>
@@ -323,71 +243,22 @@ export function EditProfileShell({
                 size={40}
                 accessibilityLabel="Close profile editing"
                 disabled={nextLoading}
-                onPress={handleCancel}
+                onPress={() => router.dismissTo("/(tabs)/profile")}
               />
             </View>
           </View>
 
-          {/* Segmented progress — completed segments fill instantly,
-              the "current" one animates in via width override */}
-          <View
-            style={styles.progressWrap}
-            accessible
-            accessibilityRole="progressbar"
-            accessibilityLabel="Profile editing progress"
-            accessibilityValue={{
-              min: 1,
-              max: totalSteps,
-              now: stepIndex + 1,
-              text: `Step ${stepIndex + 1} of ${totalSteps}`,
-            }}
-          >
-            <View style={styles.progressRow}>
-              {Array.from({ length: totalSteps }).map((_, index) => {
-                const state =
-                  index < stepIndex
-                    ? "done"
-                    : index === stepIndex
-                      ? "active"
-                      : "idle";
-                return (
-                  <View
-                    key={index}
-                    style={[
-                      styles.segment,
-                      {
-                        backgroundColor:
-                          state === "done"
-                            ? t.colors.primary
-                            : state === "active"
-                              ? t.colors.primary
-                              : t.colors.cardBorder,
-                        opacity:
-                          state === "done" ? 0.55 : state === "active" ? 1 : 1,
-                      },
-                    ]}
-                  >
-                    {/* Subtle shine on the current segment */}
-                    {state === "active" && (
-                      <View
-                        style={{
-                          position: "absolute",
-                          inset: 0,
-                          backgroundColor: "rgba(255,255,255,0.3)",
-                        }}
-                      />
-                    )}
-                  </View>
-                );
-              })}
-            </View>
-          </View>
+          <StepRail
+            sections={sections}
+            current={section}
+            disabled={nextLoading}
+            onSelect={onSelectSection}
+          />
         </View>
 
         {/* ── Content ──────────────────────────────────────────── */}
         <ScrollView
-          key={stepIndex}
-          style={{ flex: 1 }}
+          style={{ flex: 1, backgroundColor: t.colors.surface }}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
@@ -395,35 +266,19 @@ export function EditProfileShell({
             Platform.OS === "ios" ? "interactive" : "on-drag"
           }
         >
-          {eyebrow ? (
-            <AppText variant="overline" color="primary" style={styles.eyebrow}>
-              {eyebrow.toUpperCase()}
-            </AppText>
-          ) : null}
-
           <View style={styles.titleRow}>
-            {icon ? (
-              <View style={styles.iconBox}>
-                <Ionicons
-                  name={icon as never}
-                  size={t.ms(21)}
-                  color={t.colors.primary}
-                />
-              </View>
-            ) : null}
-
-            <AppText
-              variant="h1"
-              style={styles.title}
-              accessibilityRole="header"
-            >
-              {title}
-            </AppText>
+            <View style={styles.iconBox}>
+              <Ionicons name={icon} size={t.ms(21)} color={t.colors.primary} />
+            </View>
+            <View style={styles.titleTexts}>
+              <AppText variant="h2" accessibilityRole="header">
+                {title}
+              </AppText>
+              <AppText variant="caption" color="textMuted">
+                {description}
+              </AppText>
+            </View>
           </View>
-
-          <AppText variant="body" color="textMuted" style={styles.subtitle}>
-            {subtitle}
-          </AppText>
 
           {children}
         </ScrollView>
@@ -470,17 +325,17 @@ export function EditProfileShell({
                       : nextLabel
                 }
                 accessibilityState={{
-                  disabled: nextLoading,
+                  disabled: nextLoading || nextDisabled,
                   busy: nextLoading,
                 }}
-                disabled={nextLoading}
+                disabled={nextLoading || nextDisabled}
                 onPress={handleNext}
                 onPressIn={() => animateScale(0.97)}
                 onPressOut={() => animateScale(1)}
                 style={[
                   styles.actionBase,
                   styles.nextButton,
-                  { opacity: nextLoading ? 0.85 : 1 },
+                  { opacity: nextDisabled ? 0.45 : nextLoading ? 0.85 : 1 },
                 ]}
               >
                 <AppText

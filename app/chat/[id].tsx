@@ -1,5 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useLocalSearchParams } from "expo-router";
+import { PhotoViewer } from "@/components/ui/PhotoViewer";
 import { PressableOpacity } from "@/components/ui/PressableOpacity";
 import { useQuery } from "@tanstack/react-query";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -522,6 +523,7 @@ export default function ChatScreen() {
   const stopTyping = typing.stopTyping;
 
   const [draft, setDraft] = useState("");
+  const [avatarOpen, setAvatarOpen] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [showScrollDown, setShowScrollDown] = useState(false);
   const listRef = useRef<FlatList<ChatRow>>(null);
@@ -820,11 +822,25 @@ export default function ChatScreen() {
                 gap: spacing.sm,
               }}
             >
-              <Avatar
-                name={contact.name}
-                uri={contact.avatarUri}
-                isOnline={Boolean(contact.isOnline)}
-              />
+              <Pressable
+                disabled={!contact.avatarUri}
+                onPress={() => setAvatarOpen(true)}
+                accessibilityRole="imagebutton"
+                accessibilityLabel={`View ${contact.name}'s photo`}
+              >
+                <Avatar
+                  name={contact.name}
+                  uri={contact.avatarUri}
+                  isOnline={Boolean(contact.isOnline)}
+                />
+              </Pressable>
+              {contact.avatarUri ? (
+                <PhotoViewer
+                  visible={avatarOpen}
+                  photos={[contact.avatarUri]}
+                  onClose={() => setAvatarOpen(false)}
+                />
+              ) : null}
               <View style={{ flex: 1, minWidth: 0 }}>
                 <AppText
                   variant="bodyMedium"

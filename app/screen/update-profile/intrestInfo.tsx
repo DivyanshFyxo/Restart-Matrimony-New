@@ -3,11 +3,10 @@ import { View } from "react-native";
 import { router } from "expo-router";
 
 import { useMyProfile, useUpdateProfile } from "@/api/profile/hooks/useProfile";
-import { InterestsInput } from "@/components/editProfile";
+import { InterestsInput, UpdateProfileShell } from "@/components/editProfile";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { successNotificationHaptic } from "@/utils/haptic";
 import { notify } from "@/utils/notify";
-import { UpdateProfileShell } from "./updateProfileShell";
 
 export default function IntrestInfo() {
   const { spacing } = useAppTheme();

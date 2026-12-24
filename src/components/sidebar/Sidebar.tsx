@@ -1,9 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import Constants from "expo-constants";
-import { LinearGradient } from "expo-linear-gradient";
 import { router, usePathname, type Href } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Modal, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
@@ -14,7 +13,6 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
-import { Logo } from "@/components/brand/Logo";
 import { AppText } from "@/components/ui/AppText";
 import { useAuthStore } from "@/store/authStore";
 import { useSideNavStore } from "@/store/sideNavStore";
@@ -24,10 +22,11 @@ import { comingSoon } from "@/utils/notify";
 
 import { SidebarMenuItem } from "./SidebarMenuItem";
 import { SidebarPressable } from "./SidebarPressable";
+import { SidebarAppearance } from "./SidebarAppearance";
 import { SidebarProfileCard } from "./SidebarProfileCard";
 import { SIDEBAR_MENU_GROUPS, type SidebarMenuId } from "./menu";
 
-const DRAWER_WIDTH_RATIO = 1;
+const DRAWER_WIDTH_RATIO = 0.86;
 const OPEN_MS = 260;
 const CLOSE_MS = 200;
 
@@ -50,6 +49,11 @@ export function Sidebar() {
   const open = useSideNavStore((state) => state.open);
   const activeMenuId = useSideNavStore((state) => state.activeMenuId);
   const closeSideNav = useSideNavStore((state) => state.closeSideNav);
+  const closeForNavigation = useSideNavStore(
+    (state) => state.closeForNavigation,
+  );
+  const openSideNav = useSideNavStore((state) => state.openSideNav);
+  const returnPath = useSideNavStore((state) => state.returnPath);
   const setActiveMenu = useSideNavStore((state) => state.setActiveMenu);
   const logout = useAuthStore((state) => state.logout);
 
@@ -60,6 +64,24 @@ export function Sidebar() {
   useEffect(() => {
     if (!pathname.startsWith("/settings/")) setActiveMenu(null);
   }, [pathname, setActiveMenu]);
+
+  // Back from a page opened via the drawer: bring the drawer back instead of
+  // leaving the user on the bare page underneath.
+  const leftOrigin = useRef(false);
+  useEffect(() => {
+    if (!returnPath) {
+      leftOrigin.current = false;
+      return;
+    }
+    if (pathname !== returnPath) {
+      leftOrigin.current = true;
+      return;
+    }
+    if (leftOrigin.current) {
+      leftOrigin.current = false;
+      openSideNav();
+    }
+  }, [pathname, returnPath, openSideNav]);
 
   const drawerWidth =
     DRAWER_WIDTH_RATIO >= 1
@@ -100,7 +122,6 @@ export function Sidebar() {
   const navigate = useCallback(
     (href: Href, menuId?: SidebarMenuId) => {
       selectionHaptic();
-      closeSideNav();
       if (menuId) setActiveMenu(menuId);
 
       // Re-tapping the section you are already in should just close the
@@ -109,16 +130,21 @@ export function Sidebar() {
       const inSection = sections?.some(
         (section) => pathname === section || pathname.startsWith(`${section}/`),
       );
-      if (inSection) return;
 
       // The profile card points at the current tab; don't duplicate it either.
       const target =
         typeof href === "string" ? href.split("?")[0] : href.pathname;
-      if (target === pathname) return;
 
+      if (inSection || target === pathname) {
+        closeSideNav();
+        return;
+      }
+
+      // Remember where we came from so Back reopens the drawer.
+      closeForNavigation(pathname);
       router.push(href);
     },
-    [closeSideNav, pathname, setActiveMenu],
+    [closeForNavigation, closeSideNav, pathname, setActiveMenu],
   );
 
   const handleLogout = useCallback(() => {
@@ -172,8 +198,7 @@ export function Sidebar() {
               top: 0,
               bottom: 0,
               width: drawerWidth,
-              backgroundColor: colors.card,
-              paddingTop: insets.top,
+              backgroundColor: colors.background,
               shadowColor: "#000",
               shadowOpacity: 0.22,
               shadowRadius: 28,
@@ -183,58 +208,18 @@ export function Sidebar() {
             slideStyle,
           ]}
         >
-          {/* Top bar: brand + close */}
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              paddingHorizontal: spacing.lg,
-              paddingVertical: spacing.xs,
-            }}
-          >
-            <View
-              accessibilityRole="image"
-              accessibilityLabel="Restart Matrimony"
-              style={{
-                width: ms(42),
-                height: ms(42),
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Logo size={ms(30)} />
-            </View>
-
-            <SidebarPressable
-              accessibilityRole="button"
-              accessibilityLabel="Close menu"
-              hitSlop={10}
-              onPress={closeSideNav}
-              style={{
-                width: ms(40),
-                height: ms(40),
-                borderRadius: ms(20),
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: colors.surface,
-                borderWidth: 1,
-                borderColor: colors.cardBorder,
-              }}
-              pressedStyle={{ opacity: 0.6 }}
-            >
-              <Ionicons name="close" size={ms(20)} color={colors.text} />
-            </SidebarPressable>
-          </View>
+          {/* Header: title, close and profile */}
+          <SidebarProfileCard
+            topInset={insets.top}
+            onClose={closeSideNav}
+            onPress={() => navigate("/profile")}
+          />
 
           <ScrollView
             style={{ flex: 1 }}
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingBottom: spacing.lg }}
+            contentContainerStyle={{ paddingTop: spacing.md, paddingBottom: spacing.lg }}
           >
-            {/* Profile card */}
-            <SidebarProfileCard onPress={() => navigate("/profile")} />
-
             {/* Premium banner */}
             <SidebarPressable
               accessibilityRole="button"
@@ -245,17 +230,14 @@ export function Sidebar() {
               }}
               style={{
                 marginHorizontal: spacing.lg,
-                marginTop: spacing.md,
-                borderRadius: radii.xl,
+                borderRadius: radii.lg,
                 overflow: "hidden",
               }}
               pressedStyle={{ opacity: 0.9 }}
             >
-              <LinearGradient
-                colors={["#FD595C", "#FF7A59"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
+              <View
                 style={{
+                  backgroundColor: colors.primary,
                   flexDirection: "row",
                   alignItems: "center",
                   gap: spacing.md,
@@ -281,14 +263,14 @@ export function Sidebar() {
 
                 <View style={{ flex: 1, gap: 2 }}>
                   <AppText variant="bodyMedium" style={{ color: "#FFFFFF" }}>
-                    Upgrade Plan Now!
+                    Upgrade your plan
                   </AppText>
                   <AppText
                     variant="caption"
                     style={{ color: "rgba(255,255,255,0.9)" }}
                     numberOfLines={2}
                   >
-                    Get more matches, see who likes you and stand out.
+                    See who likes you and get more matches.
                   </AppText>
                 </View>
 
@@ -297,7 +279,7 @@ export function Sidebar() {
                   size={ms(18)}
                   color="#FFFFFF"
                 />
-              </LinearGradient>
+              </View>
             </SidebarPressable>
 
             {/* Menu groups */}
@@ -308,7 +290,7 @@ export function Sidebar() {
                   color="textMuted"
                   accessibilityRole="header"
                   style={{
-                    paddingHorizontal: spacing.lg + spacing.md,
+                    paddingHorizontal: spacing.lg + spacing.xs,
                     paddingBottom: spacing.xs,
                     textTransform: "uppercase",
                     letterSpacing: 0.8,
@@ -317,7 +299,17 @@ export function Sidebar() {
                   {group.title}
                 </AppText>
 
-                <View style={{ paddingHorizontal: spacing.sm, gap: 2 }}>
+                <View
+                  style={{
+                    marginHorizontal: spacing.lg,
+                    padding: spacing.xs,
+                    gap: 2,
+                    borderRadius: radii.lg,
+                    backgroundColor: colors.card,
+                    borderWidth: 1,
+                    borderColor: colors.cardBorder,
+                  }}
+                >
                   {group.items.map((item) => (
                     <SidebarMenuItem
                       key={item.id}
@@ -329,6 +321,26 @@ export function Sidebar() {
                 </View>
               </View>
             ))}
+
+            {/* Appearance */}
+            <View style={{ marginTop: spacing.lg }}>
+              <AppText
+                variant="caption"
+                color="textMuted"
+                accessibilityRole="header"
+                style={{
+                  paddingHorizontal: spacing.lg + spacing.xs,
+                  paddingBottom: spacing.xs,
+                  textTransform: "uppercase",
+                  letterSpacing: 0.8,
+                }}
+              >
+                Appearance
+              </AppText>
+              <View style={{ marginHorizontal: spacing.lg }}>
+                <SidebarAppearance />
+              </View>
+            </View>
           </ScrollView>
 
           {/* Logout pinned at the bottom */}
@@ -351,21 +363,19 @@ export function Sidebar() {
                 alignItems: "center",
                 justifyContent: "center",
                 gap: spacing.sm,
-                minHeight: ms(50),
-                borderRadius: radii.xl,
-                borderWidth: 1,
-                borderColor: colors.danger + "55",
-                backgroundColor: colors.danger + "0D",
+                minHeight: ms(52),
+                borderRadius: radii.lg,
+                backgroundColor: colors.primarySoft,
               }}
-              pressedStyle={{ backgroundColor: colors.danger + "1F" }}
+              pressedStyle={{ opacity: 0.7 }}
             >
               <Ionicons
                 name="log-out-outline"
                 size={ms(20)}
-                color={colors.danger}
+                color={colors.primary}
               />
-              <AppText variant="bodyMedium" color="danger">
-                Logout
+              <AppText variant="bodyMedium" color="primary">
+                Log out
               </AppText>
             </SidebarPressable>
 

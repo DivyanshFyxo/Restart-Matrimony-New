@@ -15,6 +15,7 @@ import type { IconName } from "@/components/ui/IconButton";
 import { PressableOpacity } from "@/components/ui/PressableOpacity";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { getHeroHeight } from "@/utils/profileView";
+import { PhotoViewer } from "@/components/ui/PhotoViewer";
 import { profileImageSource } from "@/utils/image";
 
 export type ProfileHeroProps = {
@@ -151,6 +152,8 @@ export function ProfileHero({
   const safeIdx = Math.min(activeIdx, Math.max(photos.length - 1, 0));
   const hasPhotos = photos.length > 0;
 
+  const [viewerOpen, setViewerOpen] = useState(false);
+
   const goPrev = () => setActiveIdx((i) => Math.max(0, i - 1));
   const goNext = () => setActiveIdx((i) => Math.min(photos.length - 1, i + 1));
 
@@ -167,6 +170,14 @@ export function ProfileHero({
         contentFit="cover"
         transition={220}
         cachePolicy="memory-disk"
+      />
+
+      <PhotoViewer
+        visible={viewerOpen}
+        photos={photos}
+        initialIndex={safeIdx}
+        gender={gender}
+        onClose={() => setViewerOpen(false)}
       />
 
       {/* Empty cover: keep the add-photo CTA over the default image */}
@@ -240,6 +251,23 @@ export function ProfileHero({
         }}
         pointerEvents="none"
       />
+
+      {/* Centre tap: open the photo full screen */}
+      {hasPhotos && (
+        <TouchableOpacity
+          activeOpacity={1}
+          accessibilityRole="imagebutton"
+          accessibilityLabel="View photo full screen"
+          onPress={() => setViewerOpen(true)}
+          style={{
+            position: "absolute",
+            left: "32%",
+            top: 0,
+            width: "36%",
+            height: "100%",
+          }}
+        />
+      )}
 
       {/* Photo tap zones */}
       {photos.length > 1 && (

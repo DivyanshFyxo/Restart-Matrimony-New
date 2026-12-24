@@ -47,7 +47,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   owner: APP.owner,
   scheme: APP.scheme,
   orientation: "portrait",
-  userInterfaceStyle: "light",
   icon: "./assets/images/icon.png",
 
   ios: {

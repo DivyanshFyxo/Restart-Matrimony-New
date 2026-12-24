@@ -20,6 +20,7 @@ import {
 } from "@/components/messages/message.types";
 import { matchesQuery } from "@/utils/search";
 import { useAppTheme } from "@/theme/useAppTheme";
+import { placeName } from "@/utils/place";
 import { useChatStore } from "@/api/chat/store/chat.store";
 import { useAuthStore } from "@/store/authStore";
 
@@ -185,7 +186,7 @@ export default function MessagesScreen() {
                 : "";
       const subtitle = [
         typeof p.occupation === "string" ? p.occupation : "",
-        typeof p.city === "string" ? p.city : "",
+        placeName(p.city) ?? "",
       ]
         .filter(Boolean)
         .join(" · ");

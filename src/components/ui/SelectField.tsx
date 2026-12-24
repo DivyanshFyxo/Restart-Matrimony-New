@@ -43,7 +43,14 @@ export type SelectFieldProps = {
   disabled?: boolean;
   icon?: string;
   maxSelections?: number;
+  /** Text for a value whose option is not loaded yet (e.g. the name behind an id). */
+  fallbackLabel?: string;
+  /** Hides the clear button when the value can be changed but not removed. */
+  clearable?: boolean;
 };
+
+/** Longer lists get a search box unless the caller decides otherwise. */
+const SEARCH_THRESHOLD = 10;
 
 const SHEET_DURATION = 240;
 const FIELD_DURATION = 160;
@@ -169,7 +176,7 @@ export function SelectField({
   options,
   onChange,
   multiple = false,
-  searchable = false,
+  searchable: searchableProp,
   placeholder = 'Select an option',
   helperText,
   error,
@@ -177,7 +184,10 @@ export function SelectField({
   disabled = false,
   icon,
   maxSelections,
+  fallbackLabel,
+  clearable = true,
 }: SelectFieldProps) {
+  const searchable = searchableProp ?? options.length > SEARCH_THRESHOLD;
   const { colors, spacing, radii, ms } = useAppTheme();
   const field = useFieldColors();
   const insets = useSafeAreaInsets();
@@ -203,8 +213,8 @@ export function SelectField({
   }, [multiple, options, value]);
 
   const labelFor = useCallback(
-    (optionValue: string) => options.find((option) => option.value === optionValue)?.label ?? optionValue,
-    [options],
+    (optionValue: string) => options.find((option) => option.value === optionValue)?.label ?? fallbackLabel ?? optionValue,
+    [fallbackLabel, options],
   );
 
   const filtered = useMemo(() => {
@@ -429,7 +439,7 @@ export function SelectField({
 
           <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>{renderTriggerValue()}</View>
 
-          {hasValue && !disabled ? (
+          {hasValue && !disabled && clearable ? (
             <Pressable
               onPress={clearField}
               hitSlop={10}
@@ -556,7 +566,8 @@ export function SelectField({
               {/* options */}
               <FlatList
                 data={filtered}
-                keyExtractor={(option) => option.value}
+                // A label can repeat across groups (e.g. education fields).
+                keyExtractor={(option, index) => `${option.value}-${index}`}
                 renderItem={renderRow}
                 extraData={current}
                 style={{ flexShrink: 1 }}

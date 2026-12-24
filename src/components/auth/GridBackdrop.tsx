@@ -11,7 +11,7 @@ export function GridBackdrop() {
   const isDark = useColorScheme() === 'dark';
   const cell = Math.round(width * 0.115);
   const offsetY = -cell * 0.35;
-  const stroke = isDark ? '#3B2A44' : '#DCCEF6';
+  const stroke = isDark ? '#3D3250' : '#DCCEF6';
 
   const tiles: { key: string; x: number; y: number; opacity: number }[] = [];
   for (let row = 0; row < ROWS; row += 1) {

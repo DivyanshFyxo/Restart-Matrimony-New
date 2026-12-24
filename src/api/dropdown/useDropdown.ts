@@ -1,7 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import type { ChoiceOption } from '@/schemas/editProfile';
 
-import { fetchDropdownGroup, fetchDropdowns } from './dropdown.api';
+import { fetchDropdownGroup, fetchDropdowns, fetchPincodes, fetchStatesAndCities } from './dropdown.api';
 
 export const dropdownKeys = {
     all: ['dropdowns'] as const,
@@ -51,8 +51,8 @@ export function useDropdowns(keys?: string[]) {
 }
 
 /**
- * Fetch a grouped dropdown (e.g. state -> cities).
- * Returns: { "Goa": [{label:"Panaji", value:"Panaji"}], ... }
+ * Fetch a grouped dropdown (e.g. religion -> castes).
+ * Returns: { "Hindu": [{label:"Brahmin", value:"Brahmin"}], ... }
  */
 export function useDropdownGroup(key: string | undefined): Record<string, ChoiceOption[]> {
     const query = useQuery({
@@ -64,4 +64,30 @@ export function useDropdownGroup(key: string | undefined): Record<string, Choice
     });
 
     return query.data ?? {};
+}
+
+const NO_OPTIONS: ChoiceOption[] = [];
+
+export const statesAndCitiesQuery = queryOptions({
+    queryKey: [...dropdownKeys.all, 'states-and-cities'],
+    queryFn: fetchStatesAndCities,
+    staleTime: 1000 * 60 * 60,
+    retry: 1,
+});
+
+/** About 2 MB, so it is only requested when a pincode is being entered. */
+export const pincodesQuery = queryOptions({
+    queryKey: [...dropdownKeys.all, 'pincodes'],
+    queryFn: fetchPincodes,
+    staleTime: 1000 * 60 * 60,
+    retry: 1,
+});
+
+/** States, and the cities of the chosen state. Every option value is an id. */
+export function useLocationOptions(stateId: string) {
+    const { data } = useQuery(statesAndCitiesQuery);
+    return {
+        states: data?.states ?? NO_OPTIONS,
+        cities: data?.citiesByState[stateId] ?? NO_OPTIONS,
+    };
 }

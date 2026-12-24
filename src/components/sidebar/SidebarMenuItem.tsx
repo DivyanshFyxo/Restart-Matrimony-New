@@ -14,14 +14,15 @@ type Props = {
   onPress: () => void;
 };
 
-/** One row in the drawer: soft icon tile, label, short description, chevron. */
+/** One row in the drawer: soft icon tile, label, badge and chevron. */
 export function SidebarMenuItem({ item, active, onPress }: Props) {
   const { colors, spacing, radii, ms } = useAppTheme();
 
   return (
     <SidebarPressable
       accessibilityRole="button"
-      accessibilityLabel={item.label}
+      accessibilityLabel={item.badge ? `${item.label}, ${item.badge}` : item.label}
+      accessibilityHint={item.description}
       accessibilityState={{ selected: active }}
       onPress={() => {
         selectionHaptic();
@@ -31,10 +32,10 @@ export function SidebarMenuItem({ item, active, onPress }: Props) {
         flexDirection: 'row',
         alignItems: 'center',
         gap: spacing.md,
-        minHeight: ms(60),
+        minHeight: ms(52),
         paddingHorizontal: spacing.md,
         paddingVertical: spacing.sm,
-        borderRadius: radii.lg,
+        borderRadius: radii.md,
         backgroundColor: active ? colors.primary + '14' : 'transparent',
       }}
       pressedStyle={{ backgroundColor: colors.primary + '10' }}
@@ -42,9 +43,9 @@ export function SidebarMenuItem({ item, active, onPress }: Props) {
       {/* Icon tile */}
       <View
         style={{
-          width: ms(40),
-          height: ms(40),
-          borderRadius: ms(14),
+          width: ms(36),
+          height: ms(36),
+          borderRadius: radii.md,
           alignItems: 'center',
           justifyContent: 'center',
           backgroundColor: active ? colors.primary : colors.primarySoft,
@@ -52,13 +53,12 @@ export function SidebarMenuItem({ item, active, onPress }: Props) {
       >
         <Ionicons
           name={item.icon}
-          size={ms(20)}
+          size={ms(18)}
           color={active ? '#FFFFFF' : colors.primary}
         />
       </View>
 
-      {/* Label + description */}
-      <View style={{ flex: 1, gap: 2 }}>
+      <View style={{ flex: 1 }}>
         <AppText
           variant="bodyMedium"
           color={active ? 'primary' : 'text'}
@@ -66,11 +66,6 @@ export function SidebarMenuItem({ item, active, onPress }: Props) {
         >
           {item.label}
         </AppText>
-        {item.description ? (
-          <AppText variant="caption" color="textMuted" numberOfLines={1}>
-            {item.description}
-          </AppText>
-        ) : null}
       </View>
 
       {/* Badge */}

@@ -34,12 +34,12 @@ module.exports = {
         },
         // Dark theme
         night: {
-          DEFAULT: '#1C1C1C',
-          surface: '#231429',
-          elevated: '#2E1D36',
-          border: '#3B2A44',
-          text: '#FFFFFF',
-          muted: '#B3A9BF',
+          DEFAULT: '#130F1A',
+          surface: '#211A2D',
+          elevated: '#2A2139',
+          border: '#3D3250',
+          text: '#F7F3FB',
+          muted: '#B4A9C4',
         },
         danger: '#E5484D',
         navy: '#101828',

@@ -2,6 +2,7 @@ import { extractApiData } from '@/api/client/apiResponse';
 import { apiClient } from '@/api/client/client';
 import { API_ENDPOINTS } from '@/api/client/endpoints';
 import { env } from '@/config/env';
+import { placeId, placeName } from '@/utils/place';
 
 import type {
   InteractionStats,
@@ -12,6 +13,7 @@ import type {
   PaginatedResponse,
   ProfilePreferences,
   ProfileSummary,
+  UpdatePreferencesPayload,
   UpdateProfilePayload,
   UploadPhotoResponse,
 } from './profile.type';
@@ -35,7 +37,8 @@ function toProfileSummary(raw: Record<string, unknown>): ProfileSummary {
           ? raw.starSign
           : undefined,
     ),
-    city: raw.city as string | undefined,
+    city: placeName(raw.city),
+    state: placeName(raw.state),
     occupation: (raw.occupation as string | undefined) ?? (raw.profession as string | undefined),
     profilePhoto: typeof photoRaw === 'string' && photoRaw ? photoRaw : undefined,
     bio: (raw.bio as string | undefined) ?? (raw.aboutMe as string | undefined),
@@ -409,8 +412,12 @@ function normalizeMyProfile(rawValue: unknown): MyProfileResponse {
     annualIncome: formatIncome(incomeRaw),
     annualIncomeAmount: incomeRaw === null ? null : readNumber(incomeRaw),
     nativePlace: firstString(location.nativePlace, raw.nativePlace),
-    city: firstString(location.city, raw.city, card.city),
-    state: firstString(location.state, raw.state, card.state),
+    city: placeName(location.city) ?? placeName(raw.city) ?? placeName(card.city),
+    cityId: placeId(location.city),
+    state: placeName(location.state) ?? placeName(raw.state) ?? placeName(card.state),
+    stateId: placeId(location.state),
+    pincode: firstString(asRecord(location.pincode).pincode),
+    pincodeId: placeId(location.pincode),
     country: firstString(location.country, raw.country, card.country),
     familyType: titleCase(firstString(family.familyType, raw.familyType)),
     familyStatus: firstString(family.familyStatus, raw.familyStatus),
@@ -528,7 +535,7 @@ export const profileFeatureApi = {
     return extractApiData<ProfilePreferences>(response.data);
   },
 
-  async updatePreferences(payload: Partial<ProfilePreferences>): Promise<ProfilePreferences> {
+  async updatePreferences(payload: UpdatePreferencesPayload): Promise<ProfilePreferences> {
     const response = await apiClient.put<unknown>(API_ENDPOINTS.PROFILE.PREFERENCES, payload);
     return extractApiData<ProfilePreferences>(response.data);
   },

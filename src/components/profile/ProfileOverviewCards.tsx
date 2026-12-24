@@ -16,6 +16,9 @@ import { AppText } from "@/components/ui/AppText";
 import type { IconName } from "@/components/ui/IconButton";
 import { useAssessmentProgress } from "@/api/profile/hooks/useProfile";
 import { useAppTheme, useThemedStyles } from "@/theme/useAppTheme";
+import type { ProfileSectionId, ProfileStrength } from "@/utils/profileStrength";
+
+import { StrengthSectionRow } from "./StrengthSectionRow";
 
 /* ────────────────────────────────────────────────────────────────────────────
  * Shared helpers (all animations run on the native thread)
@@ -353,11 +356,15 @@ export const ProfileStatsBar = memo(function ProfileStatsBar({
  * ──────────────────────────────────────────────────────────────────────────── */
 
 type ProfileCompletionCardProps = {
-  /** 0–100 */
-  value: number;
-  onPress: () => void;
-  missing?: string[];
+  strength: ProfileStrength;
+  /** Opens one section in the editor. */
+  onOpenSection: (section: ProfileSectionId) => void;
+  /** Opens the overview of all sections. */
+  onViewAll: () => void;
 };
+
+/** How many unfinished sections the card lists before "View all". */
+const MAX_NEXT_SECTIONS = 2;
 
 function completionStage(value: number) {
   if (value >= 100) {
@@ -388,18 +395,18 @@ function completionStage(value: number) {
   };
 }
 
-/** Completion ring with a nudge to finish the remaining details. */
+/** Completion ring, one bar per section, and the sections to finish next. */
 export const ProfileCompletionCard = memo(function ProfileCompletionCard({
-  value,
-  onPress,
-  missing,
+  strength,
+  onOpenSection,
+  onViewAll,
 }: ProfileCompletionCardProps) {
   const t = useAppTheme();
-  const safeValue = clamp(Math.round(value), 0, 100);
-  const stage = completionStage(safeValue);
-  const done = safeValue >= 100;
-  const hints = (missing ?? []).slice(0, 3);
-  const extra = Math.max((missing?.length ?? 0) - hints.length, 0);
+  const { percent, sections } = strength;
+  const stage = completionStage(percent);
+  const unfinished = sections
+    .filter((section) => !section.complete)
+    .slice(0, MAX_NEXT_SECTIONS);
 
   const styles = useThemedStyles((th) => ({
     shadow: {
@@ -408,13 +415,11 @@ export const ProfileCompletionCard = memo(function ProfileCompletionCard({
       ...th.shadows.sm,
     },
     card: {
+      padding: th.spacing.lg,
       borderRadius: th.radii.xl,
       borderWidth: th.hairline,
       borderColor: th.colors.cardBorder,
-      overflow: "hidden",
     },
-    accent: { height: th.ms(3) },
-    body: { padding: th.spacing.md + 2, gap: th.spacing.md },
     row: { flexDirection: "row", alignItems: "center", gap: th.spacing.md },
     texts: { flex: 1, gap: th.ms(3) },
     titleRow: {
@@ -425,129 +430,104 @@ export const ProfileCompletionCard = memo(function ProfileCompletionCard({
     },
     title: {
       fontFamily: "Poppins_600SemiBold",
-      fontSize: th.fs(14.5),
-      color: th.colors.text,
+      fontSize: th.fs(15),
     },
     pill: {
       borderRadius: th.radii.pill,
       borderWidth: 1,
       paddingHorizontal: th.spacing.sm,
       paddingVertical: 2,
+      backgroundColor: th.colors.surface,
     },
     pillText: { fontFamily: "Poppins_600SemiBold", fontSize: th.fs(10) },
-    hint: {
-      fontFamily: "Poppins_400Regular",
-      fontSize: th.fs(12),
-      lineHeight: Math.round(th.fs(12) * 1.4),
-      color: th.colors.textMuted,
+    bars: {
+      flexDirection: "row",
+      gap: th.spacing.xs,
+      marginTop: th.spacing.lg,
+      marginBottom: th.spacing.xs,
     },
-    go: {
-      width: Math.max(th.ms(34), 34),
-      height: Math.max(th.ms(34), 34),
-      borderRadius: 17,
-      backgroundColor: th.colors.primary + "16",
+    bar: {
+      flex: 1,
+      height: th.ms(5),
+      borderRadius: th.radii.pill,
+      overflow: "hidden",
+      backgroundColor: th.colors.border,
+    },
+    viewAll: {
+      minHeight: 44,
       alignItems: "center",
       justifyContent: "center",
-    },
-    chips: { flexDirection: "row", flexWrap: "wrap", gap: th.spacing.sm },
-    chip: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: th.spacing.xs,
-      backgroundColor: th.colors.surface,
-      borderWidth: th.hairline,
-      borderColor: th.colors.cardBorder,
-      borderRadius: th.radii.pill,
-      paddingHorizontal: th.spacing.md,
-      paddingVertical: th.spacing.xs + 1,
-    },
-    chipText: {
-      fontFamily: "Poppins_500Medium",
-      fontSize: th.fs(11.5),
-      color: th.colors.text,
+      borderTopWidth: th.hairline,
+      borderTopColor: th.colors.cardBorder,
+      marginBottom: -th.spacing.sm,
     },
   }));
 
   return (
     <FadeIn delay={80} style={styles.shadow}>
-      <PressableOpacity
-        onPress={onPress}
-        accessibilityRole="button"
-        pressedOpacity={0.88}
-        style={styles.card}
-        accessibilityLabel={
-          done
-            ? "Profile is 100% complete. Open profile editor."
-            : `Profile ${safeValue}% complete. Complete your profile.`
-        }
-      >
-        <View style={styles.body}>
-          <View style={styles.row}>
-            <ProgressRing
-              value={safeValue}
-              size={t.ms(58)}
-              strokeWidth={t.ms(5)}
-            />
-            <View style={styles.texts}>
-              <View style={styles.titleRow}>
-                <AppText
-                  style={styles.title}
-                  maxFontSizeMultiplier={t.maxFontScale}
-                >
-                  Profile strength
-                </AppText>
-                <View
-                  style={[
-                    styles.pill,
-                    {
-                      backgroundColor: stage.color + "1F",
-                      borderColor: stage.color + "66",
-                    },
-                  ]}
-                >
-                  <AppText style={[styles.pillText, { color: stage.color }]}>
-                    {stage.label}
-                  </AppText>
-                </View>
-              </View>
+      <View style={styles.card}>
+        <View style={styles.row}>
+          <ProgressRing
+            value={percent}
+            size={t.ms(58)}
+            strokeWidth={t.ms(5)}
+          />
+          <View style={styles.texts}>
+            <View style={styles.titleRow}>
               <AppText
-                style={styles.hint}
-                numberOfLines={2}
+                style={styles.title}
                 maxFontSizeMultiplier={t.maxFontScale}
               >
-                {stage.hint}
+                Profile strength
               </AppText>
+              <View style={[styles.pill, { borderColor: stage.color }]}>
+                <AppText style={styles.pillText}>{stage.label}</AppText>
+              </View>
             </View>
-            <View style={styles.go}>
-              <Ionicons
-                name={done ? "checkmark" : "chevron-forward"}
-                size={t.iconSizes.sm}
-                color={done ? LEVEL.high : t.colors.primary}
+            <AppText
+              variant="caption"
+              color="textMuted"
+              maxFontSizeMultiplier={t.maxFontScale}
+            >
+              {stage.hint}
+            </AppText>
+          </View>
+        </View>
+
+        <View style={styles.bars} importantForAccessibility="no-hide-descendants">
+          {sections.map((section) => (
+            <View key={section.id} style={styles.bar}>
+              <View
+                style={{
+                  width: `${section.percent}%`,
+                  height: "100%",
+                  backgroundColor: section.complete
+                    ? t.colors.success
+                    : t.colors.primary,
+                }}
               />
             </View>
-          </View>
-
-          {hints.length > 0 && !done && (
-            <View style={styles.chips}>
-              {hints.map((name) => (
-                <View key={name} style={styles.chip}>
-                  <Ionicons
-                    name="add-circle-outline"
-                    size={t.iconSizes.xs}
-                    color={t.colors.primary}
-                  />
-                  <AppText style={styles.chipText}>{name}</AppText>
-                </View>
-              ))}
-              {extra > 0 && (
-                <View style={styles.chip}>
-                  <AppText style={styles.chipText}>+{extra} more</AppText>
-                </View>
-              )}
-            </View>
-          )}
+          ))}
         </View>
-      </PressableOpacity>
+
+        {unfinished.map((section) => (
+          <StrengthSectionRow
+            key={section.id}
+            section={section}
+            onPress={() => onOpenSection(section.id)}
+          />
+        ))}
+
+        <PressableOpacity
+          onPress={onViewAll}
+          accessibilityRole="button"
+          style={styles.viewAll}
+        >
+          <AppText variant="bodyMedium" color="primary">
+            View all sections
+          </AppText>
+        </PressableOpacity>
+      </View>
     </FadeIn>
   );
 });

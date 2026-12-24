@@ -1,17 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Image } from "expo-image";
 import { useRouter, type Href } from "expo-router";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   Pressable,
-  ScrollView,
   View,
-  useWindowDimensions,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-  type ScrollViewInstance,
 } from "react-native";
 import { PressableOpacity } from "@/components/ui/PressableOpacity";
 
@@ -27,7 +21,7 @@ import { ProfileSection } from "./ProfileSection";
  * ──────────────────────────────────────────────────────────────────────────── */
 
 /** "Edit" link shown in a section header. */
-const EditLink = memo(function EditLink({
+export const EditLink = memo(function EditLink({
   onPress,
   title,
 }: {
@@ -235,8 +229,6 @@ export const ProfileBioCard = memo(function ProfileBioCard({
  * Details
  * ──────────────────────────────────────────────────────────────────────────── */
 
-const DETAILS_TONE = "#0EA5E9";
-
 export type ProfileDetailItem = {
   icon: IconName;
   label: string;
@@ -267,7 +259,7 @@ const DetailCell = memo(function DetailCell({
       width: th.ms(32),
       height: th.ms(32),
       borderRadius: th.radii.sm + 1,
-      backgroundColor: DETAILS_TONE + "14",
+      backgroundColor: th.colors.primarySoft,
       alignItems: "center",
       justifyContent: "center",
     },
@@ -295,7 +287,7 @@ const DetailCell = memo(function DetailCell({
         <Ionicons
           name={item.icon}
           size={t.iconSizes.xs + 2}
-          color={DETAILS_TONE}
+          color={t.colors.primary}
         />
       </View>
       <View style={styles.texts}>
@@ -319,15 +311,23 @@ const DetailCell = memo(function DetailCell({
 });
 
 type ProfileDetailsCardProps = {
+  title: string;
+  icon: IconName;
+  /** Shown when nothing in this section is filled in. */
+  emptyText: string;
   items: ProfileDetailItem[];
   onEdit?: () => void;
 };
 
-/** Two-column grid of the profile facts that matter most to matches. */
+/** One small group of profile facts, in a two-column grid. */
 export const ProfileDetailsCard = memo(function ProfileDetailsCard({
+  title,
+  icon,
+  emptyText,
   items,
   onEdit,
 }: ProfileDetailsCardProps) {
+  const { colors } = useAppTheme();
   // Wide items get their own row; everything else fills a two-column grid.
   const rows: ProfileDetailItem[][] = [];
   for (const item of items) {
@@ -355,24 +355,13 @@ export const ProfileDetailsCard = memo(function ProfileDetailsCard({
 
   return (
     <ProfileSection
-      title="Profile details"
-      icon="id-card-outline"
-      tone={DETAILS_TONE}
-      action={onEdit ? <EditLink onPress={onEdit} /> : undefined}
+      title={title}
+      icon={icon}
+      tone={colors.primary}
+      action={onEdit ? <EditLink onPress={onEdit} title={title} /> : undefined}
     >
       {items.length === 0 ? (
-        <>
-          <AppText style={styles.empty}>
-            Add your details to help matches get to know you.
-          </AppText>
-          {/* {onEdit && (
-            <SoftButton
-              label="Add details"
-              icon="add-circle-outline"
-              onPress={onEdit}
-            />
-          )} */}
-        </>
+        <AppText style={styles.empty}>{emptyText}</AppText>
       ) : (
         <View style={styles.grid}>
           {rows.map((row, index) => (
@@ -551,381 +540,6 @@ export const ProfileInterestsCard = memo(function ProfileInterestsCard({
         })}
       </View>
     </ProfileSection>
-  );
-});
-
-/* ────────────────────────────────────────────────────────────────────────────
- * Photos
- * ──────────────────────────────────────────────────────────────────────────── */
-
-type ProfilePhotosCardProps = {
-  photos: string[];
-  onAdd: () => void;
-};
-
-export const ProfilePhotosCard = memo(function ProfilePhotosCard({
-  photos,
-  onAdd,
-}: ProfilePhotosCardProps) {
-  const t = useAppTheme();
-  const { width: screenWidth } = useWindowDimensions();
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [failedPhotos, setFailedPhotos] = useState<string[]>([]);
-  const carouselRef = useRef<ScrollViewInstance>(null);
-  const activeIndexRef = useRef(0);
-  const cardWidth = screenWidth - t.spacing.lg * 2 - t.spacing.md * 2;
-
-  useEffect(() => {
-    activeIndexRef.current = 0;
-    setActiveIndex(0);
-    setFailedPhotos([]);
-    carouselRef.current?.scrollTo({ x: 0, animated: false });
-  }, [photos.length, cardWidth]);
-
-  useEffect(() => {
-    if (photos.length < 2) return undefined;
-    const timer = setInterval(() => {
-      const next = (activeIndexRef.current + 1) % photos.length;
-      activeIndexRef.current = next;
-      setActiveIndex(next);
-      carouselRef.current?.scrollTo({ x: next * cardWidth, animated: true });
-    }, 4200);
-    return () => clearInterval(timer);
-  }, [photos.length, cardWidth]);
-
-  const onCarouselScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const next = Math.max(
-      0,
-      Math.min(
-        photos.length - 1,
-        Math.round(event.nativeEvent.contentOffset.x / cardWidth),
-      ),
-    );
-    activeIndexRef.current = next;
-    setActiveIndex(next);
-  };
-
-  const styles = useThemedStyles((th) => ({
-    card: {
-      backgroundColor: th.colors.card,
-      borderRadius: th.radii.lg,
-      borderWidth: 1,
-      borderColor: th.colors.cardBorder,
-      padding: th.spacing.md,
-      gap: th.spacing.sm,
-    },
-    header: { flexDirection: "row", alignItems: "center", gap: th.spacing.xs },
-    heading: {
-      flex: 1,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: th.ms(8),
-    },
-    iconBox: {
-      width: th.ms(30),
-      height: th.ms(30),
-      borderRadius: th.ms(10),
-      backgroundColor: th.colors.primary + "18",
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    title: {
-      fontFamily: "Poppins_600SemiBold",
-      fontSize: th.ms(14.5),
-      color: th.colors.text,
-    },
-    countPill: {
-      flexDirection: "row",
-      alignItems: "center",
-      paddingHorizontal: th.spacing.sm,
-      paddingVertical: th.ms(3),
-      borderRadius: th.radii.pill,
-      backgroundColor: th.colors.surface,
-    },
-    addButton: {
-      width: th.minTouchTarget - 8,
-      height: th.minTouchTarget - 8,
-      borderRadius: th.radii.pill,
-      backgroundColor: th.colors.primarySoft,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    emptyBox: {
-      alignItems: "center",
-      justifyContent: "center",
-      minHeight: th.ms(184),
-      paddingHorizontal: th.spacing.lg,
-      borderRadius: th.radii.xl,
-      borderWidth: 1.5,
-      borderStyle: "dashed",
-      borderColor: th.colors.primary + "55",
-      backgroundColor: th.colors.primarySoft,
-      gap: th.spacing.xs,
-    },
-    emptyIcon: {
-      width: th.ms(56),
-      height: th.ms(56),
-      borderRadius: th.ms(28),
-      alignItems: "center",
-      justifyContent: "center",
-      marginBottom: th.spacing.xs,
-    },
-    emptyTitle: {
-      fontFamily: "Poppins_600SemiBold",
-      fontSize: th.fs(14.5),
-      color: th.colors.text,
-    },
-    emptyText: {
-      marginTop: 3,
-      fontFamily: "Poppins_400Regular",
-      fontSize: th.fs(12),
-      lineHeight: Math.round(th.fs(12) * 1.45),
-      color: th.colors.textMuted,
-      textAlign: "center",
-    },
-    emptyBtn: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: th.spacing.xs + 1,
-      marginTop: th.spacing.md,
-      minHeight: th.minTouchTarget - 6,
-      paddingHorizontal: th.spacing.lg + 2,
-      borderRadius: th.radii.pill,
-      backgroundColor: th.colors.primary,
-    },
-    emptyBtnText: {
-      fontFamily: "Poppins_600SemiBold",
-      fontSize: th.fs(12.5),
-      color: th.colors.textInverse,
-    },
-    carousel: {
-      height: th.ms(220),
-      borderRadius: th.radii.lg,
-      overflow: "hidden",
-      backgroundColor: th.colors.skeleton,
-    },
-    photoFrame: {
-      height: "100%",
-      overflow: "hidden",
-      backgroundColor: th.colors.skeleton,
-    },
-    photo: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
-    imageFallback: {
-      position: "absolute",
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      alignItems: "center",
-      justifyContent: "center",
-      gap: th.spacing.xs,
-      backgroundColor: th.colors.skeleton,
-    },
-    photoOverlay: {
-      position: "absolute",
-      left: th.spacing.sm,
-      right: th.spacing.sm,
-      bottom: th.spacing.sm,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-    },
-    photoBadge: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: th.spacing.xxs,
-      paddingHorizontal: th.spacing.sm,
-      paddingVertical: th.ms(4),
-      borderRadius: th.radii.pill,
-      backgroundColor: "rgba(12,8,20,0.64)",
-    },
-    photoBadgeText: {
-      fontFamily: "Poppins_600SemiBold",
-      fontSize: th.fs(10.5),
-      color: "#fff",
-    },
-    counter: {
-      paddingHorizontal: th.spacing.sm,
-      paddingVertical: th.ms(4),
-      borderRadius: th.radii.pill,
-      backgroundColor: "rgba(12,8,20,0.64)",
-      fontFamily: "Poppins_500Medium",
-      fontSize: th.fs(10.5),
-      color: "#fff",
-    },
-    dots: {
-      flexDirection: "row",
-      alignSelf: "center",
-      alignItems: "center",
-      gap: th.spacing.xxs,
-    },
-    dot: {
-      width: th.ms(6),
-      height: th.ms(6),
-      borderRadius: th.ms(3),
-      backgroundColor: th.colors.dotInactive,
-    },
-    activeDot: { width: th.ms(18), backgroundColor: th.colors.primary },
-    emptyContent: {
-      flex: 1,
-      alignItems: "center",
-      justifyContent: "center",
-      padding: th.spacing.lg,
-    },
-  }));
-
-  const header = (
-    <View style={styles.header}>
-      <View style={styles.heading}>
-        <View style={styles.iconBox}>
-          <Ionicons
-            name="images-outline"
-            size={t.ms(15)}
-            color={t.colors.primary}
-          />
-        </View>
-        <AppText accessibilityRole="header" style={styles.title}>
-          Photos
-        </AppText>
-      </View>
-      {photos.length > 0 && (
-        <View style={styles.countPill}>
-          <CountLabel text={`${photos.length}`} />
-        </View>
-      )}
-      <PressableOpacity
-        onPress={onAdd}
-        accessibilityRole="button"
-        accessibilityLabel="Add photos"
-        pressedOpacity={0.7}
-        style={styles.addButton}
-      >
-        <Ionicons name="add" size={t.iconSizes.sm} color={t.colors.primary} />
-      </PressableOpacity>
-    </View>
-  );
-
-  return (
-    <View style={styles.card}>
-      {header}
-      {photos.length === 0 ? (
-        <PressableOpacity
-          onPress={onAdd}
-          accessibilityRole="button"
-          accessibilityLabel="Add your first photo"
-          pressedOpacity={0.8}
-          style={styles.emptyBox}
-        >
-          <View style={styles.emptyContent}>
-            <View
-              style={[styles.emptyIcon, { backgroundColor: t.colors.primary }]}
-            >
-              <Ionicons
-                name="cloud-upload-outline"
-                size={t.iconSizes.md}
-                color="#fff"
-              />
-            </View>
-            <AppText style={styles.emptyTitle}>Show your best self</AppText>
-            <AppText style={styles.emptyText}>
-              Clear, friendly photos help people get to know you.
-            </AppText>
-            <View style={styles.emptyBtn}>
-              <Ionicons
-                name="camera-outline"
-                size={t.iconSizes.xs + 2}
-                color={t.colors.textInverse}
-              />
-              <AppText style={styles.emptyBtnText}>Add photos</AppText>
-            </View>
-          </View>
-        </PressableOpacity>
-      ) : (
-        <>
-          <ScrollView
-            ref={carouselRef}
-            horizontal
-            pagingEnabled
-            snapToInterval={cardWidth}
-            decelerationRate="fast"
-            showsHorizontalScrollIndicator={false}
-            onMomentumScrollEnd={onCarouselScroll}
-            style={styles.carousel}
-          >
-            {photos.map((uri, index) => (
-              <Pressable
-                key={`${uri}-${index}`}
-                onPress={onAdd}
-                accessibilityRole="imagebutton"
-                accessibilityLabel={`Photo ${index + 1} of ${photos.length}. Edit photos.`}
-                style={[styles.photoFrame, { width: cardWidth }]}
-              >
-                {failedPhotos.includes(uri) ? (
-                  <View style={styles.imageFallback}>
-                    <Ionicons
-                      name="image-outline"
-                      size={t.iconSizes.lg}
-                      color={t.colors.textMuted}
-                    />
-                    <AppText style={styles.emptyText}>
-                      Photo could not load
-                    </AppText>
-                  </View>
-                ) : (
-                  <Image
-                    source={{ uri }}
-                    style={styles.photo}
-                    contentFit="cover"
-                    transition={220}
-                    cachePolicy="memory-disk"
-                    onError={() =>
-                      setFailedPhotos((current) =>
-                        current.includes(uri) ? current : [...current, uri],
-                      )
-                    }
-                  />
-                )}
-                <View style={styles.photoOverlay} pointerEvents="none">
-                  {index === 0 ? (
-                    <View style={styles.photoBadge}>
-                      <Ionicons
-                        name="star"
-                        size={t.iconSizes.xs - 2}
-                        color="#FDE047"
-                      />
-                      <AppText style={styles.photoBadgeText}>
-                        Profile photo
-                      </AppText>
-                    </View>
-                  ) : (
-                    <View />
-                  )}
-                  <AppText style={styles.counter}>
-                    {index + 1} / {photos.length}
-                  </AppText>
-                </View>
-              </Pressable>
-            ))}
-          </ScrollView>
-          {photos.length > 1 && (
-            <View
-              style={styles.dots}
-              accessibilityLabel={`Photo ${activeIndex + 1} of ${photos.length}`}
-            >
-              {photos.map((uri, index) => (
-                <View
-                  key={`${uri}-dot-${index}`}
-                  style={[
-                    styles.dot,
-                    index === activeIndex && styles.activeDot,
-                  ]}
-                />
-              ))}
-            </View>
-          )}
-        </>
-      )}
-    </View>
   );
 });
 

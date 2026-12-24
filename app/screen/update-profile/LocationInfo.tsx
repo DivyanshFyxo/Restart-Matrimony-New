@@ -1,11 +1,11 @@
-import { View, Text } from "react-native";
+import { UpdateGroupsScreen } from "@/components/editProfile";
 
-const LocationInfo = () => {
+export default function LocationInfoScreen() {
   return (
-    <View>
-      <Text>LocationInfo</Text>
-    </View>
+    <UpdateGroupsScreen
+      title="Location"
+      subtitle="Where you live and where you are from"
+      groups={["location"]}
+    />
   );
-};
-
-export default LocationInfo;
+}

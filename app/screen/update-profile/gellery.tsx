@@ -5,12 +5,11 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { profileFeatureApi } from "@/api/profile/api/profile.api";
 import { useMyProfile } from "@/api/profile/hooks/useProfile";
-import { PhotosStep } from "@/components/editProfile";
+import { PhotosStep, UpdateProfileShell } from "@/components/editProfile";
 import { queryKeys } from "@/hooks/queries/queryKeys";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { successNotificationHaptic } from "@/utils/haptic";
 import { notify } from "@/utils/notify";
-import { UpdateProfileShell } from "./updateProfileShell";
 
 const isRemote = (uri: string) => /^https?:\/\//i.test(uri);
 

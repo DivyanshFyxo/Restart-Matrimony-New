@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { useProfilePhotos } from "@/hooks/useProfilePhotos";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { selectionHaptic, successNotificationHaptic } from "@/utils/haptic";
+import { MAX_PHOTOS } from "@/utils/profile";
 
 type PhotosStepProps = {
   photos: string[];
@@ -18,7 +19,6 @@ type PhotosStepProps = {
   onProfilePhotoChange: (uri: string) => void;
 };
 
-const MAX_PHOTOS = 6;
 const COLUMNS = 3;
 
 export function PhotosStep({
@@ -416,7 +416,7 @@ export function PhotosStep({
           {canAddMore
             ? `You can add ${remaining} more ${
                 remaining === 1 ? "photo" : "photos"
-              }. Photos are saved on this device.`
+              }. They upload when you save.`
             : `You have reached the ${MAX_PHOTOS} photo limit. Remove one to add another.`}
         </AppText>
       </View>

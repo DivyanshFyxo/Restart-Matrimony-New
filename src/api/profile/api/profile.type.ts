@@ -3,6 +3,8 @@
  *  Mirrors the Restart Matrimony backend API contract.
  * ============================================================ */
 
+import type { Place } from '@/utils/place';
+
 // ─── KYC ──────────────────────────────────────────────────────────────────────
 
 export type KycStatus = 'pending' | 'in_review' | 'verified' | 'rejected';
@@ -57,9 +59,13 @@ export interface MyProfileResponse {
   email?: string;
   privacy?: string;
 
-  // Location
+  // Location: display names, plus the ids that updates are sent with.
   city?: string;
+  cityId?: string;
   state?: string;
+  stateId?: string;
+  pincode?: string;
+  pincodeId?: string;
   country?: string;
 
   // Background
@@ -142,7 +148,16 @@ export interface MyProfileResponse {
 
 // ─── Update profile (PATCH /user/profile) ─────────────────────────────────────
 
-export type UpdateProfilePayload = Partial<Omit<MyProfileResponse, 'id' | 'createdAt' | 'updatedAt' | 'kycStatus' | 'plan' | 'profileCompletion'>>;
+/**
+ * Location is sent as ids only: the API ignores `state` / `city` names.
+ * `pincodeId: null` removes the pincode; leave out ids that did not change.
+ */
+export type UpdateProfilePayload = Partial<
+  Omit<
+    MyProfileResponse,
+    'id' | 'createdAt' | 'updatedAt' | 'kycStatus' | 'plan' | 'profileCompletion' | 'state' | 'city' | 'pincode' | 'pincodeId'
+  >
+> & { pincodeId?: string | null };
 
 // ─── Partner preferences (GET/PUT /user/profile/preferences) ──────────────────
 
@@ -158,9 +173,15 @@ export interface ProfilePreferences {
   income?: string[];
   employedIn?: string[];
   diet?: string[];
-  city?: string;
-  [key: string]: unknown;
+  state?: Place | null;
+  city?: Place | null;
 }
+
+/** `stateId: null` removes the state and city, `cityId: null` only the city. */
+export type UpdatePreferencesPayload = Partial<Omit<ProfilePreferences, 'state' | 'city'>> & {
+  stateId?: string | null;
+  cityId?: string | null;
+};
 
 // ─── Interactions stats (GET /user/interactions/stats) ────────────────────────
 
@@ -193,6 +214,7 @@ export interface ProfileSummary {
   gender?: string;
   zodiac?: string;
   city?: string;
+  state?: string;
   occupation?: string;
   profilePhoto?: string;
   bio?: string;

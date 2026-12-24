@@ -21,9 +21,10 @@ export {
   ProfileDetailsCard,
   ProfileLifestyleCard,
   ProfileInterestsCard,
-  ProfilePhotosCard,
   ProfileAccountCard,
   type ProfileDetailItem,
   type ProfileLifestyleItem,
   type ProfileInterestItem,
 } from './ProfileDetailCards';
+export { ProfilePhotosCard } from "./ProfilePhotosCard";
+export { StrengthSectionRow } from "./StrengthSectionRow";

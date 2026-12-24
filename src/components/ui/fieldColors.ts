@@ -8,10 +8,10 @@ export const DANGER = '#E5484D';
 export function useFieldColors() {
   const isDark = useColorScheme() === 'dark';
   return {
-    idle: isDark ? '#3B2A44' : '#EEE8F7',
+    idle: isDark ? '#3D3250' : '#EEE8F7',
     focus: palette.accent,
     error: DANGER,
     background: isDark ? palette.deepPurple : palette.white,
-    disabledBackground: isDark ? '#2A1C30' : '#F4F1F8',
+    disabledBackground: isDark ? '#1A1523' : '#F4F1F8',
   };
 }

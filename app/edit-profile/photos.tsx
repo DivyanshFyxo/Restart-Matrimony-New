@@ -10,6 +10,7 @@ import { queryKeys } from '@/hooks/queries/queryKeys';
 import { useAppTheme } from '@/theme/useAppTheme';
 import { successNotificationHaptic } from '@/utils/haptic';
 import { notify } from '@/utils/notify';
+import type { ProfileSectionId } from '@/utils/profileStrength';
 
 const isRemote = (uri: string) => /^https?:\/\//i.test(uri);
 
@@ -55,7 +56,8 @@ export default function PhotosStepScreen() {
     setProfilePhoto(next);
   }, []);
 
-  const handleSave = async () => {
+  /** Saves, then opens `target` or returns to the profile. */
+  const handleSave = async (target?: ProfileSectionId) => {
     setSaving(true);
     try {
       const pending = photos.filter((uri) => uri && !isRemote(uri));
@@ -93,7 +95,8 @@ export default function PhotosStepScreen() {
 
       await queryClient.invalidateQueries({ queryKey: queryKeys.profile.me() });
       successNotificationHaptic();
-      router.replace('/(tabs)/profile');
+      if (target) router.replace(`/edit-profile/${target}`);
+      else router.dismissTo('/(tabs)/profile');
     } catch (error) {
       notify('Could not save photos', error instanceof Error ? error.message : 'Please try again.');
     } finally {
@@ -103,15 +106,14 @@ export default function PhotosStepScreen() {
 
   return (
     <EditProfileShell
-      stepIndex={4}
-      totalSteps={5}
-      icon="images-outline"
-      title="Photos"
-      subtitle="Your profile photo and gallery."
+      section="photos"
       nextLabel="Save Profile"
       nextLoading={saving}
-      onBack={() => router.back()}
-      onCancel={() => router.back()}
+      onSelectSection={(target) => {
+        // Keep photo changes when jumping between steps.
+        if (changedByUserRef.current) void handleSave(target);
+        else router.replace(`/edit-profile/${target}`);
+      }}
       onNext={() => void handleSave()}
     >
       <View style={{ gap: spacing.xl }}>
