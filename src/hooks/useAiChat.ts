@@ -17,6 +17,11 @@ export interface AiChatMessage {
   text: string;
 }
 
+/** The last answer or skip that did not reach the server. */
+export type FailedSend =
+  | { kind: 'answer'; value: string; label?: string }
+  | { kind: 'skip' };
+
 interface UseAiChatReturn {
   messages: AiChatMessage[];
   listRef: React.RefObject<FlatList<AiChatMessage> | null>;
@@ -26,9 +31,13 @@ interface UseAiChatReturn {
   isComplete: boolean;
   isTyping: boolean;
   isBusy: boolean;
+  /** Set when sending failed; the question is back and can be answered again. */
+  failedSend: FailedSend | null;
   startSession: (language?: AiLanguage) => Promise<void>;
-  submitAnswer: (value: string, label?: string) => Promise<void>;
+  /** Resolves to false when the answer could not be sent. */
+  submitAnswer: (value: string, label?: string) => Promise<boolean>;
   skipQuestion: () => Promise<void>;
+  retryFailedSend: () => Promise<boolean>;
 }
 
 function makeId() {
@@ -45,6 +54,7 @@ export function useAiChat(): UseAiChatReturn {
   const [isComplete, setIsComplete] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
+  const [failedSend, setFailedSend] = useState<FailedSend | null>(null);
 
   // Refs so async callbacks never read stale state
   const sessionIdRef = useRef<string | null>(null);
@@ -53,8 +63,10 @@ export function useAiChat(): UseAiChatReturn {
   const hasStartedRef = useRef(false);
 
   const addMsg = useCallback((role: AiMessageRole, text: string) => {
-    setMessages((prev) => [...prev, { id: makeId(), role, text }]);
+    const id = makeId();
+    setMessages((prev) => [...prev, { id, role, text }]);
     setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 100);
+    return id;
   }, []);
 
   const handleNextResponse = useCallback(
@@ -91,17 +103,22 @@ export function useAiChat(): UseAiChatReturn {
 
       setIsTyping(true);
       try {
-        const hello = await aiChatApi.hello(language);
-        setSessionId(hello.sessionId);
-        sessionIdRef.current = hello.sessionId;
-        setIsTyping(false);
-        addMsg('ai', hello.message);
+        // On a retry the greeting may already have arrived; don't repeat it.
+        let sid = sessionIdRef.current;
+        if (!sid) {
+          const hello = await aiChatApi.hello(language);
+          sid = hello.sessionId;
+          setSessionId(sid);
+          sessionIdRef.current = sid;
+          setIsTyping(false);
+          addMsg('ai', hello.message);
 
-        // Brief pause before first question feels natural
-        await new Promise<void>((resolve) => setTimeout(resolve, 1200));
+          // Brief pause before first question feels natural
+          await new Promise<void>((resolve) => setTimeout(resolve, 1200));
+          setIsTyping(true);
+        }
 
-        setIsTyping(true);
-        const next = await aiChatApi.nextQuestion(hello.sessionId, language);
+        const next = await aiChatApi.nextQuestion(sid, language);
         setIsTyping(false);
         handleNextResponse(next);
       } catch (err) {
@@ -113,27 +130,42 @@ export function useAiChat(): UseAiChatReturn {
     [addMsg, handleNextResponse],
   );
 
-  const submitAnswer = useCallback(
-    async (value: string, label?: string) => {
+  /** Sends an answer or skip. On failure the chat goes back to the question. */
+  const send = useCallback(
+    async (action: FailedSend): Promise<boolean> => {
       const sid = sessionIdRef.current;
       const question = currentQuestionRef.current;
-      if (!sid || !question || isBusy) return;
+      if (!sid || !question || isBusy) return false;
 
       setIsBusy(true);
-      addMsg('user', label ?? value);
+      setFailedSend(null);
+      const messageId =
+        action.kind === 'answer'
+          ? addMsg('user', action.label ?? action.value)
+          : addMsg('system', 'Question skipped');
       setCurrentQuestion(null);
       currentQuestionRef.current = null;
 
       setIsTyping(true);
       try {
-        const next = await aiChatApi.nextQuestion(sid, 'english', {
-          questionKey: question.key,
-          value,
-        });
+        const next =
+          action.kind === 'answer'
+            ? await aiChatApi.nextQuestion(sid, 'english', {
+                questionKey: question.key,
+                value: action.value,
+              })
+            : await aiChatApi.skipQuestion(sid, question.key, 'english');
         setIsTyping(false);
         handleNextResponse(next);
+        return true;
       } catch {
+        // Take back the unsent message so the chat only shows what was saved.
+        setMessages((prev) => prev.filter((msg) => msg.id !== messageId));
+        currentQuestionRef.current = question;
+        setCurrentQuestion(question);
+        setFailedSend(action);
         setIsTyping(false);
+        return false;
       } finally {
         setIsBusy(false);
       }
@@ -141,27 +173,19 @@ export function useAiChat(): UseAiChatReturn {
     [addMsg, handleNextResponse, isBusy],
   );
 
+  const submitAnswer = useCallback(
+    (value: string, label?: string) => send({ kind: 'answer', value, label }),
+    [send],
+  );
+
   const skipQuestion = useCallback(async () => {
-    const sid = sessionIdRef.current;
-    const question = currentQuestionRef.current;
-    if (!sid || !question || isBusy) return;
+    await send({ kind: 'skip' });
+  }, [send]);
 
-    setIsBusy(true);
-    addMsg('system', 'Question skipped');
-    setCurrentQuestion(null);
-    currentQuestionRef.current = null;
-
-    setIsTyping(true);
-    try {
-      const next = await aiChatApi.skipQuestion(sid, question.key, 'english');
-      setIsTyping(false);
-      handleNextResponse(next);
-    } catch {
-      setIsTyping(false);
-    } finally {
-      setIsBusy(false);
-    }
-  }, [addMsg, handleNextResponse, isBusy]);
+  const retryFailedSend = useCallback(
+    async () => (failedSend ? send(failedSend) : false),
+    [failedSend, send],
+  );
 
   return {
     messages,
@@ -172,8 +196,10 @@ export function useAiChat(): UseAiChatReturn {
     isComplete,
     isTyping,
     isBusy,
+    failedSend,
     startSession,
     submitAnswer,
     skipQuestion,
+    retryFailedSend,
   };
 }

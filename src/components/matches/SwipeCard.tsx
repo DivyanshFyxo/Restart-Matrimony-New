@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { useCallback, useEffect, useRef } from "react";
+import { type ComponentProps, useCallback, useEffect, useRef } from "react";
 import { StyleSheet, View, useWindowDimensions } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
@@ -19,8 +19,8 @@ import type { MatchProfile } from "@/components/matches/match.types";
 import { AppText } from "@/components/ui/AppText";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { profileImageSource } from "@/utils/image";
-import { LikeIcon, DislikeIcon } from "@assets/index";
-import { VerifiedIcon } from "./icons";
+import { lightImpactHaptic } from "@/utils/haptic";
+import { MatchRing } from "./MatchRing";
 
 export type SwipeDirection = "left" | "right";
 
@@ -32,7 +32,13 @@ export type SwipeRequest = {
 
 const SWIPE_THRESHOLD = 100;
 const VELOCITY_THRESHOLD = 800;
+const MAX_INTERESTS = 3;
 const RETURN_SPRING = { damping: 20, stiffness: 260, mass: 0.7 } as const;
+
+/** How far each waiting card peeks out above the one in front of it. */
+export const CARD_PEEK = 10;
+
+type IconName = ComponentProps<typeof Ionicons>["name"];
 
 type SwipeCardProps = {
   profile: MatchProfile;
@@ -44,6 +50,116 @@ type SwipeCardProps = {
   onProfilePress: () => void;
 };
 
+/**
+ * A button that sits inside the draggable card. It uses its own tap gesture so
+ * pressing it never also triggers the card's "open profile" tap underneath.
+ */
+function CardAction({
+  label,
+  icon,
+  size,
+  iconSize,
+  background,
+  foreground,
+  text,
+  onPress,
+}: {
+  label: string;
+  icon: IconName;
+  size: number;
+  iconSize: number;
+  background: string;
+  foreground: string;
+  /** Turns the circle into a pill that fills the free width. */
+  text?: string;
+  onPress: () => void;
+}) {
+  const { ms } = useAppTheme();
+  const pressed = useSharedValue(0);
+
+  const press = useCallback(() => {
+    lightImpactHaptic();
+    onPress();
+  }, [onPress]);
+
+  const tap = Gesture.Tap()
+    .maxDuration(600)
+    .onBegin(() => {
+      pressed.set(withTiming(1, { duration: 80 }));
+    })
+    .onEnd(() => {
+      runOnJS(press)();
+    })
+    .onFinalize(() => {
+      pressed.set(withTiming(0, { duration: 160 }));
+    });
+
+  const pressStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: 1 - pressed.get() * 0.08 }],
+  }));
+
+  return (
+    <GestureDetector gesture={tap}>
+      <Animated.View
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityActions={[{ name: "activate" }]}
+        onAccessibilityAction={press}
+        onAccessibilityTap={press}
+        style={[
+          {
+            height: size,
+            borderRadius: size / 2,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: ms(6),
+            backgroundColor: background,
+          },
+          text ? { flex: 1 } : { width: size },
+          pressStyle,
+        ]}
+      >
+        {text ? (
+          <AppText
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.2}
+            style={{
+              fontFamily: "Poppins_600SemiBold",
+              fontSize: ms(14),
+              color: foreground,
+            }}
+          >
+            {text}
+          </AppText>
+        ) : null}
+        <Ionicons name={icon} size={iconSize} color={foreground} />
+      </Animated.View>
+    </GestureDetector>
+  );
+}
+
+function DetailRow({ icon, text }: { icon: IconName; text: string }) {
+  const { ms } = useAppTheme();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: ms(7) }}>
+      <Ionicons name={icon} size={ms(15)} color="rgba(255,255,255,0.8)" />
+      <AppText
+        numberOfLines={1}
+        style={{
+          flexShrink: 1,
+          fontFamily: "Poppins_500Medium",
+          fontSize: ms(14),
+          color: "#FFFFFF",
+        }}
+      >
+        {text}
+      </AppText>
+    </View>
+  );
+}
+
 /** One draggable profile card. Swipe right to like, left to pass. */
 export function SwipeCard({
   profile,
@@ -54,7 +170,7 @@ export function SwipeCard({
   onSwiped,
   onProfilePress,
 }: SwipeCardProps) {
-  const { colors, spacing, radii, ms } = useAppTheme();
+  const { colors, spacing, radii, ms, isDark } = useAppTheme();
   const { width: screenWidth } = useWindowDimensions();
   const translateX = useSharedValue(0);
   const translateY = useSharedValue(0);
@@ -85,7 +201,26 @@ export function SwipeCard({
     animateOut(request.direction);
   }, [animateOut, isTop, profile.id, request]);
 
+  // Waiting cards glide forward as the one in front leaves.
+  const stack = useSharedValue(depth);
+  useEffect(() => {
+    stack.set(withSpring(depth, { damping: 22, stiffness: 220 }));
+  }, [depth, stack]);
+
+  const stackStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: -stack.get() * CARD_PEEK },
+      { scale: 1 - stack.get() * 0.06 },
+    ],
+  }));
+
+  // A shade, not transparency: see-through cards would show each other's text.
+  const shadeStyle = useAnimatedStyle(() => ({
+    opacity: Math.min(0.7, Math.max(0, stack.get() * 0.35)),
+  }));
+
   const panGesture = Gesture.Pan()
+    .enabled(isTop)
     .activeOffsetX([-8, 8])
     .failOffsetY([-90, 90])
     .onUpdate((event) => {
@@ -127,317 +262,365 @@ export function SwipeCard({
     ],
   }));
 
-  const likeOpacity = useAnimatedStyle(() => ({
-    opacity: interpolate(
+  const likeStampStyle = useAnimatedStyle(() => {
+    const amount = interpolate(
       translateX.get(),
-      [24, 96],
+      [20, SWIPE_THRESHOLD],
       [0, 1],
       Extrapolation.CLAMP,
-    ),
-  }));
+    );
+    return { opacity: amount, transform: [{ scale: 0.6 + amount * 0.4 }] };
+  });
 
-  const nopeOpacity = useAnimatedStyle(() => ({
+  const passStampStyle = useAnimatedStyle(() => {
+    const amount = interpolate(
+      translateX.get(),
+      [-SWIPE_THRESHOLD, -20],
+      [1, 0],
+      Extrapolation.CLAMP,
+    );
+    return { opacity: amount, transform: [{ scale: 0.6 + amount * 0.4 }] };
+  });
+
+  const likeTintStyle = useAnimatedStyle(() => ({
     opacity: interpolate(
       translateX.get(),
-      [-96, -24],
-      [1, 0],
+      [0, SWIPE_THRESHOLD * 1.5],
+      [0, 0.45],
       Extrapolation.CLAMP,
     ),
   }));
 
-  const backgroundStyle = {
-    opacity: 1 - depth * 0.12,
-    transform: [{ scale: 1 - depth * 0.045 }, { translateY: depth * ms(12) }],
-  };
+  const passTintStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(
+      translateX.get(),
+      [-SWIPE_THRESHOLD * 1.5, 0],
+      [0.55, 0],
+      Extrapolation.CLAMP,
+    ),
+  }));
+
+  const location = [
+    profile.city,
+    profile.distanceKm > 0 ? `${profile.distanceKm} km away` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const extraInterests = profile.interests.length - MAX_INTERESTS;
+  const stampSize = ms(92);
 
   return (
-    <GestureDetector gesture={combinedGesture}>
-      <Animated.View
-        style={[
-          styles.card,
-          {
-            backgroundColor: colors.card,
-            borderColor: colors.cardBorder,
-            borderRadius: radii.xxl,
-            shadowColor: colors.shadow,
-            zIndex: 10 - depth,
-          },
-          depth === 0 ? cardStyle : backgroundStyle,
-        ]}
-      >
-        <View style={[styles.clip, { borderRadius: radii.xxl }]}>
-          {/* Photo */}
-          <Image
-            source={profileImageSource(profile.photo, profile.gender)}
-            contentFit="cover"
-            transition={220}
-            pointerEvents="none"
-            style={StyleSheet.absoluteFill}
-          />
-          <LinearGradient
-            colors={["transparent", "rgba(0,0,0,0.35)", "rgba(0,0,0,0.85)"]}
-            locations={[0, 0.55, 1]}
-            style={StyleSheet.absoluteFill}
-          />
+    <Animated.View
+      pointerEvents={isTop ? "auto" : "none"}
+      accessibilityElementsHidden={!isTop}
+      importantForAccessibility={isTop ? "auto" : "no-hide-descendants"}
+      style={[styles.stackSlot, { zIndex: 10 - depth }, stackStyle]}
+    >
+      <GestureDetector gesture={combinedGesture}>
+        <Animated.View
+          style={[
+            styles.card,
+            {
+              backgroundColor: colors.card,
+              borderRadius: radii.xxl,
+              shadowOpacity: isDark ? 0.45 : 0.18,
+            },
+            cardStyle,
+          ]}
+        >
+          <View style={[styles.clip, { borderRadius: radii.xxl }]}>
+            {/* Photo: anchored high so tall crops keep the face */}
+            <Image
+              source={profileImageSource(profile.photo, profile.gender)}
+              contentFit="cover"
+              contentPosition="top center"
+              transition={220}
+              pointerEvents="none"
+              style={StyleSheet.absoluteFill}
+            />
+            <LinearGradient
+              pointerEvents="none"
+              colors={[
+                "rgba(19,15,26,0.45)",
+                "rgba(19,15,26,0)",
+                "rgba(19,15,26,0)",
+                "rgba(19,15,26,0.78)",
+                "rgba(19,15,26,0.96)",
+              ]}
+              locations={[0, 0.18, 0.42, 0.72, 1]}
+              style={StyleSheet.absoluteFill}
+            />
 
-          {/* Match score badge */}
-          <View
-            style={{
-              position: "absolute",
-              top: spacing.md,
-              left: spacing.md,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: ms(5),
-              paddingHorizontal: spacing.sm,
-              paddingVertical: ms(5),
-              borderRadius: radii.pill,
-              backgroundColor: "rgba(0,0,0,0.42)",
-              borderWidth: 1,
-              borderColor: "rgba(255,255,255,0.25)",
-            }}
-          >
-            <Ionicons name="heart" size={ms(11)} color={colors.primary} />
+            {/* Drag feedback */}
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                StyleSheet.absoluteFill,
+                { backgroundColor: colors.primary },
+                likeTintStyle,
+              ]}
+            />
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                StyleSheet.absoluteFill,
+                { backgroundColor: "#130F1A" },
+                passTintStyle,
+              ]}
+            />
 
-            <AppText
-              style={{ color: "#FFFFFF", fontSize: ms(11), fontWeight: "700" }}
-            >
-              {profile.matchPercent}% match
-            </AppText>
-          </View>
-
-          {/* Verified badge */}
-          {profile.verified ? (
+            {/* Top badges */}
             <View
+              pointerEvents="none"
               style={{
                 position: "absolute",
                 top: spacing.md,
+                left: spacing.md,
                 right: spacing.md,
                 flexDirection: "row",
                 alignItems: "center",
-                gap: ms(4),
-                paddingHorizontal: ms(7),
-                paddingVertical: ms(5),
-                borderRadius: radii.pill,
-                backgroundColor: "rgba(0,0,0,0.42)",
-                borderWidth: 1,
-                borderColor: "rgba(255,255,255,0.25)",
               }}
             >
-              <VerifiedIcon size={ms(13)} color={colors.success} />
-              <AppText
-                style={{
-                  color: "#FFFFFF",
-                  fontSize: ms(10),
-                  fontWeight: "700",
-                }}
-              >
-                Verified
-              </AppText>
-            </View>
-          ) : null}
-
-          {/* Swipe stamps */}
-          <Animated.View
-            style={[
-              styles.stamp,
-              styles.likeStamp,
-              // { borderColor: colors.success, top: spacing.xxl },
-              likeOpacity,
-            ]}
-          >
-            <LikeIcon style={{ width: ms(30), height: ms(30) }} />
-          </Animated.View>
-          <Animated.View
-            style={[
-              styles.stamp,
-              styles.nopeStamp,
-              // { borderColor: colors.primary, top: spacing.xxl },
-              nopeOpacity,
-            ]}
-          >
-            <DislikeIcon style={{ width: ms(30), height: ms(30) }} />
-          </Animated.View>
-
-          {/* Profile details */}
-          <View
-            style={{
-              position: "absolute",
-              left: spacing.lg,
-              right: spacing.lg,
-              bottom: spacing.xl,
-              gap: spacing.xs,
-            }}
-          >
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: spacing.xs,
-              }}
-            >
-              <AppText
-                numberOfLines={1}
-                style={{
-                  flexShrink: 1,
-                  color: "#FFFFFF",
-                  fontSize: ms(28),
-                  fontWeight: "800",
-                }}
-              >
-                {profile.name}
-                {profile.age > 0 ? `, ${profile.age}` : ""}
-              </AppText>
-              {profile.verified ? (
-                <VerifiedIcon size={ms(18)} color={colors.success} />
+              {/* 0 means "not scored yet", so there is nothing to show */}
+              {profile.matchPercent > 0 ? (
+                <MatchRing percent={profile.matchPercent} />
               ) : null}
-            </View>
-
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: spacing.sm,
-              }}
-            >
-              <AppText
-                style={{
-                  color: "rgba(255,255,255,0.95)",
-                  fontSize: ms(13),
-                  fontWeight: "600",
-                }}
-              >
-                {profile.profession || "Profile details"}
-              </AppText>
-              <View
-                style={{
-                  width: ms(4),
-                  height: ms(4),
-                  borderRadius: ms(2),
-                  backgroundColor: "rgba(255,255,255,0.7)",
-                }}
-              />
-              <AppText
-                style={{ color: "rgba(255,255,255,0.9)", fontSize: ms(13) }}
-              >
-                {profile.city}
-              </AppText>
-              {profile.distanceKm > 0 ? (
+              <View style={{ flex: 1 }} />
+              {profile.verified ? (
                 <View
                   style={{
                     flexDirection: "row",
                     alignItems: "center",
-                    gap: ms(3),
+                    gap: ms(5),
+                    paddingLeft: ms(8),
+                    paddingRight: ms(11),
+                    paddingVertical: ms(5),
+                    borderRadius: radii.pill,
+                    backgroundColor: "rgba(19,15,26,0.6)",
                   }}
                 >
                   <Ionicons
-                    name="location-outline"
-                    size={ms(13)}
-                    color="rgba(255,255,255,0.85)"
+                    name="shield-checkmark"
+                    size={ms(14)}
+                    color="#34D399"
                   />
                   <AppText
                     style={{
-                      color: "rgba(255,255,255,0.85)",
-                      fontSize: ms(11),
+                      color: "#FFFFFF",
+                      fontSize: ms(12),
+                      fontFamily: "Poppins_600SemiBold",
                     }}
                   >
-                    {profile.distanceKm} km away
+                    Verified
                   </AppText>
                 </View>
               ) : null}
             </View>
 
-            {profile.bio && (
-              <AppText
-                numberOfLines={3}
-                style={{
-                  color: "rgba(255,255,255,0.88)",
-                  fontSize: ms(12.5),
-                  lineHeight: ms(19),
-                  fontWeight: "500",
-                }}
+            {/* Swipe stamps */}
+            <View pointerEvents="none" style={styles.stampLayer}>
+              <Animated.View
+                style={[
+                  styles.stamp,
+                  {
+                    width: stampSize,
+                    height: stampSize,
+                    borderRadius: stampSize / 2,
+                    backgroundColor: "#FFFFFF",
+                  },
+                  likeStampStyle,
+                ]}
               >
-                {profile.bio}
-              </AppText>
-            )}
+                <Ionicons name="heart" size={ms(46)} color={colors.primary} />
+              </Animated.View>
+              <Animated.View
+                style={[
+                  styles.stamp,
+                  {
+                    width: stampSize,
+                    height: stampSize,
+                    borderRadius: stampSize / 2,
+                    backgroundColor: "#FFFFFF",
+                  },
+                  passStampStyle,
+                ]}
+              >
+                <Ionicons name="close" size={ms(52)} color="#130F1A" />
+              </Animated.View>
+            </View>
 
+            {/* Profile details */}
             <View
               style={{
-                flexDirection: "row",
-                flexWrap: "wrap",
-                gap: ms(7),
-                marginTop: ms(4),
+                position: "absolute",
+                left: spacing.lg,
+                right: spacing.lg,
+                bottom: spacing.lg,
               }}
             >
-              {profile.interests.slice(0, 4).map((interest) => (
-                <View
-                  key={interest}
-                  style={{
-                    paddingHorizontal: spacing.sm + 2,
-                    paddingVertical: ms(5),
-                    borderRadius: radii.pill,
-                    backgroundColor: "rgba(255,255,255,0.16)",
-                    borderWidth: 1,
-                    borderColor: "rgba(255,255,255,0.25)",
-                  }}
-                >
+              <AppText
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+                style={{
+                  color: "#FFFFFF",
+                  fontSize: ms(29),
+                  fontFamily: "Poppins_700Bold",
+                  letterSpacing: -0.5,
+                }}
+              >
+                {profile.name}
+                {profile.age > 0 ? (
                   <AppText
                     style={{
-                      color: "#FFFFFF",
-                      fontSize: ms(10.5),
-                      fontWeight: "600",
-                      letterSpacing: 0.2,
+                      color: "rgba(255,255,255,0.9)",
+                      fontSize: ms(27),
+                      fontFamily: "Poppins_400Regular",
                     }}
                   >
-                    {interest}
+                    {`, ${profile.age}`}
                   </AppText>
+                ) : null}
+              </AppText>
+
+              <View style={{ gap: ms(2), marginTop: ms(2) }}>
+                {profile.profession ? (
+                  <DetailRow icon="briefcase" text={profile.profession} />
+                ) : null}
+                {location ? (
+                  <DetailRow icon="location" text={location} />
+                ) : null}
+              </View>
+
+              {profile.bio ? (
+                <AppText
+                  numberOfLines={2}
+                  style={{
+                    color: "rgba(255,255,255,0.86)",
+                    fontSize: ms(13.5),
+                    lineHeight: ms(20),
+                    marginTop: ms(8),
+                  }}
+                >
+                  {profile.bio}
+                </AppText>
+              ) : null}
+
+              {profile.interests.length > 0 ? (
+                <View
+                  style={{
+                    flexDirection: "row",
+                    flexWrap: "wrap",
+                    gap: ms(6),
+                    marginTop: ms(10),
+                  }}
+                >
+                  {[
+                    ...profile.interests.slice(0, MAX_INTERESTS),
+                    ...(extraInterests > 0 ? [`+${extraInterests}`] : []),
+                  ].map((interest) => (
+                    <View
+                      key={interest}
+                      style={{
+                        paddingHorizontal: ms(11),
+                        paddingVertical: ms(4),
+                        borderRadius: radii.pill,
+                        backgroundColor: "rgba(255,255,255,0.18)",
+                      }}
+                    >
+                      <AppText
+                        style={{
+                          color: "#FFFFFF",
+                          fontSize: ms(12),
+                          fontFamily: "Poppins_500Medium",
+                        }}
+                      >
+                        {interest}
+                      </AppText>
+                    </View>
+                  ))}
                 </View>
-              ))}
+              ) : null}
+
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: spacing.md,
+                  marginTop: spacing.lg,
+                }}
+              >
+                <CardAction
+                  label={`Pass on ${profile.name}`}
+                  icon="close"
+                  size={ms(58)}
+                  iconSize={ms(30)}
+                  background="#FFFFFF"
+                  foreground="#130F1A"
+                  onPress={() => onRequestSwipe("left")}
+                />
+                <CardAction
+                  label={`View ${profile.name}'s profile`}
+                  text="View profile"
+                  icon="chevron-forward"
+                  size={ms(48)}
+                  iconSize={ms(16)}
+                  background="rgba(255,255,255,0.18)"
+                  foreground="#FFFFFF"
+                  onPress={onProfilePress}
+                />
+                <CardAction
+                  label={`Like ${profile.name}`}
+                  icon="heart"
+                  size={ms(58)}
+                  iconSize={ms(29)}
+                  background={colors.primary}
+                  foreground="#FFFFFF"
+                  onPress={() => onRequestSwipe("right")}
+                />
+              </View>
             </View>
+
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                StyleSheet.absoluteFill,
+                { backgroundColor: colors.background },
+                shadeStyle,
+              ]}
+            />
           </View>
-        </View>
-      </Animated.View>
-    </GestureDetector>
+        </Animated.View>
+      </GestureDetector>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
+  stackSlot: {
+    ...StyleSheet.absoluteFill,
+    // Scale from the top edge so the peek above the front card is exact.
+    transformOrigin: "top",
+  },
   card: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    borderWidth: 1,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.2,
-    shadowRadius: 24,
+    flex: 1,
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 12 },
+    shadowRadius: 22,
     elevation: 10,
   },
   clip: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
+    ...StyleSheet.absoluteFill,
     overflow: "hidden",
+  },
+  stampLayer: {
+    ...StyleSheet.absoluteFill,
+    alignItems: "center",
   },
   stamp: {
     position: "absolute",
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    // borderWidth: 3,
-    // borderRadius: 10,
-    // backgroundColor: "rgba(0,0,0,0.18)",
+    top: "28%",
     alignItems: "center",
     justifyContent: "center",
-  },
-  likeStamp: {
-    left: 24,
-    transform: [{ rotate: "-15deg" }],
-  },
-  nopeStamp: {
-    right: 24,
-    transform: [{ rotate: "15deg" }],
   },
 });

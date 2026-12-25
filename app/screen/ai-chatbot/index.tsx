@@ -3,10 +3,18 @@ import { useQueryClient } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { memo, type ReactNode, useCallback, useEffect, useState } from "react";
+import {
+  memo,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   ActivityIndicator,
   FlatList,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -17,6 +25,7 @@ import {
 import Animated, {
   Easing,
   FadeIn,
+  FadeInDown,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
@@ -31,6 +40,7 @@ import { AppText } from "@/components/ui/AppText";
 import { queryKeys } from "@/hooks/queries/queryKeys";
 import { type AiChatMessage, useAiChat } from "@/hooks/useAiChat";
 import { useChatbotStore } from "@/store/chatbotStore";
+import { palette } from "@/theme/colors";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { selectionHaptic } from "@/utils/haptic";
 import { notify } from "@/utils/notify";
@@ -150,20 +160,131 @@ function Tap({
   );
 }
 
-function AiAvatar({ size = AVATAR, color }: { size?: number; color: string }) {
+const FONT = {
+  regular: "Poppins_400Regular",
+  medium: "Poppins_500Medium",
+  semi: "Poppins_600SemiBold",
+  bold: "Poppins_700Bold",
+} as const;
+
+/** Brand coral to violet: the assistant's face and the progress line. */
+const ORB_GRADIENT = [palette.primary, palette.accent] as const;
+/** Violet only, so white text on top always stays readable. */
+const ACTION_GRADIENT = [palette.accent, "#6D28D9"] as const;
+/** Time for a tapped answer to show as selected before it is sent. */
+const PICK_FEEDBACK_MS = 220;
+
+/** Accent for small text: lifted in dark mode so it stays easy to read. */
+function useAccentText() {
+  const { colors, isDark } = useAppTheme();
+  return isDark ? "#B79BFF" : colors.accent;
+}
+
+/** The assistant. A ring breathes around it while it is thinking. */
+function AiOrb({
+  size = AVATAR,
+  thinking = false,
+  icon = "sparkles",
+}: {
+  size?: number;
+  thinking?: boolean;
+  icon?: keyof typeof Ionicons.glyphMap;
+}) {
+  const pulse = useSharedValue(0);
+
+  useEffect(() => {
+    if (thinking) {
+      pulse.set(
+        withRepeat(
+          withTiming(1, { duration: 1300, easing: Easing.out(Easing.quad) }),
+          -1,
+          false,
+        ),
+      );
+    } else {
+      pulse.set(withTiming(0, { duration: 200 }));
+    }
+  }, [thinking, pulse]);
+
+  const ringStyle = useAnimatedStyle(() => ({
+    opacity: pulse.get() === 0 ? 0 : 0.45 * (1 - pulse.get()),
+    transform: [{ scale: 1 + pulse.get() * 0.45 }],
+  }));
+
   return (
-    <View
+    <View style={{ width: size, height: size }}>
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          {
+            position: "absolute",
+            width: size,
+            height: size,
+            borderRadius: size / 2,
+            backgroundColor: palette.accent,
+          },
+          ringStyle,
+        ]}
+      />
+      <LinearGradient
+        colors={ORB_GRADIENT}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={{
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Ionicons name={icon} size={size * 0.47} color="#FFFFFF" />
+      </LinearGradient>
+    </View>
+  );
+}
+
+/** Sets expectations before the first question. */
+function ChatIntro() {
+  const { colors } = useAppTheme();
+
+  return (
+    <Animated.View
+      entering={ENTER_PANEL}
       style={{
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        backgroundColor: color,
         alignItems: "center",
-        justifyContent: "center",
+        paddingHorizontal: 36,
+        paddingTop: 12,
+        paddingBottom: 28,
       }}
     >
-      <Ionicons name="sparkles" size={size * 0.47} color="#fff" />
-    </View>
+      <AiOrb size={76} />
+      <AppText
+        accessibilityRole="header"
+        align="center"
+        style={{
+          marginTop: 16,
+          fontFamily: FONT.semi,
+          fontSize: 21,
+          lineHeight: 30,
+          color: colors.text,
+        }}
+      >
+        Let&apos;s find who fits your life
+      </AppText>
+      <AppText
+        align="center"
+        style={{
+          marginTop: 4,
+          fontSize: 14,
+          lineHeight: 22,
+          color: colors.textMuted,
+        }}
+      >
+        There are no wrong answers. Take your time, and skip anything you would
+        rather not share.
+      </AppText>
+    </Animated.View>
   );
 }
 
@@ -214,25 +335,25 @@ function TypingBubble({ accent }: { accent: string }) {
       style={{
         flexDirection: "row",
         alignItems: "flex-end",
-        paddingHorizontal: 14,
-        marginBottom: 10,
+        paddingHorizontal: 16,
+        marginBottom: 16,
       }}
     >
-      <View style={{ marginRight: 8 }}>
-        <AiAvatar color={accent} />
+      <View style={{ marginRight: 10 }}>
+        <AiOrb thinking />
       </View>
       <View
         style={{
           flexDirection: "row",
           alignItems: "center",
           gap: 5,
-          paddingHorizontal: 16,
-          paddingVertical: 15,
+          paddingHorizontal: 18,
+          paddingVertical: 17,
           backgroundColor: colors.card,
           borderWidth: 1,
-          borderColor: colors.border,
-          borderRadius: 20,
-          borderBottomLeftRadius: 4,
+          borderColor: colors.cardBorder,
+          borderRadius: 22,
+          borderBottomLeftRadius: 6,
         }}
       >
         {[0, 140, 280].map((delay) => (
@@ -252,48 +373,50 @@ type BubbleProps = {
   accent: string;
   /** Last bubble of a run from the same sender (shows avatar + tail). */
   isLastInGroup: boolean;
+  /** The question waiting for an answer right now. */
+  isActiveQuestion: boolean;
 };
 
 const MessageBubble = memo(function MessageBubble({
   msg,
   accent,
   isLastInGroup,
+  isActiveQuestion,
 }: BubbleProps) {
-  const { colors, isDark } = useAppTheme();
+  const { colors } = useAppTheme();
   const isAi = msg.role === "ai";
 
   if (msg.role === "system") {
     return (
-      <View
+      <AppText
+        align="center"
         style={{
-          alignItems: "center",
-          marginVertical: 6,
-          paddingHorizontal: 24,
+          fontSize: 12.5,
+          lineHeight: 19,
+          color: colors.textMuted,
+          marginBottom: 14,
+          paddingHorizontal: 40,
         }}
       >
-        <View
-          style={{
-            backgroundColor: isDark
-              ? "rgba(255,255,255,0.07)"
-              : "rgba(0,0,0,0.05)",
-            borderRadius: 20,
-            paddingHorizontal: 14,
-            paddingVertical: 5,
-          }}
-        >
-          <AppText
-            style={{
-              fontSize: 12,
-              color: colors.textMuted,
-              textAlign: "center",
-            }}
-          >
-            {msg.text}
-          </AppText>
-        </View>
-      </View>
+        {msg.text}
+      </AppText>
     );
   }
+
+  const text = (
+    <AppText
+      selectable
+      style={{
+        fontFamily: isActiveQuestion ? FONT.medium : FONT.regular,
+        fontSize: 15.5,
+        lineHeight: 24,
+        color: isAi ? colors.text : "#FFFFFF",
+      }}
+    >
+      {msg.text}
+    </AppText>
+  );
+  const padding = { paddingHorizontal: 16, paddingVertical: 11 } as const;
 
   return (
     <Animated.View
@@ -303,40 +426,48 @@ const MessageBubble = memo(function MessageBubble({
         flexDirection: "row",
         alignItems: "flex-end",
         justifyContent: isAi ? "flex-start" : "flex-end",
-        paddingHorizontal: 14,
-        marginBottom: isLastInGroup ? 12 : 3,
+        paddingHorizontal: 16,
+        marginBottom: isLastInGroup ? 16 : 5,
       }}
     >
       {isAi ? (
-        <View style={{ width: AVATAR, marginRight: 8 }}>
-          {isLastInGroup ? <AiAvatar color={accent} /> : null}
+        <View style={{ width: AVATAR, marginRight: 10 }}>
+          {isLastInGroup ? <AiOrb /> : null}
         </View>
       ) : null}
 
-      <View
-        style={{
-          maxWidth: "80%",
-          backgroundColor: isAi ? colors.card : accent,
-          borderWidth: isAi ? 1 : 0,
-          borderColor: colors.border,
-          borderRadius: 20,
-          borderBottomLeftRadius: isAi && isLastInGroup ? 4 : 20,
-          borderBottomRightRadius: !isAi && isLastInGroup ? 4 : 20,
-          paddingHorizontal: 14,
-          paddingVertical: 10,
-        }}
-      >
-        <AppText
-          selectable
+      {isAi ? (
+        <View
           style={{
-            fontSize: 15,
-            lineHeight: 22,
-            color: isAi ? colors.text : "#fff",
+            ...padding,
+            flexShrink: 1,
+            maxWidth: "84%",
+            backgroundColor: isActiveQuestion
+              ? colors.accentSoft
+              : colors.card,
+            borderWidth: 1,
+            borderColor: isActiveQuestion ? accent + "66" : colors.cardBorder,
+            borderRadius: 22,
+            borderBottomLeftRadius: isLastInGroup ? 6 : 22,
           }}
         >
-          {msg.text}
-        </AppText>
-      </View>
+          {text}
+        </View>
+      ) : (
+        <LinearGradient
+          colors={ACTION_GRADIENT}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{
+            ...padding,
+            maxWidth: "80%",
+            borderRadius: 22,
+            borderBottomRightRadius: isLastInGroup ? 6 : 22,
+          }}
+        >
+          {text}
+        </LinearGradient>
+      )}
     </Animated.View>
   );
 });
@@ -344,6 +475,37 @@ const MessageBubble = memo(function MessageBubble({
 /* ------------------------------------------------------------------ */
 /* Answer inputs                                                       */
 /* ------------------------------------------------------------------ */
+
+/** Shows the tapped answer as selected for a beat, then sends it once. */
+function usePick(onSelect: (value: string, label: string) => void) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  const pick = (value: string, label: string) => {
+    if (timer.current) return;
+    selectionHaptic();
+    setPicked(value);
+    timer.current = setTimeout(() => onSelect(value, label), PICK_FEEDBACK_MS);
+  };
+
+  return { picked, pick };
+}
+
+/** Bigger circles at the ends: the stronger the feeling, the larger the target. */
+const SCALE_STEPS = [
+  { value: "1", size: 54 },
+  { value: "2", size: 46 },
+  { value: "3", size: 40 },
+  { value: "4", size: 46 },
+  { value: "5", size: 54 },
+] as const;
 
 function ScaleInput({
   accent,
@@ -355,47 +517,55 @@ function ScaleInput({
   onSelect: (value: string, label: string) => void;
 }) {
   const { colors } = useAppTheme();
-  const [picked, setPicked] = useState<string | null>(null);
+  const { picked, pick } = usePick(onSelect);
+  const accentText = useAccentText();
+
+  const colorFor = (value: string) =>
+    value < "3" ? colors.primary : value > "3" ? accent : colors.textMuted;
 
   return (
-    <Animated.View
-      entering={ENTER_PANEL}
-      style={{ paddingHorizontal: 16, paddingBottom: 12, paddingTop: 4 }}
-    >
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        {["1", "2", "3", "4", "5"].map((rating) => {
-          const active = picked === rating;
+    <View style={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: 8 }}>
+      <View style={{ flexDirection: "row", alignItems: "center" }}>
+        {SCALE_STEPS.map(({ value, size }) => {
+          const active = picked === value;
+          const color = colorFor(value);
           return (
-            <View key={rating} style={{ flex: 1 }}>
+            <View key={value} style={{ flex: 1 }}>
               <Tap
-                label={`Rate ${rating} out of 5`}
+                label={`Rate ${value} out of 5`}
                 disabled={disabled}
-                onPress={() => {
-                  selectionHaptic();
-                  setPicked(rating);
-                  onSelect(rating, rating);
-                }}
+                onPress={() => pick(value, value)}
               >
                 <View
                   style={{
-                    height: 52,
-                    borderRadius: 16,
+                    height: 62,
                     alignItems: "center",
                     justifyContent: "center",
-                    backgroundColor: active ? accent : accent + "14",
-                    borderWidth: 1.5,
-                    borderColor: active ? accent : accent + "55",
                   }}
                 >
-                  <AppText
+                  <View
                     style={{
-                      fontSize: 18,
-                      fontWeight: "700",
-                      color: active ? "#fff" : accent,
+                      width: size,
+                      height: size,
+                      borderRadius: size / 2,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      backgroundColor: active ? color : color + "1A",
+                      borderWidth: 2,
+                      borderColor: color,
                     }}
                   >
-                    {rating}
-                  </AppText>
+                    <AppText
+                      maxFontSizeMultiplier={1.2}
+                      style={{
+                        fontFamily: FONT.semi,
+                        fontSize: 17,
+                        color: active ? "#FFFFFF" : colors.text,
+                      }}
+                    >
+                      {value}
+                    </AppText>
+                  </View>
                 </View>
               </Tap>
             </View>
@@ -407,18 +577,25 @@ function ScaleInput({
         style={{
           flexDirection: "row",
           justifyContent: "space-between",
-          marginTop: 8,
-          paddingHorizontal: 2,
+          marginTop: 6,
         }}
       >
-        <AppText style={{ fontSize: 11.5, color: colors.textMuted }}>
+        <AppText
+          style={{
+            fontFamily: FONT.medium,
+            fontSize: 12.5,
+            color: colors.primary,
+          }}
+        >
           Strongly disagree
         </AppText>
-        <AppText style={{ fontSize: 11.5, color: colors.textMuted }}>
+        <AppText
+          style={{ fontFamily: FONT.medium, fontSize: 12.5, color: accentText }}
+        >
           Strongly agree
         </AppText>
       </View>
-    </Animated.View>
+    </View>
   );
 }
 
@@ -435,99 +612,101 @@ function OptionList({
 }) {
   const { colors } = useAppTheme();
   const { height } = useWindowDimensions();
-  const [picked, setPicked] = useState<string | null>(null);
+  const { picked, pick } = usePick(onSelect);
+  const accentText = useAccentText();
   const options = question.options ?? [];
 
   return (
-    <Animated.View entering={ENTER_PANEL}>
-      {/* Long lists scroll instead of squeezing the conversation away */}
-      <ScrollView
-        style={{ maxHeight: height * 0.4 }}
-        contentContainerStyle={{
-          paddingHorizontal: 14,
-          paddingBottom: 12,
-          paddingTop: 4,
-          gap: 8,
-        }}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        {options.map((opt, index) => {
-          const active = picked === opt.value;
-          const badge = /^[A-Za-z]$/.test(opt.value)
-            ? opt.value.toUpperCase()
-            : (OPTION_LETTERS[index] ?? String(index + 1));
+    // Long lists scroll instead of squeezing the conversation away
+    <ScrollView
+      style={{ maxHeight: height * 0.4 }}
+      contentContainerStyle={{
+        paddingHorizontal: 16,
+        paddingBottom: 8,
+        paddingTop: 2,
+        gap: 9,
+      }}
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+    >
+      {options.map((opt, index) => {
+        const active = picked === opt.value;
+        const badge = /^[A-Za-z]$/.test(opt.value)
+          ? opt.value.toUpperCase()
+          : (OPTION_LETTERS[index] ?? String(index + 1));
 
-          return (
+        return (
+          <Animated.View
+            key={opt.value}
+            entering={FadeInDown.delay(60 + Math.min(index, 6) * 45).duration(
+              260,
+            )}
+          >
             <Tap
-              key={opt.value}
               label={opt.label}
               disabled={disabled}
-              onPress={() => {
-                selectionHaptic();
-                setPicked(opt.value);
-                onSelect(opt.value, opt.label);
-              }}
+              onPress={() => pick(opt.value, opt.label)}
             >
               <View
                 style={{
                   flexDirection: "row",
                   alignItems: "center",
-                  gap: 12,
-                  paddingLeft: 10,
-                  paddingRight: 14,
-                  paddingVertical: 12,
-                  borderRadius: 16,
-                  backgroundColor: active ? accent + "14" : colors.card,
+                  gap: 13,
+                  minHeight: 56,
+                  paddingLeft: 12,
+                  paddingRight: 16,
+                  paddingVertical: 11,
+                  borderRadius: 18,
+                  backgroundColor: active
+                    ? colors.accentSoft
+                    : colors.background,
                   borderWidth: 1.5,
                   borderColor: active ? accent : colors.border,
                 }}
               >
                 <View
                   style={{
-                    width: 30,
-                    height: 30,
-                    borderRadius: 15,
+                    width: 32,
+                    height: 32,
+                    borderRadius: 16,
                     alignItems: "center",
                     justifyContent: "center",
-                    backgroundColor: active ? accent : accent + "18",
+                    backgroundColor: active ? accent : colors.accentSoft,
                   }}
                 >
-                  <AppText
-                    style={{
-                      fontSize: 12.5,
-                      fontWeight: "800",
-                      color: active ? "#fff" : accent,
-                    }}
-                  >
-                    {badge}
-                  </AppText>
+                  {active ? (
+                    <Ionicons name="checkmark" size={18} color="#FFFFFF" />
+                  ) : (
+                    <AppText
+                      maxFontSizeMultiplier={1.2}
+                      style={{
+                        fontFamily: FONT.semi,
+                        fontSize: 13,
+                        color: accentText,
+                      }}
+                    >
+                      {badge}
+                    </AppText>
+                  )}
                 </View>
 
-                <View style={{ flex: 1 }}>
-                  <AppText
-                    style={{
-                      fontSize: 14.5,
-                      lineHeight: 20,
-                      fontWeight: "500",
-                      color: colors.text,
-                    }}
-                  >
-                    {opt.label}
-                  </AppText>
-                </View>
-
-                <Ionicons
-                  name={active ? "checkmark-circle" : "chevron-forward"}
-                  size={active ? 20 : 16}
-                  color={active ? accent : colors.textMuted}
-                />
+                <AppText
+                  style={{
+                    flex: 1,
+                    fontFamily: FONT.medium,
+                    fontSize: 14.5,
+                    lineHeight: 21,
+                    color: colors.text,
+                  }}
+                >
+                  {opt.label}
+                </AppText>
               </View>
             </Tap>
-          );
-        })}
-      </ScrollView>
-    </Animated.View>
+          </Animated.View>
+        );
+      })}
+    </ScrollView>
   );
 }
 
@@ -539,24 +718,17 @@ function ProgressStrip({
   answered,
   total,
   percentage,
-  fg,
-  muted,
-  track,
-  fillColor,
 }: {
   answered: number;
   total: number;
   percentage: number;
-  fg: string;
-  muted: string;
-  track: string;
-  fillColor: string;
 }) {
+  const { colors } = useAppTheme();
   const pct = Math.min(100, Math.max(0, percentage));
   const fill = useSharedValue(pct);
 
   useEffect(() => {
-    fill.set(withTiming(pct, { duration: 450 }));
+    fill.set(withTiming(pct, { duration: 600, easing: EASE_OUT }));
   }, [pct, fill]);
 
   const fillStyle = useAnimatedStyle(() => ({ width: `${fill.get()}%` }));
@@ -564,184 +736,303 @@ function ProgressStrip({
   return (
     <View style={{ marginTop: 14 }}>
       <View
-        style={{
-          flexDirection: "row",
-          justifyContent: "space-between",
-          marginBottom: 6,
-        }}
-      >
-        <AppText style={{ fontSize: 12, color: muted }}>
-          Question {Math.min(answered + 1, total)} of {total}
-        </AppText>
-        <AppText style={{ fontSize: 12, fontWeight: "700", color: fg }}>
-          {Math.round(pct)}%
-        </AppText>
-      </View>
-      <View
         accessibilityRole="progressbar"
         accessibilityValue={{ min: 0, max: 100, now: Math.round(pct) }}
         style={{
-          height: 5,
+          height: 6,
           borderRadius: 3,
-          backgroundColor: track,
+          backgroundColor: colors.accent + "33",
           overflow: "hidden",
         }}
       >
         <Animated.View
           style={[
-            { height: "100%", borderRadius: 3, backgroundColor: fillColor },
+            { height: "100%", borderRadius: 3, overflow: "hidden" },
             fillStyle,
           ]}
-        />
+        >
+          <LinearGradient
+            colors={ORB_GRADIENT}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={{ flex: 1 }}
+          />
+        </Animated.View>
+      </View>
+      <View
+        style={{
+          flexDirection: "row",
+          justifyContent: "space-between",
+          marginTop: 6,
+        }}
+      >
+        <AppText style={{ fontSize: 12.5, color: colors.textMuted }}>
+          Question {Math.min(answered + 1, total)} of {total}
+        </AppText>
+        <AppText
+          style={{
+            fontFamily: FONT.semi,
+            fontSize: 12.5,
+            color: colors.text,
+            fontVariant: ["tabular-nums"],
+          }}
+        >
+          {Math.round(pct)}%
+        </AppText>
       </View>
     </View>
   );
 }
 
 /* ------------------------------------------------------------------ */
-/* Composer                                                            */
+/* Answer sheet                                                        */
 /* ------------------------------------------------------------------ */
 
-function Composer({
-  mode,
-  hasQuestion,
-  isTyping,
+function useKeyboardOpen() {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    // iOS announces the keyboard early enough to move along with it.
+    const ios = Platform.OS === "ios";
+    const show = Keyboard.addListener(
+      ios ? "keyboardWillShow" : "keyboardDidShow",
+      () => setOpen(true),
+    );
+    const hide = Keyboard.addListener(
+      ios ? "keyboardWillHide" : "keyboardDidHide",
+      () => setOpen(false),
+    );
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+
+  return open;
+}
+
+/** Rounded surface that holds everything needed to answer the question. */
+function BottomSheet({ children }: { children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  const { colors, isDark } = useAppTheme();
+  // The keyboard already covers the home indicator area.
+  const keyboardOpen = useKeyboardOpen();
+
+  return (
+    <Animated.View
+      entering={ENTER_PANEL}
+      style={{
+        paddingTop: 14,
+        paddingBottom: keyboardOpen ? 8 : insets.bottom + 8,
+        backgroundColor: colors.card,
+        borderTopLeftRadius: 28,
+        borderTopRightRadius: 28,
+        borderWidth: 1,
+        borderBottomWidth: 0,
+        borderColor: colors.cardBorder,
+        shadowColor: "#000000",
+        shadowOpacity: isDark ? 0.4 : 0.08,
+        shadowRadius: 20,
+        shadowOffset: { width: 0, height: -6 },
+        elevation: 12,
+      }}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+function SheetHeader({
+  title,
+  disabled,
+  onSkip,
+}: {
+  title: string;
+  disabled: boolean;
+  onSkip: () => void;
+}) {
+  const { colors } = useAppTheme();
+  const accentText = useAccentText();
+
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        justifyContent: "space-between",
+        alignItems: "center",
+        paddingHorizontal: 20,
+        marginBottom: 8,
+      }}
+    >
+      <AppText
+        style={{ fontFamily: FONT.semi, fontSize: 14, color: colors.text }}
+      >
+        {title}
+      </AppText>
+      <Tap
+        label="Skip this question"
+        onPress={onSkip}
+        disabled={disabled}
+        hitSlop={10}
+      >
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 5,
+            paddingVertical: 6,
+          }}
+        >
+          <AppText
+            style={{ fontFamily: FONT.semi, fontSize: 13.5, color: accentText }}
+          >
+            Skip
+          </AppText>
+          <Ionicons name="play-skip-forward" size={13} color={accentText} />
+        </View>
+      </Tap>
+    </View>
+  );
+}
+
+function RetryNotice({
+  message,
+  disabled,
+  onRetry,
+}: {
+  message: string;
+  disabled: boolean;
+  onRetry: () => void;
+}) {
+  const { colors } = useAppTheme();
+
+  return (
+    <View
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 10,
+        marginHorizontal: 16,
+        marginBottom: 12,
+        paddingLeft: 14,
+        paddingRight: 6,
+        paddingVertical: 6,
+        borderRadius: 18,
+        backgroundColor: colors.danger + "1A",
+        borderWidth: 1,
+        borderColor: colors.danger + "55",
+      }}
+    >
+      <Ionicons name="cloud-offline" size={18} color={colors.danger} />
+      <AppText
+        style={{ flex: 1, fontSize: 13, lineHeight: 19, color: colors.text }}
+      >
+        {message}
+      </AppText>
+      <Tap label="Try again" onPress={onRetry} disabled={disabled}>
+        <View
+          style={{
+            minHeight: 44,
+            justifyContent: "center",
+            paddingHorizontal: 16,
+            borderRadius: 22,
+            backgroundColor: colors.card,
+          }}
+        >
+          <AppText
+            style={{ fontFamily: FONT.semi, fontSize: 13.5, color: colors.text }}
+          >
+            Try again
+          </AppText>
+        </View>
+      </Tap>
+    </View>
+  );
+}
+
+function TextAnswer({
   isBusy,
   inputText,
   accent,
-  onSkip,
   onChangeText,
   onSend,
 }: {
-  mode: InputMode;
-  hasQuestion: boolean;
-  isTyping: boolean;
   isBusy: boolean;
   inputText: string;
   accent: string;
-  onSkip: () => void;
   onChangeText: (text: string) => void;
   onSend: () => void;
 }) {
-  const insets = useSafeAreaInsets();
   const { colors } = useAppTheme();
+  const [focused, setFocused] = useState(false);
   const canSend = inputText.trim().length > 0 && !isBusy;
 
   return (
     <View
       style={{
-        paddingTop: 8,
-        paddingBottom: insets.bottom + 8,
-        paddingHorizontal: 14,
-        backgroundColor: colors.card,
-        borderTopWidth: 1,
-        borderTopColor: colors.border,
-        gap: 8,
+        flexDirection: "row",
+        alignItems: "flex-end",
+        gap: 6,
+        marginHorizontal: 16,
+        marginBottom: 6,
+        padding: 5,
+        borderRadius: 27,
+        borderWidth: 1.5,
+        borderColor: focused ? accent : colors.border,
+        backgroundColor: colors.background,
       }}
     >
-      {hasQuestion && !isTyping ? (
+      <TextInput
+        style={{
+          flex: 1,
+          minHeight: 44,
+          maxHeight: 116,
+          paddingHorizontal: 14,
+          paddingTop: 11,
+          paddingBottom: 11,
+          fontSize: 15.5,
+          color: colors.text,
+          fontFamily: FONT.regular,
+        }}
+        placeholder="Type your answer…"
+        placeholderTextColor={colors.textMuted}
+        value={inputText}
+        onChangeText={onChangeText}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        maxLength={MAX_ANSWER_LENGTH}
+        multiline
+        returnKeyType="send"
+        submitBehavior="blurAndSubmit"
+        onSubmitEditing={onSend}
+        editable={!isBusy}
+        accessibilityLabel="Your answer"
+      />
+
+      <Tap label="Send answer" onPress={onSend} disabled={!canSend}>
         <View
           style={{
-            flexDirection: "row",
-            justifyContent: "space-between",
+            width: 44,
+            height: 44,
+            borderRadius: 22,
             alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: canSend ? accent : colors.border,
           }}
         >
-          <AppText style={{ fontSize: 12, color: colors.textMuted }}>
-            {mode === "text" ? "Type your answer below" : "Tap an answer above"}
-          </AppText>
-          <Tap
-            label="Skip this question"
-            onPress={onSkip}
-            disabled={isBusy}
-            hitSlop={8}
-          >
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 4,
-                paddingVertical: 4,
-              }}
-            >
-              <AppText
-                style={{ fontSize: 13, fontWeight: "600", color: accent }}
-              >
-                Skip
-              </AppText>
-              <Ionicons
-                name="play-skip-forward-outline"
-                size={14}
-                color={accent}
-              />
-            </View>
-          </Tap>
-        </View>
-      ) : null}
-
-      {mode === "text" ? (
-        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
-          <View
-            style={{
-              flex: 1,
-              minHeight: 46,
-              justifyContent: "center",
-              borderRadius: 23,
-              borderWidth: 1,
-              borderColor: colors.border,
-              backgroundColor: colors.background,
-              paddingHorizontal: 16,
-            }}
-          >
-            <TextInput
-              style={{
-                maxHeight: 110,
-                paddingVertical: 10,
-                fontSize: 15,
-                color: colors.text,
-                fontFamily: "Poppins_400Regular",
-              }}
-              placeholder="Type your answer…"
-              placeholderTextColor={colors.textMuted}
-              value={inputText}
-              onChangeText={onChangeText}
-              maxLength={MAX_ANSWER_LENGTH}
-              multiline
-              returnKeyType="send"
-              submitBehavior="blurAndSubmit"
-              onSubmitEditing={onSend}
-              editable={!isBusy}
-              accessibilityLabel="Your answer"
+          {isBusy ? (
+            <ActivityIndicator size="small" color={colors.textMuted} />
+          ) : (
+            <Ionicons
+              name="arrow-up"
+              size={21}
+              color={canSend ? "#FFFFFF" : colors.textMuted}
             />
-          </View>
-
-          <Tap label="Send answer" onPress={onSend} disabled={!canSend}>
-            <View
-              style={{
-                width: 46,
-                height: 46,
-                borderRadius: 23,
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: canSend ? accent : colors.border,
-              }}
-            >
-              {isBusy ? (
-                <ActivityIndicator
-                  size="small"
-                  color={canSend ? "#fff" : colors.textMuted}
-                />
-              ) : (
-                <Ionicons
-                  name="arrow-up"
-                  size={20}
-                  color={canSend ? "#fff" : colors.textMuted}
-                />
-              )}
-            </View>
-          </Tap>
+          )}
         </View>
-      ) : null}
+      </Tap>
     </View>
   );
 }
@@ -757,19 +1048,6 @@ export default function AiChatbotScreen() {
   const setPendingChatbot = useChatbotStore((s) => s.setPendingChatbot);
   const setSessionId = useChatbotStore((s) => s.setSessionId);
   const accent = colors.accent;
-
-  // Header: deep brand purple in dark mode, soft lavender with dark ink in
-  // light mode so the screen no longer looks like a dark-only surface.
-  const headerGradient: [string, string] = isDark
-    ? [accent, accent + "D9"]
-    : ["#F2EAFF", "#DFD1FF"];
-  const headerFg = isDark ? "#FFFFFF" : "#2E1065";
-  const headerMuted = isDark
-    ? "rgba(255,255,255,0.82)"
-    : "rgba(46,16,101,0.70)";
-  const headerControlBg = isDark
-    ? "rgba(255,255,255,0.22)"
-    : "rgba(124,58,237,0.12)";
 
   const params = useLocalSearchParams<{
     returnTo?: string | string[];
@@ -796,10 +1074,24 @@ export default function AiChatbotScreen() {
     isComplete,
     isTyping,
     isBusy,
+    failedSend,
     startSession,
     submitAnswer,
     skipQuestion,
+    retryFailedSend,
   } = useAiChat();
+
+  const scrollToLatest = useCallback(() => {
+    // Next frame: the native list has its new height by then.
+    requestAnimationFrame(() =>
+      listRef.current?.scrollToEnd({ animated: true }),
+    );
+  }, [listRef]);
+
+  useEffect(() => {
+    const shown = Keyboard.addListener("keyboardDidShow", scrollToLatest);
+    return () => shown.remove();
+  }, [scrollToLatest]);
 
   // Persist the sessionId to storage the first time it is set so the app can
   // resume or check completion status after a cold restart.
@@ -885,7 +1177,25 @@ export default function AiChatbotScreen() {
     if (!text || isBusy) return;
     selectionHaptic();
     setInputText("");
-    void submitAnswer(text);
+    void submitAnswer(text).then((sent) => {
+      // Give the typed words back so nobody has to write them twice.
+      if (!sent) setInputText(text);
+    });
+  };
+
+  const handleRetry = () => {
+    selectionHaptic();
+    const typed = inputText;
+    setInputText("");
+    // In a text question the field may have been edited since: send what it shows.
+    const edited = typed.trim();
+    const sending =
+      mode === "text" && failedSend?.kind === "answer" && edited
+        ? submitAnswer(edited)
+        : retryFailedSend();
+    void sending.then((sent) => {
+      if (!sent) setInputText(typed);
+    });
   };
 
   const handleOption = (value: string, label: string) => {
@@ -893,8 +1203,7 @@ export default function AiChatbotScreen() {
   };
 
   const mode = getInputMode(currentQuestion, isComplete);
-  const showAnswerPicker =
-    !isTyping && (mode === "options" || mode === "scale");
+  const activeQuestionText = isTyping ? null : (currentQuestion?.label ?? null);
 
   const statusText = isComplete
     ? "Profile complete"
@@ -905,90 +1214,83 @@ export default function AiChatbotScreen() {
   const renderMessage = useCallback(
     ({ item, index }: { item: AiChatMessage; index: number }) => {
       const next = messages[index + 1];
+      const isActiveQuestion =
+        item.role === "ai" &&
+        activeQuestionText === item.text &&
+        !messages.slice(index + 1).some((m) => m.role !== "system");
       return (
         <MessageBubble
           msg={item}
           accent={accent}
           isLastInGroup={!next || next.role !== item.role}
+          isActiveQuestion={isActiveQuestion}
         />
       );
     },
-    [messages, accent],
+    [messages, accent, activeQuestionText],
   );
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <StatusBar style={isDark ? "light" : "dark"} />
-      {/* ── Header ── */}
       <LinearGradient
-        colors={headerGradient}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
+        pointerEvents="none"
+        colors={[accent + (isDark ? "40" : "1F"), accent + "00"]}
+        style={{ position: "absolute", top: 0, left: 0, right: 0, height: 340 }}
+      />
+
+      {/* ── Header ── */}
+      <View
         style={{
-          paddingTop: insets.top + 10,
-          paddingBottom: 14,
+          paddingTop: insets.top + 8,
+          paddingBottom: 10,
           paddingHorizontal: 16,
         }}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <View>
-            <View
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: 22,
-                backgroundColor: headerControlBg,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Ionicons name="sparkles" size={22} color={headerFg} />
-            </View>
-            <View
-              style={{
-                position: "absolute",
-                right: 0,
-                bottom: 0,
-                width: 12,
-                height: 12,
-                borderRadius: 6,
-                backgroundColor: "#4ADE80",
-                borderWidth: 2,
-                borderColor: headerGradient[0],
-              }}
-            />
-          </View>
+          <AiOrb
+            size={44}
+            thinking={isTyping}
+            icon={isComplete ? "checkmark" : "sparkles"}
+          />
 
           <View style={{ flex: 1 }}>
             <AppText
               accessibilityRole="header"
-              style={{ fontSize: 17, fontWeight: "700", color: headerFg }}
+              style={{
+                fontFamily: FONT.semi,
+                fontSize: 18,
+                lineHeight: 26,
+                color: colors.text,
+              }}
             >
               Restart AI
             </AppText>
-            <AppText style={{ fontSize: 12, color: headerMuted }}>
+            <AppText
+              style={{
+                fontSize: 12.5,
+                lineHeight: 18,
+                color: colors.textMuted,
+              }}
+            >
               {statusText}
             </AppText>
           </View>
 
-          {isComplete ? (
-            <Animated.View entering={FadeIn.duration(300)}>
-              <Ionicons name="checkmark-circle" size={26} color={headerFg} />
-            </Animated.View>
-          ) : null}
-
-          <Tap label="Close Restart AI" onPress={goBack} hitSlop={8}>
+          <Tap label="Close Restart AI" onPress={goBack} hitSlop={6}>
             <View
               style={{
-                width: 36,
-                height: 36,
-                borderRadius: 18,
-                backgroundColor: headerControlBg,
+                width: 40,
+                height: 40,
+                borderRadius: 20,
+                backgroundColor: colors.card,
+                borderWidth: 1,
+                borderColor: colors.cardBorder,
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
-              <Ionicons name="close" size={22} color={headerFg} />
+              <Ionicons name="close" size={21} color={colors.text} />
             </View>
           </Tap>
         </View>
@@ -998,13 +1300,9 @@ export default function AiChatbotScreen() {
             answered={progress.answered}
             total={progress.total}
             percentage={progress.percentage}
-            fg={headerFg}
-            muted={headerMuted}
-            track={headerControlBg}
-            fillColor={headerFg}
           />
         ) : null}
-      </LinearGradient>
+      </View>
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -1026,6 +1324,11 @@ export default function AiChatbotScreen() {
           keyboardShouldPersistTaps="handled"
           onContentSizeChange={() =>
             listRef.current?.scrollToEnd({ animated: true })
+          }
+          // The answer sheet resizes the list; keep the question in view.
+          onLayout={scrollToLatest}
+          ListHeaderComponent={
+            connectFailed || isComplete ? undefined : <ChatIntro />
           }
           ListEmptyComponent={
             <View
@@ -1058,20 +1361,13 @@ export default function AiChatbotScreen() {
                         backgroundColor: accent,
                       }}
                     >
-                      <AppText style={{ color: "#fff", fontWeight: "700" }}>
+                      <AppText style={{ color: "#FFFFFF", fontFamily: FONT.semi }}>
                         Try again
                       </AppText>
                     </View>
                   </Tap>
                 </>
-              ) : (
-                <>
-                  {/* <ActivityIndicator color={accent} /> */}
-                  {/* <AppText style={{ color: colors.textMuted }}>
-                    Connecting to Restart AI…
-                  </AppText> */}
-                </>
-              )}
+              ) : null}
             </View>
           }
           ListFooterComponent={
@@ -1083,31 +1379,36 @@ export default function AiChatbotScreen() {
                   entering={ENTER_PANEL}
                   style={{
                     alignItems: "center",
-                    gap: 6,
-                    marginHorizontal: 24,
+                    marginHorizontal: 16,
                     marginTop: 8,
-                    padding: 20,
-                    borderRadius: 20,
-                    backgroundColor: accent + "12",
+                    marginBottom: 16,
+                    paddingHorizontal: 24,
+                    paddingVertical: 28,
+                    borderRadius: 28,
+                    backgroundColor: colors.accentSoft,
                     borderWidth: 1,
-                    borderColor: accent + "30",
+                    borderColor: accent + "40",
                   }}
                 >
-                  <Ionicons name="checkmark-circle" size={36} color={accent} />
+                  <AiOrb size={64} icon="heart" />
                   <AppText
+                    align="center"
                     style={{
-                      fontSize: 16,
-                      fontWeight: "700",
+                      marginTop: 14,
+                      fontFamily: FONT.semi,
+                      fontSize: 20,
+                      lineHeight: 28,
                       color: colors.text,
                     }}
                   >
                     Your profile is ready
                   </AppText>
                   <AppText
+                    align="center"
                     style={{
-                      fontSize: 13.5,
-                      lineHeight: 20,
-                      textAlign: "center",
+                      marginTop: 4,
+                      fontSize: 14,
+                      lineHeight: 22,
                       color: colors.textMuted,
                     }}
                   >
@@ -1120,73 +1421,95 @@ export default function AiChatbotScreen() {
           }
         />
 
-        {/* ── Answer picker ── */}
-        {showAnswerPicker && currentQuestion ? (
-          mode === "scale" ? (
-            <ScaleInput
-              key={progress?.answered ?? 0}
-              accent={accent}
-              disabled={isBusy}
-              onSelect={handleOption}
-            />
-          ) : (
-            <OptionList
-              key={progress?.answered ?? 0}
-              question={currentQuestion}
-              accent={accent}
-              disabled={isBusy}
-              onSelect={handleOption}
-            />
-          )
-        ) : null}
-
-        {/* ── Composer or Continue ── */}
+        {/* ── Answer sheet or Continue ── */}
         {isComplete ? (
-          <Animated.View
-            entering={ENTER_PANEL}
-            style={{
-              paddingTop: 12,
-              paddingBottom: insets.bottom + 12,
-              paddingHorizontal: 16,
-              backgroundColor: colors.card,
-              borderTopWidth: 1,
-              borderTopColor: colors.border,
-            }}
-          >
-            <Tap label="Continue to app" onPress={handleDone}>
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 8,
-                  height: 54,
-                  borderRadius: 27,
-                  backgroundColor: accent,
-                }}
-              >
-                <AppText
-                  style={{ color: "#fff", fontWeight: "700", fontSize: 16 }}
+          <BottomSheet>
+            <View style={{ paddingHorizontal: 16, paddingBottom: 4 }}>
+              <Tap label="Continue to app" onPress={handleDone}>
+                <LinearGradient
+                  colors={ACTION_GRADIENT}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 8,
+                    height: 56,
+                    borderRadius: 28,
+                  }}
                 >
-                  Continue to app
-                </AppText>
-                <Ionicons name="arrow-forward" size={18} color="#fff" />
-              </View>
-            </Tap>
-          </Animated.View>
-        ) : (
-          <Composer
-            mode={mode}
-            hasQuestion={currentQuestion !== null}
-            isTyping={isTyping}
-            isBusy={isBusy}
-            inputText={inputText}
-            accent={accent}
-            onSkip={() => void skipQuestion()}
-            onChangeText={setInputText}
-            onSend={handleSend}
-          />
-        )}
+                  <AppText
+                    style={{
+                      color: "#FFFFFF",
+                      fontFamily: FONT.semi,
+                      fontSize: 16,
+                    }}
+                  >
+                    Continue to app
+                  </AppText>
+                  <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+                </LinearGradient>
+              </Tap>
+            </View>
+          </BottomSheet>
+        ) : currentQuestion && !isTyping ? (
+          <BottomSheet key={currentQuestion.key}>
+            <SheetHeader
+              title={
+                mode === "text"
+                  ? "In your own words"
+                  : mode === "scale"
+                    ? "Pick a number"
+                    : "Choose one"
+              }
+              disabled={isBusy}
+              onSkip={() => void skipQuestion()}
+            />
+            {failedSend ? (
+              <RetryNotice
+                message={
+                  failedSend.kind === "skip"
+                    ? "Couldn't skip. Check your connection."
+                    : "Your answer didn't send. Check your connection."
+                }
+                disabled={isBusy}
+                onRetry={handleRetry}
+              />
+            ) : null}
+            {mode === "scale" ? (
+              <ScaleInput
+                accent={accent}
+                disabled={isBusy}
+                onSelect={handleOption}
+              />
+            ) : mode === "options" ? (
+              <OptionList
+                question={currentQuestion}
+                accent={accent}
+                disabled={isBusy}
+                onSelect={handleOption}
+              />
+            ) : (
+              <TextAnswer
+                isBusy={isBusy}
+                inputText={inputText}
+                accent={accent}
+                onChangeText={setInputText}
+                onSend={handleSend}
+              />
+            )}
+          </BottomSheet>
+        ) : connectFailed && !isTyping && messages.length > 0 ? (
+          // The greeting arrived but the first question did not.
+          <BottomSheet>
+            <RetryNotice
+              message="Couldn't load your question. Check your connection."
+              disabled={isBusy}
+              onRetry={() => void connect()}
+            />
+          </BottomSheet>
+        ) : null}
       </KeyboardAvoidingView>
     </View>
   );

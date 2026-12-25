@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQueryClient } from "@tanstack/react-query";
 
 import {
+  CARD_PEEK,
   MatchHeader,
   MatchOverlay,
   SwipeCard,
@@ -30,8 +31,14 @@ import { successNotificationHaptic } from "@/utils/haptic";
 import { notify } from "@/utils/notify";
 
 export default function MatchesScreen() {
-  const { colors, spacing, isTablet } = useAppTheme();
+  const { colors, spacing, radii, isTablet } = useAppTheme();
   const insets = useSafeAreaInsets();
+  // Clear the floating tab bar (bar + its bottom gap) plus breathing room, so
+  // the card never runs underneath it on iOS or Android.
+  const cardBottomGap =
+    FLOATING_TAB_BAR_HEIGHT +
+    floatingTabBarBottomInset(insets.bottom) +
+    spacing.lg;
   const router = useRouter();
   const queryClient = useQueryClient();
 
@@ -234,34 +241,16 @@ export default function MatchesScreen() {
               style={{
                 flex: 1,
                 width: "100%",
-                maxWidth: isTablet ? 460 : undefined,
-                paddingTop: spacing.md,
-                paddingBottom: spacing.lg,
-                gap: spacing.lg,
+                maxWidth: isTablet ? 420 : undefined,
+                marginTop: CARD_PEEK * 2 + spacing.md,
+                marginBottom: cardBottomGap,
               }}
             >
               <Skeleton
-                style={{ flex: 1, minHeight: 420 }}
-                height={420}
-                radius={28}
+                style={{ flex: 1 }}
+                height={0}
+                radius={radii.xxl}
               />
-              <View style={{ gap: spacing.sm, paddingHorizontal: spacing.xs }}>
-                <Skeleton width="58%" height={18} />
-                <Skeleton width="38%" height={14} />
-              </View>
-              <View
-                style={{
-                  flexDirection: "row",
-                  justifyContent: "center",
-                  alignItems: "center",
-                  gap: spacing.xl,
-                  paddingTop: spacing.sm,
-                }}
-              >
-                <Skeleton width={58} height={58} radius={29} />
-                <Skeleton width={72} height={72} radius={36} />
-                <Skeleton width={58} height={58} radius={29} />
-              </View>
             </View>
           ) : matchesQuery.isError ? (
             <View style={{ flex: 1, justifyContent: "center" }}>
@@ -280,12 +269,9 @@ export default function MatchesScreen() {
                 width: "100%",
                 maxWidth: isTablet ? 420 : undefined,
                 position: "relative",
-                // Clear the floating tab bar (bar + its bottom gap) plus breathing
-                // room, so the card never runs underneath it on iOS or Android.
-                marginBottom:
-                  FLOATING_TAB_BAR_HEIGHT +
-                  floatingTabBarBottomInset(insets.bottom) +
-                  spacing.lg,
+                // Room for the two waiting cards that peek out above.
+                marginTop: CARD_PEEK * 2 + spacing.md,
+                marginBottom: cardBottomGap,
               }}
             >
               {visibleCards.map(({ profile, depth }) => (

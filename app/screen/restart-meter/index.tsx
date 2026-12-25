@@ -1,11 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { PressableOpacity } from "@/components/ui/PressableOpacity";
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Pressable,
   RefreshControl,
@@ -18,7 +17,6 @@ import Animated, {
   Easing,
   FadeIn,
   FadeInDown,
-  useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
@@ -28,15 +26,6 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, {
-  Circle,
-  Defs,
-  G,
-  Line,
-  RadialGradient,
-  Stop,
-} from "react-native-svg";
-
 import type { CompatibilityDimension } from "@/api/aiChat";
 import {
   getErrorMessage,
@@ -46,174 +35,22 @@ import {
 import {
   useAssessmentProgress,
   useCompatibilityScore,
+  useMyProfile,
   useRestartMeter,
 } from "@/api/profile/hooks/useProfile";
+import {
+  MeterBackdrop,
+  MeterGauge,
+  MeterInsight,
+  MeterRadar,
+  MIN_RADAR_AXES,
+  useMeterColors,
+  type MeterPalette,
+} from "@/components/restart-meter";
 import { AppText } from "@/components/ui/AppText";
 import { useAppTheme, useThemedStyles } from "@/theme/useAppTheme";
 import { selectionHaptic } from "@/utils/haptic";
 import { profileImageSource } from "@/utils/image";
-
-// ─── Design tokens ────────────────────────────────────────────────────────────
-
-type MeterPalette = {
-  bgTop: string;
-  bgMid: string;
-  bgBottom: string;
-  orbA: string;
-  orbB: string;
-  orbC: string;
-  orbOpacityA: number;
-  orbOpacityB: number;
-  orbOpacityC: number;
-
-  glass: string;
-  glassStrong: string;
-  glassEdge: string;
-  glassSheen: string;
-  glassSheenSoft: string;
-  border: string;
-  track: string;
-
-  textPrimary: string;
-  textSecondary: string;
-  textMuted: string;
-  bodyText: string;
-
-  accent: string;
-  accentSoft: string;
-  accentDeep: string;
-  good: string;
-  info: string;
-  warn: string;
-  bad: string;
-
-  insetBg: string;
-  insetBorder: string;
-  iconChipBg: string;
-  iconChipFg: string;
-  growthBg: string;
-  growthBorder: string;
-  considerBg: string;
-  considerBorder: string;
-  strongWarnText: string;
-
-  skeleton: string;
-  footerBg: string;
-  gaugeTick: string;
-  gaugeDot: string;
-  scoreShadow: string;
-  ctaBg: string;
-  ctaFg: string;
-};
-
-/** Immersive dark meter (the original look). */
-const DARK_METER: MeterPalette = {
-  bgTop: "#0A0518",
-  bgMid: "#150A2E",
-  bgBottom: "#2A1150",
-  orbA: "#7C3AED",
-  orbB: "#EC4899",
-  orbC: "#38BDF8",
-  orbOpacityA: 0.28,
-  orbOpacityB: 0.18,
-  orbOpacityC: 0.1,
-
-  glass: "rgba(255,255,255,0.055)",
-  glassStrong: "rgba(255,255,255,0.09)",
-  glassEdge: "rgba(255,255,255,0.14)",
-  glassSheen: "rgba(255,255,255,0.16)",
-  glassSheenSoft: "rgba(255,255,255,0.02)",
-  border: "rgba(255,255,255,0.1)",
-  track: "rgba(255,255,255,0.08)",
-
-  textPrimary: "#FFFFFF",
-  textSecondary: "rgba(255,255,255,0.74)",
-  textMuted: "rgba(255,255,255,0.48)",
-  bodyText: "rgba(255,255,255,0.86)",
-
-  accent: "#C084FC",
-  accentSoft: "#E9D5FF",
-  accentDeep: "#2E1065",
-  good: "#4ADE80",
-  info: "#38BDF8",
-  warn: "#FBBF24",
-  bad: "#F87171",
-
-  insetBg: "rgba(0,0,0,0.14)",
-  insetBorder: "rgba(255,255,255,0.08)",
-  iconChipBg: "rgba(255,255,255,0.08)",
-  iconChipFg: "rgba(255,255,255,0.75)",
-  growthBg: "rgba(251,191,36,0.08)",
-  growthBorder: "rgba(251,191,36,0.16)",
-  considerBg: "rgba(192,132,252,0.08)",
-  considerBorder: "rgba(192,132,252,0.16)",
-  strongWarnText: "#FDE68A",
-
-  skeleton: "rgba(255,255,255,0.08)",
-  footerBg: "rgba(10,5,24,0.92)",
-  gaugeTick: "rgba(255,255,255,0.22)",
-  gaugeDot: "#FFFFFF",
-  scoreShadow: "rgba(0,0,0,0.35)",
-  ctaBg: "#FFFFFF",
-  ctaFg: "#2E1065",
-};
-
-/** Soft lavender meter for light mode. */
-const LIGHT_METER: MeterPalette = {
-  bgTop: "#FBF9FF",
-  bgMid: "#F4EEFF",
-  bgBottom: "#EADFFF",
-  orbA: "#A78BFA",
-  orbB: "#F9A8D4",
-  orbC: "#7DD3FC",
-  orbOpacityA: 0.2,
-  orbOpacityB: 0.14,
-  orbOpacityC: 0.12,
-
-  glass: "rgba(255,255,255,0.72)",
-  glassStrong: "rgba(255,255,255,0.9)",
-  glassEdge: "rgba(109,40,217,0.14)",
-  glassSheen: "rgba(255,255,255,0.65)",
-  glassSheenSoft: "rgba(137,68,255,0.02)",
-  border: "rgba(46,16,101,0.1)",
-  track: "rgba(46,16,101,0.1)",
-
-  textPrimary: "#1A1020",
-  textSecondary: "rgba(26,16,32,0.72)",
-  textMuted: "rgba(26,16,32,0.5)",
-  bodyText: "rgba(26,16,32,0.82)",
-
-  accent: "#7C3AED",
-  accentSoft: "#6D28D9",
-  accentDeep: "#2E1065",
-  good: "#059669",
-  info: "#0284C7",
-  warn: "#B45309",
-  bad: "#DC2626",
-
-  insetBg: "rgba(124,58,237,0.05)",
-  insetBorder: "rgba(46,16,101,0.08)",
-  iconChipBg: "rgba(46,16,101,0.06)",
-  iconChipFg: "rgba(26,16,32,0.62)",
-  growthBg: "rgba(180,83,9,0.08)",
-  growthBorder: "rgba(180,83,9,0.2)",
-  considerBg: "rgba(124,58,237,0.08)",
-  considerBorder: "rgba(124,58,237,0.2)",
-  strongWarnText: "#92400E",
-
-  skeleton: "rgba(46,16,101,0.08)",
-  footerBg: "rgba(251,249,255,0.96)",
-  gaugeTick: "rgba(46,16,101,0.18)",
-  gaugeDot: "#FFFFFF",
-  scoreShadow: "transparent",
-  ctaBg: "#7C3AED",
-  ctaFg: "#FFFFFF",
-};
-
-function useMeterColors(): MeterPalette {
-  const { isDark } = useAppTheme();
-  return isDark ? DARK_METER : LIGHT_METER;
-}
 
 const FONT = {
   regular: "Poppins_400Regular",
@@ -250,6 +87,11 @@ function formatCalculatedAt(iso?: string): string | null {
     hour: "numeric",
     minute: "2-digit",
   });
+}
+
+/** Dimension scores arrive as points out of the dimension's weight. */
+function toPercent(points: number, weight: number): number {
+  return weight > 0 ? clamp((points / weight) * 100, 0, 100) : 0;
 }
 
 function getInitials(name?: string): string {
@@ -396,100 +238,6 @@ function getScoreColor(score: number, C: MeterPalette): string {
   return C.bad;
 }
 
-// ─── Ambient background orbs ──────────────────────────────────────────────────
-
-function AmbientBackdrop() {
-  const C = useMeterColors();
-  const driftA = useSharedValue(0);
-  const driftB = useSharedValue(0);
-
-  useEffect(() => {
-    driftA.value = withRepeat(
-      withSequence(
-        withTiming(1, { duration: 9000, easing: Easing.inOut(Easing.sin) }),
-        withTiming(0, { duration: 9000, easing: Easing.inOut(Easing.sin) }),
-      ),
-      -1,
-      false,
-    );
-    driftB.value = withRepeat(
-      withSequence(
-        withTiming(1, { duration: 11000, easing: Easing.inOut(Easing.sin) }),
-        withTiming(0, { duration: 11000, easing: Easing.inOut(Easing.sin) }),
-      ),
-      -1,
-      false,
-    );
-  }, [driftA, driftB]);
-
-  const orbAStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: driftA.value * 40 - 20 },
-      { translateY: driftA.value * -30 + 15 },
-    ],
-  }));
-
-  const orbBStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: driftB.value * -50 + 25 },
-      { translateY: driftB.value * 35 - 18 },
-    ],
-  }));
-
-  return (
-    <View
-      pointerEvents="none"
-      style={[StyleSheet.absoluteFill, { overflow: "hidden" }]}
-    >
-      <Animated.View
-        style={[
-          {
-            position: "absolute",
-            top: -120,
-            left: -100,
-            width: 380,
-            height: 380,
-            borderRadius: 190,
-            backgroundColor: C.orbA,
-            opacity: C.orbOpacityA,
-          },
-          orbAStyle,
-        ]}
-      />
-      <Animated.View
-        style={[
-          {
-            position: "absolute",
-            bottom: -140,
-            right: -120,
-            width: 360,
-            height: 360,
-            borderRadius: 180,
-            backgroundColor: C.orbB,
-            opacity: C.orbOpacityB,
-          },
-          orbBStyle,
-        ]}
-      />
-      <Animated.View
-        style={[
-          {
-            position: "absolute",
-            top: 260,
-            right: -140,
-            width: 300,
-            height: 300,
-            borderRadius: 150,
-            backgroundColor: C.orbC,
-            opacity: C.orbOpacityC,
-          },
-          orbAStyle,
-        ]}
-      />
-    </View>
-  );
-}
-
 // ─── Glass card ───────────────────────────────────────────────────────────────
 
 function GlassCard({
@@ -534,184 +282,6 @@ function GlassCard({
   );
 }
 
-// ─── Animated arc gauge with ticks + halo ────────────────────────────────────
-
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
-
-const GAUGE_STROKE = 14;
-
-function ArcGauge({
-  score,
-  color,
-  size,
-}: {
-  score: number;
-  color: string;
-  size: number;
-}) {
-  const C = useMeterColors();
-  const radius = (size - GAUGE_STROKE - 10) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const arcLength = circumference * 0.75; // 270° arc
-  const progress = useSharedValue(0);
-  const halo = useSharedValue(0);
-
-  useEffect(() => {
-    progress.value = withTiming(clamp(score, 0, 100) / 100, {
-      duration: 1300,
-      easing: Easing.out(Easing.cubic),
-    });
-    halo.value = withRepeat(
-      withSequence(
-        withTiming(1, { duration: 1800, easing: Easing.inOut(Easing.quad) }),
-        withTiming(0, { duration: 1800, easing: Easing.inOut(Easing.quad) }),
-      ),
-      -1,
-      false,
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [score]);
-
-  const animatedProps = useAnimatedProps(() => {
-    "worklet";
-    const filled = arcLength * progress.value;
-    return {
-      strokeDasharray: `${filled} ${circumference - filled}`,
-    };
-  });
-
-  const haloStyle = useAnimatedStyle(() => ({
-    opacity: 0.25 + halo.value * 0.35,
-    transform: [{ scale: 0.94 + halo.value * 0.06 }],
-  }));
-
-  const cx = size / 2;
-  const cy = size / 2;
-
-  // Tick marks around the 270° arc
-  const ticks = useMemo(() => {
-    const arr: {
-      x1: number;
-      y1: number;
-      x2: number;
-      y2: number;
-      major: boolean;
-    }[] = [];
-    const total = 36;
-    const startAngle = 135;
-    const sweep = 270;
-    const inner = radius - GAUGE_STROKE / 2 - 5;
-    const outer = inner - (Math.round(size * 0.022) + 2);
-    for (let i = 0; i <= total; i++) {
-      const angle = ((startAngle + (sweep * i) / total) * Math.PI) / 180;
-      const major = i % 6 === 0;
-      arr.push({
-        x1: cx + Math.cos(angle) * inner,
-        y1: cy + Math.sin(angle) * inner,
-        x2: cx + Math.cos(angle) * (major ? outer - 3 : outer),
-        y2: cy + Math.sin(angle) * (major ? outer - 3 : outer),
-        major,
-      });
-    }
-    return arr;
-  }, [cx, cy, radius, size]);
-
-  return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      {/* Pulsing halo */}
-      <Animated.View
-        style={[
-          {
-            position: "absolute",
-            width: size * 0.82,
-            height: size * 0.82,
-            borderRadius: size * 0.41,
-            backgroundColor: color,
-          },
-          haloStyle,
-        ]}
-      />
-      <Svg
-        width={size}
-        height={size}
-        style={{ transform: [{ rotate: "0deg" }] }}
-      >
-        <Defs>
-          <RadialGradient id="gaugeGlow" cx="50%" cy="50%" r="50%">
-            <Stop offset="0%" stopColor={color} stopOpacity="0.35" />
-            <Stop offset="70%" stopColor={color} stopOpacity="0.05" />
-            <Stop offset="100%" stopColor={color} stopOpacity="0" />
-          </RadialGradient>
-        </Defs>
-
-        {/* Soft inner glow disc */}
-        <Circle cx={cx} cy={cy} r={radius * 0.86} fill="url(#gaugeGlow)" />
-
-        {/* Tick marks */}
-        <G>
-          {ticks.map((tk, i) => (
-            <Line
-              key={i}
-              x1={tk.x1}
-              y1={tk.y1}
-              x2={tk.x2}
-              y2={tk.y2}
-              stroke={C.gaugeTick}
-              strokeWidth={tk.major ? 1.6 : 1}
-              strokeLinecap="round"
-              opacity={tk.major ? 0.7 : 0.35}
-            />
-          ))}
-        </G>
-
-        {/* Track */}
-        <Circle
-          cx={cx}
-          cy={cy}
-          r={radius}
-          stroke={C.track}
-          strokeWidth={GAUGE_STROKE}
-          fill="none"
-          strokeDasharray={`${arcLength} ${circumference - arcLength}`}
-          strokeLinecap="round"
-          transform={`rotate(135 ${cx} ${cy})`}
-        />
-
-        {/* Progress */}
-        <AnimatedCircle
-          cx={cx}
-          cy={cy}
-          r={radius}
-          stroke={color}
-          strokeWidth={GAUGE_STROKE}
-          fill="none"
-          animatedProps={animatedProps}
-          strokeLinecap="round"
-          transform={`rotate(135 ${cx} ${cy})`}
-        />
-
-        {/* Leading dot */}
-        <Circle
-          cx={cx}
-          cy={cy}
-          r={GAUGE_STROKE / 2 + 1}
-          fill={C.gaugeDot}
-          opacity={0.9}
-          transform={`rotate(${135 + (270 * clamp(score, 0, 100)) / 100} ${cx} ${cy}) translate(${cx + radius - cx} 0)`}
-          // Note: dot positioning via transform above; kept subtle.
-        />
-      </Svg>
-    </View>
-  );
-}
-
 // ─── Animated progress bar ────────────────────────────────────────────────────
 
 function ProgressBar({
@@ -739,7 +309,7 @@ function ProgressBar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
 
-  const animStyle = useAnimatedProps(() => ({
+  const animStyle = useAnimatedStyle(() => ({
     width: `${widthPct.value}%` as `${number}%`,
   }));
 
@@ -754,18 +324,17 @@ function ProgressBar({
     >
       <Animated.View
         style={[
-          {
-            height: "100%",
-            borderRadius: height / 2,
-            backgroundColor: color,
-            shadowColor: color,
-            shadowOpacity: 0.6,
-            shadowRadius: 6,
-            shadowOffset: { width: 0, height: 0 },
-          },
+          { height: "100%", borderRadius: height / 2, overflow: "hidden" },
           animStyle,
         ]}
-      />
+      >
+        <LinearGradient
+          colors={[`${color}80`, color]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={{ flex: 1 }}
+        />
+      </Animated.View>
     </View>
   );
 }
@@ -1236,6 +805,163 @@ function HighlightTile({
   );
 }
 
+// ─── Two people, one hero ─────────────────────────────────────────────────────
+
+function CoupleAvatars({
+  myPhoto,
+  myGender,
+  theirPhoto,
+  theirName,
+  color,
+}: {
+  myPhoto?: string | null;
+  myGender?: string | null;
+  theirPhoto: string;
+  theirName: string;
+  color: string;
+}) {
+  const t = useAppTheme();
+  const C = useMeterColors();
+  const size = t.ms(76);
+  const badge = t.ms(30);
+  const frame = {
+    width: size,
+    height: size,
+    borderRadius: size / 2,
+    borderWidth: 3,
+    overflow: "hidden" as const,
+    backgroundColor: C.accentDeep,
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
+  };
+
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center" }}>
+      <Animated.View
+        entering={FadeInDown.delay(60).duration(420)}
+        style={[frame, { borderColor: C.you }]}
+      >
+        <Image
+          source={profileImageSource(myPhoto, myGender)}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+        />
+      </Animated.View>
+      <Animated.View
+        entering={FadeInDown.delay(140).duration(420)}
+        style={[frame, { borderColor: C.them, marginLeft: -t.ms(14) }]}
+      >
+        {theirPhoto ? (
+          <Image
+            source={profileImageSource(theirPhoto)}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+          />
+        ) : (
+          <AppText
+            style={{
+              fontFamily: FONT.bold,
+              fontSize: t.fs(20),
+              color: "#FFFFFF",
+            }}
+          >
+            {getInitials(theirName)}
+          </AppText>
+        )}
+      </Animated.View>
+      <View
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          bottom: -t.ms(6),
+          left: size - t.ms(7) - badge / 2,
+          width: badge,
+          height: badge,
+          borderRadius: badge / 2,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: C.bgTop,
+          borderWidth: 1.5,
+          borderColor: color,
+        }}
+      >
+        <Ionicons name="heart" size={t.ms(15)} color={C.them} />
+      </View>
+    </View>
+  );
+}
+
+// ─── Strengths / areas to nurture ─────────────────────────────────────────────
+
+function DimensionTile({
+  title,
+  icon,
+  color,
+  items,
+  delay,
+}: {
+  title: string;
+  icon: IconName;
+  color: string;
+  items: { key: string; value: number; meta: { label: string } }[];
+  delay: number;
+}) {
+  const t = useAppTheme();
+  const C = useMeterColors();
+  return (
+    <Animated.View
+      entering={FadeInDown.delay(delay).duration(360)}
+      style={{
+        flex: 1,
+        gap: t.spacing.md,
+        padding: t.spacing.lg,
+        borderRadius: t.radii.xl,
+        borderWidth: 1,
+        borderColor: `${color}3D`,
+        backgroundColor: `${color}14`,
+      }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
+        <Ionicons name={icon} size={t.ms(16)} color={color} />
+        <AppText
+          style={{
+            flex: 1,
+            fontFamily: FONT.semi,
+            fontSize: t.fs(13.5),
+            color,
+          }}
+        >
+          {title}
+        </AppText>
+      </View>
+      {items.map((item) => (
+        <View key={item.key}>
+          <AppText
+            style={{
+              fontFamily: FONT.bold,
+              fontSize: t.fs(18),
+              color: C.textPrimary,
+              fontVariant: ["tabular-nums"],
+            }}
+          >
+            {Math.round(item.value)}%
+          </AppText>
+          <AppText
+            style={{
+              fontFamily: FONT.medium,
+              fontSize: t.fs(12.5),
+              lineHeight: t.fs(12.5) * 1.45,
+              color: C.textSecondary,
+            }}
+          >
+            {item.meta.label}
+          </AppText>
+        </View>
+      ))}
+    </Animated.View>
+  );
+}
+
 // ─── Shimmer skeleton ─────────────────────────────────────────────────────────
 
 function ShimmerBlock({
@@ -1683,6 +1409,7 @@ export default function RestartMeterScreen() {
   const t = useAppTheme();
   const C = useMeterColors();
 
+  const { data: myProfile } = useMyProfile({ enabled: isCompatibilityMode });
   const selfMeterQuery = useRestartMeter();
   const progressQuery = useAssessmentProgress();
   const compatibilityQuery = useCompatibilityScore(
@@ -1784,28 +1511,6 @@ export default function RestartMeterScreen() {
       alignItems: "center" as const,
       gap: th.spacing.md,
     },
-    scoreOverlay: {
-      position: "absolute" as const,
-      alignItems: "center" as const,
-      justifyContent: "center" as const,
-    },
-    scoreNum: {
-      fontFamily: FONT.bold,
-      fontSize: th.fs(48),
-      color: C.textPrimary,
-      lineHeight: Math.round(th.fs(48) * 1.12),
-      fontVariant: ["tabular-nums"] as const,
-      letterSpacing: -1,
-      textShadowColor: C.scoreShadow,
-      textShadowRadius: 12,
-      textShadowOffset: { width: 0, height: 2 },
-    },
-    scoreLabel: {
-      fontFamily: FONT.regular,
-      fontSize: th.fs(12),
-      color: C.textMuted,
-      letterSpacing: 0.3,
-    },
     levelPill: {
       flexDirection: "row" as const,
       alignItems: "center" as const,
@@ -1879,7 +1584,8 @@ export default function RestartMeterScreen() {
     },
   }));
 
-  const gaugeSize = Math.min(width * 0.6, 232);
+  const gaugeSize = Math.min(width * 0.7, 290);
+  const radarSize = Math.min(width - t.spacing.lg * 4, 320);
 
   const compat = compatibilityQuery.data;
   const breakdownEntries = useMemo(
@@ -1923,7 +1629,7 @@ export default function RestartMeterScreen() {
           end={{ x: 0.3, y: 1 }}
           style={styles.container}
         >
-          <AmbientBackdrop />
+          <MeterBackdrop />
 
           <View style={styles.header}>
             <PressableOpacity
@@ -1997,53 +1703,17 @@ export default function RestartMeterScreen() {
                     accessibilityLabel={`View ${displayName}'s profile`}
                     style={{
                       alignItems: "center",
-                      gap: 8,
+                      gap: 14,
                       // opacity: pressed ? 0.82 : 1,
                     }}
                   >
-                    <View
-                      style={{
-                        width: t.ms(72),
-                        height: t.ms(72),
-                        borderRadius: t.ms(36),
-                        padding: 3,
-                        borderWidth: 2,
-                        borderColor: `${tierVisual.color}AA`,
-                        shadowColor: tierVisual.color,
-                        shadowOpacity: 0.5,
-                        shadowRadius: 16,
-                        shadowOffset: { width: 0, height: 0 },
-                      }}
-                    >
-                      <View
-                        style={{
-                          flex: 1,
-                          borderRadius: t.ms(33),
-                          overflow: "hidden",
-                          backgroundColor: "rgba(137,68,255,0.3)",
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}
-                      >
-                        {targetUserPhoto ? (
-                          <Image
-                            source={profileImageSource(targetUserPhoto)}
-                            style={StyleSheet.absoluteFill}
-                            contentFit="cover"
-                          />
-                        ) : (
-                          <AppText
-                            style={{
-                              fontFamily: FONT.bold,
-                              fontSize: t.fs(20),
-                              color: "#fff",
-                            }}
-                          >
-                            {getInitials(displayName)}
-                          </AppText>
-                        )}
-                      </View>
-                    </View>
+                    <CoupleAvatars
+                      myPhoto={myProfile?.profilePhoto}
+                      myGender={myProfile?.gender}
+                      theirPhoto={targetUserPhoto}
+                      theirName={displayName}
+                      color={tierVisual.color}
+                    />
                     <View style={{ alignItems: "center" }}>
                       <AppText
                         style={{
@@ -2072,25 +1742,14 @@ export default function RestartMeterScreen() {
                   </Pressable>
 
                   <View style={{ marginTop: t.spacing.sm }}>
-                    <ArcGauge
+                    <MeterGauge
                       score={overallScore}
+                      scoreText={formatScore(overallScore)}
+                      suffix="%"
+                      caption="compatible"
                       color={tierVisual.color}
                       size={gaugeSize}
                     />
-                    <View
-                      style={[
-                        styles.scoreOverlay,
-                        { width: gaugeSize, height: gaugeSize },
-                      ]}
-                    >
-                      <AppText
-                        style={styles.scoreNum}
-                        maxFontSizeMultiplier={1.1}
-                      >
-                        {formatScore(overallScore)}%
-                      </AppText>
-                      <AppText style={styles.scoreLabel}>compatibility</AppText>
-                    </View>
                   </View>
 
                   <View
@@ -2137,6 +1796,41 @@ export default function RestartMeterScreen() {
                       delay={160}
                     />
                   </View>
+                ) : null}
+
+                {/* Two shapes, one chart */}
+                {breakdownEntries.length >= MIN_RADAR_AXES ? (
+                  <Animated.View
+                    entering={FadeInDown.delay(180).duration(360)}
+                    style={styles.section}
+                  >
+                    <AppText style={styles.sectionTitle}>
+                      Where you overlap
+                    </AppText>
+                    <MeterRadar
+                      size={radarSize}
+                      axes={breakdownEntries.map(([key]) => ({
+                        key,
+                        ...friendlyDimMeta(key),
+                      }))}
+                      series={[
+                        {
+                          name: "You",
+                          color: C.you,
+                          values: breakdownEntries.map(([, d]) =>
+                            toPercent(d.userAScore, d.weight),
+                          ),
+                        },
+                        {
+                          name: displayName.split(" ")[0] || "Match",
+                          color: C.them,
+                          values: breakdownEntries.map(([, d]) =>
+                            toPercent(d.userBScore, d.weight),
+                          ),
+                        },
+                      ]}
+                    />
+                  </Animated.View>
                 ) : null}
 
                 {/* Breakdown */}
@@ -2209,7 +1903,6 @@ export default function RestartMeterScreen() {
   const info = getLevelInfo(meter?.level ?? "low", C);
   const dimensions = meter?.breakdown ?? {};
 
-  console.log("meter------------>", meter);
   const dimEntries = Object.entries(dimensions)
     .map(([key, val]) => ({
       key,
@@ -2219,8 +1912,11 @@ export default function RestartMeterScreen() {
     .sort((a, b) => b.value - a.value);
   const hasDimensions = dimEntries.length > 0;
   const topStrengths = dimEntries.slice(0, 2);
-  const nurtureAreas = dimEntries.slice(-2).reverse();
-  const ctaInk = t.isDark ? "#3B1F6E" : "#FFFFFF";
+  // A dimension already at 100% has nothing left to nurture.
+  const nurtureAreas = dimEntries
+    .slice(-2)
+    .reverse()
+    .filter((dim) => Math.round(dim.value) < 100);
   return (
     <View style={styles.container}>
       <StatusBar style={t.isDark ? "light" : "dark"} />
@@ -2230,7 +1926,7 @@ export default function RestartMeterScreen() {
         end={{ x: 0.3, y: 1 }}
         style={styles.container}
       >
-        <AmbientBackdrop />
+        <MeterBackdrop />
 
         <View style={styles.header}>
           <PressableOpacity
@@ -2297,20 +1993,13 @@ export default function RestartMeterScreen() {
               entering={FadeIn.duration(420)}
               style={styles.gaugeSection}
             >
-              <View>
-                <ArcGauge score={score} color={info.color} size={gaugeSize} />
-                <View
-                  style={[
-                    styles.scoreOverlay,
-                    { width: gaugeSize, height: gaugeSize },
-                  ]}
-                >
-                  <AppText style={styles.scoreNum} maxFontSizeMultiplier={1.1}>
-                    {score}
-                  </AppText>
-                  <AppText style={styles.scoreLabel}>out of 100</AppText>
-                </View>
-              </View>
+              <MeterGauge
+                score={score}
+                scoreText={String(score)}
+                caption="out of 100"
+                color={info.color}
+                size={gaugeSize}
+              />
 
               <View
                 style={[
@@ -2345,6 +2034,7 @@ export default function RestartMeterScreen() {
             {meter?.summary ? (
               <Animated.View entering={FadeInDown.delay(80).duration(360)}>
                 <GlassCard
+                  highlight={false}
                   radius={t.radii.xl + 2}
                   padding={t.spacing.lg}
                   style={{
@@ -2371,16 +2061,7 @@ export default function RestartMeterScreen() {
                       What the AI noticed
                     </AppText>
                   </View>
-                  <AppText
-                    style={{
-                      fontFamily: FONT.regular,
-                      fontSize: t.fs(13.5),
-                      color: C.bodyText,
-                      lineHeight: t.fs(13.5) * 1.7,
-                    }}
-                  >
-                    {meter.summary}
-                  </AppText>
+                  <MeterInsight summary={meter.summary} />
                 </GlassCard>
               </Animated.View>
             ) : null}
@@ -2388,179 +2069,22 @@ export default function RestartMeterScreen() {
             {/* Strengths and areas to nurture */}
             {dimEntries.length >= 4 ? (
               <View style={{ flexDirection: "row", gap: t.spacing.sm + 2 }}>
-                <Animated.View
-                  entering={FadeInDown.delay(140).duration(360)}
-                  style={{ flex: 1 }}
-                >
-                  <View
-                    style={{
-                      flex: 1,
-                      gap: t.spacing.sm,
-                      backgroundColor: `${C.good}12`,
-                      borderWidth: 1,
-                      borderColor: `${C.good}3D`,
-                      borderRadius: t.radii.lg + 4,
-                      padding: t.spacing.md,
-                      overflow: "hidden",
-                    }}
-                  >
-                    <LinearGradient
-                      colors={[`${C.good}29`, "transparent"]}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 0.5, y: 1 }}
-                      style={StyleSheet.absoluteFill}
-                      pointerEvents="none"
-                    />
-                    <View
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 7,
-                      }}
-                    >
-                      <Ionicons
-                        name="checkmark-circle"
-                        size={t.ms(16)}
-                        color={C.good}
-                      />
-                      <AppText
-                        style={{
-                          fontFamily: FONT.semi,
-                          fontSize: t.fs(12.5),
-                          color: C.good,
-                          letterSpacing: 0.2,
-                        }}
-                      >
-                        Your strengths
-                      </AppText>
-                    </View>
-                    {topStrengths.map((dim) => (
-                      <View
-                        key={dim.key}
-                        style={{
-                          flexDirection: "row",
-                          alignItems: "center",
-                          gap: 7,
-                        }}
-                      >
-                        <View
-                          style={{
-                            width: 22,
-                            height: 22,
-                            borderRadius: 11,
-                            backgroundColor: C.iconChipBg,
-                            alignItems: "center",
-                            justifyContent: "center",
-                          }}
-                        >
-                          <Ionicons
-                            name={dim.meta.icon}
-                            size={t.ms(12)}
-                            color={C.iconChipFg}
-                          />
-                        </View>
-                        <AppText
-                          style={{
-                            flex: 1,
-                            fontFamily: FONT.medium,
-                            fontSize: t.fs(12.5),
-                            color: C.textPrimary,
-                          }}
-                          numberOfLines={1}
-                        >
-                          {dim.meta.label}
-                        </AppText>
-                      </View>
-                    ))}
-                  </View>
-                </Animated.View>
-
-                <Animated.View
-                  entering={FadeInDown.delay(200).duration(360)}
-                  style={{ flex: 1 }}
-                >
-                  <View
-                    style={{
-                      flex: 1,
-                      gap: t.spacing.sm,
-                      backgroundColor: `${C.warn}12`,
-                      borderWidth: 1,
-                      borderColor: `${C.warn}3D`,
-                      borderRadius: t.radii.lg + 4,
-                      padding: t.spacing.md,
-                      overflow: "hidden",
-                    }}
-                  >
-                    <LinearGradient
-                      colors={[`${C.warn}29`, "transparent"]}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 0.5, y: 1 }}
-                      style={StyleSheet.absoluteFill}
-                      pointerEvents="none"
-                    />
-                    <View
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 7,
-                      }}
-                    >
-                      <Ionicons
-                        name="trending-up-outline"
-                        size={t.ms(16)}
-                        color={C.warn}
-                      />
-                      <AppText
-                        style={{
-                          fontFamily: FONT.semi,
-                          fontSize: t.fs(12.5),
-                          color: C.warn,
-                          letterSpacing: 0.2,
-                        }}
-                      >
-                        To nurture
-                      </AppText>
-                    </View>
-                    {nurtureAreas.map((dim) => (
-                      <View
-                        key={dim.key}
-                        style={{
-                          flexDirection: "row",
-                          alignItems: "center",
-                          gap: 7,
-                        }}
-                      >
-                        <View
-                          style={{
-                            width: 22,
-                            height: 22,
-                            borderRadius: 11,
-                            backgroundColor: C.iconChipBg,
-                            alignItems: "center",
-                            justifyContent: "center",
-                          }}
-                        >
-                          <Ionicons
-                            name={dim.meta.icon}
-                            size={t.ms(12)}
-                            color={C.iconChipFg}
-                          />
-                        </View>
-                        <AppText
-                          style={{
-                            flex: 1,
-                            fontFamily: FONT.medium,
-                            fontSize: t.fs(12.5),
-                            color: C.textPrimary,
-                          }}
-                          numberOfLines={1}
-                        >
-                          {dim.meta.label}
-                        </AppText>
-                      </View>
-                    ))}
-                  </View>
-                </Animated.View>
+                <DimensionTile
+                  title="Your strengths"
+                  icon="checkmark-circle"
+                  color={C.good}
+                  items={topStrengths}
+                  delay={140}
+                />
+                {nurtureAreas.length > 0 ? (
+                  <DimensionTile
+                    title="To nurture"
+                    icon="leaf"
+                    color={C.warn}
+                    items={nurtureAreas}
+                    delay={200}
+                  />
+                ) : null}
               </View>
             ) : null}
 
@@ -2580,6 +2104,17 @@ export default function RestartMeterScreen() {
                 <AppText style={styles.sectionTitle}>
                   Score by dimension
                 </AppText>
+                <MeterRadar
+                  size={radarSize}
+                  axes={dimEntries.map((dim) => ({ key: dim.key, ...dim.meta }))}
+                  series={[
+                    {
+                      name: "You",
+                      color: C.you,
+                      values: dimEntries.map((dim) => dim.value),
+                    },
+                  ]}
+                />
                 {dimEntries.map((dim, i) => (
                   <ScoreRow
                     key={dim.key}
@@ -2592,28 +2127,6 @@ export default function RestartMeterScreen() {
                 ))}
               </Animated.View>
             ) : null}
-
-            {/* Retake */}
-
-            {!assessed && (
-              <View style={styles.cta}>
-                <Ionicons
-                  name={
-                    hasProgress ? "play-circle-outline" : "sparkles-outline"
-                  }
-                  size={t.iconSizes.xs + 1}
-                  color={ctaInk}
-                />
-                <AppText style={styles.ctaText}>
-                  {hasProgress ? "Continue assessment" : "Start assessment"}
-                </AppText>
-                <Ionicons
-                  name="arrow-forward"
-                  size={t.iconSizes.xs + 1}
-                  color={ctaInk}
-                />
-              </View>
-            )}
           </ScrollView>
         )}
       </LinearGradient>
