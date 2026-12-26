@@ -9,7 +9,8 @@ import { PhotosStep, UpdateProfileShell } from "@/components/editProfile";
 import { queryKeys } from "@/hooks/queries/queryKeys";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { successNotificationHaptic } from "@/utils/haptic";
-import { notify } from "@/utils/notify";
+import { assertValidImages } from "@/utils/imageValidation";
+import { showPhotoUploadError } from "@/utils/photoUploadError";
 
 const isRemote = (uri: string) => /^https?:\/\//i.test(uri);
 
@@ -66,6 +67,7 @@ export default function Gallery() {
     setSaving(true);
     try {
       const pending = photos.filter((uri) => uri && !isRemote(uri));
+      assertValidImages(pending);
       const uploaded = new Map<
         string,
         { url: string; fileId?: string | number }
@@ -117,10 +119,7 @@ export default function Gallery() {
       if (router.canGoBack()) router.back();
       else router.replace("/(tabs)/profile");
     } catch (error) {
-      notify(
-        "Could not save photos",
-        error instanceof Error ? error.message : "Please try again.",
-      );
+      showPhotoUploadError("Could not save photos", error);
     } finally {
       setSaving(false);
     }

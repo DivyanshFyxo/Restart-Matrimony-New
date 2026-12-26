@@ -118,7 +118,7 @@ function createTypography(fs: Metrics['fs']): Typography {
 }
 
 export function useAppTheme(): AppTheme {
-  const isDark = useThemeStore((state) => state.isDark);
+  const isDark = useThemeStore((state) => state.themeMode === 'dark');
   const metrics = useMetrics();
   const { top, bottom, left, right } = useSafeAreaInsets();
 

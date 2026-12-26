@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps } from 'react';
 import { type StyleProp, type ViewStyle } from 'react-native';
+import { GlassSurface } from '@/components/ui/GlassSurface';
 import { PressableOpacity } from '@/components/ui/PressableOpacity';
 
 import { selectionHaptic } from '@/utils/haptic';
@@ -8,7 +9,14 @@ import { selectionHaptic } from '@/utils/haptic';
 import { useAppTheme } from '@/theme/useAppTheme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
-type Tone = 'primary' | 'accent' | 'surface' | 'glass' | 'ghost';
+/**
+ * `surface`: glass button for page headers. `photo`: the same button on top of a
+ * photo. `glass`: small solid white badge used on cards.
+ */
+type Tone = 'primary' | 'accent' | 'surface' | 'photo' | 'glass';
+
+/** Every header button uses this size, so they all match the Home menu button. */
+export const HEADER_BUTTON_SIZE = 44;
 
 type IconButtonProps = {
   icon: IconName;
@@ -28,7 +36,7 @@ export function IconButton({
   onPress,
   accessibilityLabel,
   tone = 'surface',
-  size = 36,
+  size = HEADER_BUTTON_SIZE,
   iconColor,
   shape = 'circle',
   style,
@@ -36,20 +44,22 @@ export function IconButton({
 }: IconButtonProps) {
   const { colors, ms, radii } = useAppTheme();
   const dim = ms(size);
+  const radius = shape === 'circle' ? dim / 2 : radii.md;
+  const isGlass = tone === 'surface' || tone === 'photo';
 
   const bg: Record<Tone, string> = {
     primary: colors.primary,
     accent: colors.accent,
-    surface: colors.card,
+    surface: 'transparent',
+    photo: 'transparent',
     glass: 'rgba(255,255,255,0.92)',
-    ghost: 'transparent',
   };
   const fg: Record<Tone, string> = {
     primary: colors.textInverse,
     accent: colors.textInverse,
     surface: colors.text,
+    photo: '#FFFFFF',
     glass: colors.primary,
-    ghost: colors.text,
   };
 
   return (
@@ -62,24 +72,29 @@ export function IconButton({
       hitSlop={8}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      pressedOpacity={0.75}
-      pressedScale={0.94}
+      // Fading a parent switches the glass off on iOS, so glass only scales.
+      pressedOpacity={isGlass ? 1 : 0.75}
+      pressedScale={0.92}
       style={[
         {
           width: dim,
           height: dim,
-          borderRadius: shape === 'circle' ? dim / 2 : radii.md,
+          borderRadius: radius,
           alignItems: 'center',
           justifyContent: 'center',
           backgroundColor: bg[tone],
-          borderWidth: tone === 'surface' ? 1 : 0,
-          borderColor: colors.cardBorder,
-          opacity: disabled ? 0.5 : 1,
+          opacity: disabled && !isGlass ? 0.5 : 1,
         },
         style,
       ]}
     >
-      <Ionicons name={icon} size={dim * 0.5} color={iconColor ?? fg[tone]} />
+      {isGlass ? <GlassSurface radius={radius} onPhoto={tone === 'photo'} /> : null}
+      <Ionicons
+        name={icon}
+        size={dim * 0.5}
+        color={iconColor ?? fg[tone]}
+        style={{ opacity: disabled && isGlass ? 0.4 : 1 }}
+      />
     </PressableOpacity>
   );
 }

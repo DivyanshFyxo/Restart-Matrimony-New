@@ -2,6 +2,7 @@ import { extractApiData } from '@/api/client/apiResponse';
 import { apiClient } from '@/api/client/client';
 import { API_ENDPOINTS } from '@/api/client/endpoints';
 import { env } from '@/config/env';
+import { createImageUploadPart } from '@/utils/imageValidation';
 import { placeId, placeName } from '@/utils/place';
 
 import type {
@@ -494,16 +495,9 @@ export const profileFeatureApi = {
   // ── Photos ──────────────────────────────────────────────────────────────────
 
   async uploadPhoto(uri: string): Promise<UploadPhotoResponse> {
-    const filename = uri.split('/').pop() ?? 'photo.jpg';
-    const extension = filename.split('.').pop()?.toLowerCase();
-    const type = extension === 'png' ? 'image/png'
-      : extension === 'webp' ? 'image/webp'
-        : extension === 'heic' || extension === 'heif' ? 'image/heic'
-          : 'image/jpeg';
-
     const form = new FormData();
-    // React Native FormData accepts this object shape
-    form.append('files', { uri, name: filename, type } as unknown as Blob);
+    // Throws before the request when the file is not an allowed image.
+    form.append('files', createImageUploadPart(uri));
 
     // Override the client's JSON default so Axios preserves FormData instead
     // of serializing the native file part into a JSON object.

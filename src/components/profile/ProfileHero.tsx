@@ -181,7 +181,7 @@ export function ProfileHero({
       />
 
       {/* Empty cover: keep the add-photo CTA over the default image */}
-      {!hasPhotos && (
+      {/* {!hasPhotos && (
         <View
           pointerEvents="box-none"
           style={{
@@ -220,7 +220,7 @@ export function ProfileHero({
             </AppText>
           </TouchableOpacity>
         </View>
-      )}
+      )} */}
 
       {/* Top gradient — keeps floating controls readable */}
       <LinearGradient

@@ -26,10 +26,15 @@ import {
   useUnsaveProfile,
   useInterestStatus,
 } from "@/api/profile/hooks/useProfile";
+import { PhotoDots } from "@/components/profile/PhotoDots";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { IconButton, type IconName } from "@/components/ui/IconButton";
+import {
+  HEADER_BUTTON_SIZE,
+  IconButton,
+  type IconName,
+} from "@/components/ui/IconButton";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { getDisplayName, formatValue } from "@/utils/format";
@@ -260,6 +265,8 @@ export default function MemberProfileScreen() {
 
   const viewLogged = useRef(false);
   const [photoIndex, setPhotoIndex] = useState(0);
+  // False once the content sheet has scrolled up under the header buttons.
+  const [headerOnPhoto, setHeaderOnPhoto] = useState(true);
   const [viewerOpen, setViewerOpen] = useState(false);
   const [localSaved, setLocalSaved] = useState<boolean | null>(null);
 
@@ -376,7 +383,6 @@ export default function MemberProfileScreen() {
   };
 
   /* ───── layout numbers ───── */
-  const HEADER_BTN = 44;
   const imageHeight = Math.min(ms(470), width * 1.2);
   const SHEET_RADIUS = 28;
   const OVERLAP = ms(36); // how far the content sheet rises over the photo
@@ -388,6 +394,14 @@ export default function MemberProfileScreen() {
       : Math.max(insets.bottom, spacing.md);
   const footerHeight = ACTION_SIZE + spacing.sm * 2 + 2;
   const scrollBottomSpace = footerHeight + footerBottom + spacing.xl;
+
+  const onPageScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const sheetTop = imageHeight - OVERLAP - e.nativeEvent.contentOffset.y;
+    const buttonMiddle =
+      insets.top + spacing.xs + ms(HEADER_BUTTON_SIZE) / 2;
+    const next = sheetTop > buttonMiddle;
+    if (next !== headerOnPhoto) setHeaderOnPhoto(next);
+  };
 
   const renderHeader = () => (
     <View
@@ -405,10 +419,8 @@ export default function MemberProfileScreen() {
         }}
       >
         <IconButton
-          icon="chevron-back-outline"
-          tone="glass"
-          iconColor={colors.primary}
-          size={HEADER_BTN}
+          icon="chevron-back"
+          tone={headerOnPhoto ? "photo" : "surface"}
           accessibilityLabel="Go back"
           onPress={goBack}
         />
@@ -416,9 +428,7 @@ export default function MemberProfileScreen() {
         {profile ? (
           <IconButton
             icon={isSaved ? "bookmark" : "bookmark-outline"}
-            tone="glass"
-            iconColor={colors.primary}
-            size={HEADER_BTN}
+            tone={headerOnPhoto ? "photo" : "surface"}
             accessibilityLabel={isSaved ? "Remove from saved" : "Save profile"}
             onPress={handleToggleSave}
           />
@@ -566,7 +576,7 @@ export default function MemberProfileScreen() {
   const languages = (profile.language ?? []).map(formatValue).filter(Boolean);
   const interests = (profile.interests ?? []).map(formatValue).filter(Boolean);
 
-  const showPhotoBars = photos.length > 1;
+  const showPhotoDots = photos.length > 1;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -574,6 +584,8 @@ export default function MemberProfileScreen() {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
+        onScroll={onPageScroll}
+        scrollEventThrottle={32}
         contentContainerStyle={{ paddingBottom: scrollBottomSpace }}
         refreshControl={
           <RefreshControl
@@ -592,7 +604,8 @@ export default function MemberProfileScreen() {
             pagingEnabled
             nestedScrollEnabled
             showsHorizontalScrollIndicator={false}
-            onMomentumScrollEnd={onPhotoScroll}
+            onScroll={onPhotoScroll}
+            scrollEventThrottle={32}
             style={{ height: imageHeight }}
           >
             {photos.map((photo, i) => (
@@ -665,31 +678,21 @@ export default function MemberProfileScreen() {
             }}
           />
 
-          {/* Story-style photo progress bars */}
-          {showPhotoBars ? (
+          {/* Photo position, centred between the two header buttons */}
+          {showPhotoDots ? (
             <View
               pointerEvents="none"
               style={{
                 position: "absolute",
-                top: insets.top + spacing.xs + HEADER_BTN + ms(10),
-                left: spacing.md,
-                right: spacing.md,
-                flexDirection: "row",
-                gap: 4,
+                top: insets.top + spacing.xs,
+                left: 0,
+                right: 0,
+                height: ms(HEADER_BUTTON_SIZE),
+                alignItems: "center",
+                justifyContent: "center",
               }}
             >
-              {photos.map((_, i) => (
-                <View
-                  key={i}
-                  style={{
-                    flex: 1,
-                    height: 3,
-                    borderRadius: 2,
-                    backgroundColor:
-                      i === photoIndex ? "#FFFFFF" : "rgba(255,255,255,0.35)",
-                  }}
-                />
-              ))}
+              <PhotoDots count={photos.length} index={photoIndex} />
             </View>
           ) : null}
 

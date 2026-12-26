@@ -13,8 +13,16 @@ import { Ionicons } from "@expo/vector-icons";
 import { SettingsScreen } from "@/components/sidebar/screens";
 
 import { AppText, Input, Button } from "@/components/ui";
+import { showPhotoError } from "@/store/photoErrorStore";
 import { useAppTheme } from "@/theme/useAppTheme";
+import {
+  createImageUploadPart,
+  ORIGINAL_IMAGE_OPTIONS,
+  validateImage,
+} from "@/utils/imageValidation";
 import { notify } from "@/utils/notify";
+import { showPhotoUploadError } from "@/utils/photoUploadError";
+import { getErrorMessage as getApiErrorMessage } from "@/api/errors";
 import { uploadUserFiles } from "@/api/uploads";
 import { kycApi, type KycStatus } from "@/api/kyc";
 
@@ -96,7 +104,7 @@ function extractMediaId(response: unknown): string | null {
 const validatePan = (v: string) => /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(v);
 const validateAadhaar = (v: string) => /^\d{12}$/.test(v.replace(/\D/g, ""));
 const getErrorMessage = (e: unknown, fb: string) =>
-  e instanceof Error ? e.message : fb;
+  e instanceof Error ? getApiErrorMessage(e) : fb;
 
 // ─── Screen ───────────────────────────────────────────────────────────────
 export default function KycScreen() {
@@ -197,11 +205,11 @@ export default function KycScreen() {
 
     try {
       const formData = new FormData();
-      formData.append("files", {
-        uri,
-        type: "image/jpeg",
-        name: `${step}-${side ?? "selfie"}-${Date.now()}.jpg`,
-      } as unknown as Blob);
+      // Throws before the request when the file is not an allowed image.
+      formData.append(
+        "files",
+        createImageUploadPart(uri, `${step}-${side ?? "selfie"}-${Date.now()}`),
+      );
 
       const response = await uploadUserFiles(formData);
       const mediaId = extractMediaId(response);
@@ -222,7 +230,7 @@ export default function KycScreen() {
       notify("Upload successful", "Your image has been uploaded.");
       return true;
     } catch (error) {
-      notify("Upload failed", getErrorMessage(error, "Please try again."));
+      showPhotoUploadError("Upload failed", error);
       return false;
     } finally {
       setUploading(null);
@@ -242,16 +250,21 @@ export default function KycScreen() {
     if (!permission) return;
 
     try {
-      const options: ImagePicker.ImagePickerOptions = {
-        mediaTypes: ["images"],
-        quality: 0.8,
-        allowsEditing: true,
-        aspect: side ? [3, 2] : [1, 1],
-      };
       const result = fromCamera
-        ? await ImagePicker.launchCameraAsync(options)
-        : await ImagePicker.launchImageLibraryAsync(options);
+        ? await ImagePicker.launchCameraAsync({
+            mediaTypes: ["images"],
+            quality: 0.8,
+            allowsEditing: true,
+            aspect: side ? [3, 2] : [1, 1],
+          })
+        : await ImagePicker.launchImageLibraryAsync(ORIGINAL_IMAGE_OPTIONS);
       if (result.canceled || !result.assets?.[0]) return;
+
+      const invalid = validateImage(result.assets[0]);
+      if (invalid) {
+        showPhotoError(invalid);
+        return;
+      }
 
       const uri = result.assets[0].uri;
 

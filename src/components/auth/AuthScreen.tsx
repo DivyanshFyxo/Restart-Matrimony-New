@@ -1,12 +1,11 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { IconButton } from '@/components/ui/IconButton';
 import { Logo } from '@/components/brand/Logo';
-import { useThemeColors } from '@/hooks/useThemeColors';
 
 import { GridBackdrop } from './GridBackdrop';
 
@@ -21,7 +20,6 @@ type AuthScreenProps = {
 
 export function AuthScreen({ title, description, children, footer, showBack = true, onBack }: AuthScreenProps) {
   const insets = useSafeAreaInsets();
-  const colors = useThemeColors();
 
   const handleBack = () => {
     if (onBack) return onBack();
@@ -41,16 +39,7 @@ export function AuthScreen({ title, description, children, footer, showBack = tr
         >
           <View className="h-11 justify-center">
             {showBack ? (
-              <Pressable
-                onPress={handleBack}
-                hitSlop={12}
-                accessibilityRole="button"
-                accessibilityLabel="Go back"
-                className="h-10 w-10 items-center justify-center rounded-full active:bg-black/5 dark:active:bg-white/10"
-                style={{ marginLeft: -8 }}
-              >
-                <Ionicons name="arrow-back" size={24} color={colors.text} />
-              </Pressable>
+              <IconButton icon="chevron-back" accessibilityLabel="Go back" onPress={handleBack} />
             ) : null}
           </View>
 

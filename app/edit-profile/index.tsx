@@ -147,8 +147,6 @@ export default function EditProfileHub() {
       >
         <IconButton
           icon="arrow-back"
-          tone="ghost"
-          size={40}
           accessibilityLabel="Go back"
           onPress={goBack}
         />

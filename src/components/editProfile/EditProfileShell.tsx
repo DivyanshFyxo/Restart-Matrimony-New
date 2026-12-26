@@ -5,12 +5,12 @@ import { PressableOpacity } from "@/components/ui/PressableOpacity";
 import {
   ActivityIndicator,
   Animated,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
   View,
 } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useMyProfile } from "@/api/profile/hooks/useProfile";
@@ -85,8 +85,8 @@ export function EditProfileShell({
       alignItems: "center",
     },
     headerSide: {
-      width: th.ms(40),
-      height: th.ms(40),
+      width: th.ms(44),
+      height: th.ms(44),
       justifyContent: "center",
     },
     headerCenter: {
@@ -205,7 +205,7 @@ export function EditProfileShell({
     <SafeAreaView edges={["top", "bottom"]} style={styles.root}>
       <KeyboardAvoidingView
         style={styles.keyboard}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior="padding"
       >
         {/* ── Header ───────────────────────────────────────────── */}
         <View style={styles.header}>
@@ -213,8 +213,6 @@ export function EditProfileShell({
             <View style={styles.headerSide}>
               <IconButton
                 icon="arrow-back"
-                tone="ghost"
-                size={40}
                 accessibilityLabel="Go back"
                 disabled={nextLoading}
                 onPress={goBack}
@@ -239,8 +237,6 @@ export function EditProfileShell({
             <View style={[styles.headerSide, { alignItems: "flex-end" }]}>
               <IconButton
                 icon="close"
-                tone="ghost"
-                size={40}
                 accessibilityLabel="Close profile editing"
                 disabled={nextLoading}
                 onPress={() => router.dismissTo("/(tabs)/profile")}

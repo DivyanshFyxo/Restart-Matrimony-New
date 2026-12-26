@@ -6,16 +6,17 @@ import {
   Animated,
   BackHandler,
   Keyboard,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
   View,
 } from "react-native";
 import { PressableOpacity } from "@/components/ui/PressableOpacity";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/ui/AppText";
+import { IconButton } from "@/components/ui/IconButton";
 import type { IconName } from "@/components/ui/IconButton";
 import { useAppTheme, useThemedStyles } from "@/theme/useAppTheme";
 import { selectionHaptic } from "@/utils/haptic";
@@ -94,16 +95,6 @@ export function UpdateProfileShell({
       borderBottomColor: th.colors.cardBorder,
       backgroundColor: th.colors.background,
     },
-    headerBack: {
-      width: th.ms(40),
-      height: th.ms(40),
-      alignItems: "center",
-      justifyContent: "center",
-      borderRadius: th.ms(20),
-      backgroundColor: th.colors.surface,
-      borderWidth: 1,
-      borderColor: th.colors.cardBorder,
-    },
     headerCenter: {
       flex: 1,
       alignItems: "center",
@@ -120,7 +111,7 @@ export function UpdateProfileShell({
       marginTop: 2,
     },
     headerSpacer: {
-      width: th.ms(40),
+      width: th.ms(44),
     },
     scrollContent: {
       flexGrow: 1,
@@ -254,21 +245,16 @@ export function UpdateProfileShell({
     <SafeAreaView edges={["top", "bottom"]} style={styles.root}>
       <KeyboardAvoidingView
         style={styles.keyboard}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior="padding"
       >
         {/* Header */}
         <View style={styles.header}>
-          <PressableOpacity
-            onPress={handleCancel}
-            disabled={nextLoading}
-            hitSlop={8}
-            accessibilityRole="button"
+          <IconButton
+            icon="chevron-back"
             accessibilityLabel="Go back"
-            pressedOpacity={0.6}
-            style={[styles.headerBack, { opacity: nextLoading ? 0.6 : 1 }]}
-          >
-            <Ionicons name="arrow-back" size={t.ms(22)} color={t.colors.text} />
-          </PressableOpacity>
+            disabled={nextLoading}
+            onPress={handleCancel}
+          />
 
           <View style={styles.headerCenter}>
             <AppText

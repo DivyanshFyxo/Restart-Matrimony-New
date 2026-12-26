@@ -15,9 +15,11 @@ import {
 import { profileFeatureApi } from "@/api/profile/api/profile.api";
 import { AppText } from "@/components/ui/AppText";
 import { queryKeys } from "@/hooks/queries/queryKeys";
+import { showPhotoError } from "@/store/photoErrorStore";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { successNotificationHaptic } from "@/utils/haptic";
-import { notify } from "@/utils/notify";
+import { ORIGINAL_IMAGE_OPTIONS, validateImage } from "@/utils/imageValidation";
+import { showPhotoUploadError } from "@/utils/photoUploadError";
 import { persistPickedPhoto } from "@/utils/profilePhotos";
 
 type AvatarPickerProps = {
@@ -55,14 +57,17 @@ export function AvatarPicker({ uri }: AvatarPickerProps) {
       }
     }
 
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: "images",
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.85,
-    });
+    const result = await ImagePicker.launchImageLibraryAsync(
+      ORIGINAL_IMAGE_OPTIONS,
+    );
     const asset = result.canceled ? undefined : result.assets[0];
     if (!asset) return;
+
+    const invalid = validateImage(asset);
+    if (invalid) {
+      showPhotoError(invalid);
+      return;
+    }
 
     const localUri = await persistPickedPhoto(asset.uri);
     if (!localUri) return;
@@ -77,9 +82,9 @@ export function AvatarPicker({ uri }: AvatarPickerProps) {
       });
       await queryClient.invalidateQueries({ queryKey: queryKeys.profile.me() });
       successNotificationHaptic();
-    } catch {
+    } catch (error) {
       setPicked(picked);
-      notify("Could not upload photo", "Please try again.");
+      showPhotoUploadError("Could not upload photo", error);
     } finally {
       setUploading(false);
     }

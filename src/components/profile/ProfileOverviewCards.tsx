@@ -16,7 +16,10 @@ import { AppText } from "@/components/ui/AppText";
 import type { IconName } from "@/components/ui/IconButton";
 import { useAssessmentProgress } from "@/api/profile/hooks/useProfile";
 import { useAppTheme, useThemedStyles } from "@/theme/useAppTheme";
-import type { ProfileSectionId, ProfileStrength } from "@/utils/profileStrength";
+import type {
+  ProfileSectionId,
+  ProfileStrength,
+} from "@/utils/profileStrength";
 
 import { StrengthSectionRow } from "./StrengthSectionRow";
 
@@ -467,11 +470,7 @@ export const ProfileCompletionCard = memo(function ProfileCompletionCard({
     <FadeIn delay={80} style={styles.shadow}>
       <View style={styles.card}>
         <View style={styles.row}>
-          <ProgressRing
-            value={percent}
-            size={t.ms(58)}
-            strokeWidth={t.ms(5)}
-          />
+          <ProgressRing value={percent} size={t.ms(58)} strokeWidth={t.ms(5)} />
           <View style={styles.texts}>
             <View style={styles.titleRow}>
               <AppText
@@ -493,8 +492,11 @@ export const ProfileCompletionCard = memo(function ProfileCompletionCard({
             </AppText>
           </View>
         </View>
-
-        <View style={styles.bars} importantForAccessibility="no-hide-descendants">
+        {/* 
+        <View
+          style={styles.bars}
+          importantForAccessibility="no-hide-descendants"
+        >
           {sections.map((section) => (
             <View key={section.id} style={styles.bar}>
               <View
@@ -509,7 +511,7 @@ export const ProfileCompletionCard = memo(function ProfileCompletionCard({
             </View>
           ))}
         </View>
-
+ */}
         {unfinished.map((section) => (
           <StrengthSectionRow
             key={section.id}

@@ -49,7 +49,7 @@ export default function FavoritesScreen() {
         borderBottomColor: colors.cardBorder,
       }}
     >
-      <IconButton icon="chevron-back" tone="ghost" accessibilityLabel="Go back" onPress={goBack} />
+      <IconButton icon="chevron-back" accessibilityLabel="Go back" onPress={goBack} />
       <AppText
         variant="h3"
         accessibilityRole="header"
@@ -57,7 +57,7 @@ export default function FavoritesScreen() {
       >
         Favorite
       </AppText>
-      <IconButton icon="ellipsis-horizontal" tone="ghost" accessibilityLabel="More options" onPress={() => comingSoon('Favourite options')} />
+      <IconButton icon="ellipsis-horizontal" accessibilityLabel="More options" onPress={() => comingSoon('Favourite options')} />
     </View>
   );
 

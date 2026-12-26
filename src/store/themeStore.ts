@@ -2,26 +2,30 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-export type ThemeMode = 'light' | 'dark' | 'system';
+export type ThemeMode = 'light' | 'dark';
 
 type ThemeState = {
   themeMode: ThemeMode;
   setThemeMode: (mode: ThemeMode) => void;
-  isDark: boolean;
-  setIsDark: (isDark: boolean) => void;
 };
 
+/** Light unless the user picks Dark in the sidebar. The phone's own setting is ignored. */
 export const useThemeStore = create<ThemeState>()(
   persist(
     (set) => ({
-      themeMode: 'system',
-      isDark: false,
+      themeMode: 'light',
       setThemeMode: (themeMode) => set({ themeMode }),
-      setIsDark: (isDark) => set({ isDark }),
     }),
     {
       name: 'theme-preferences',
       storage: createJSONStorage(() => AsyncStorage),
-    }
-  )
+      partialize: ({ themeMode }) => ({ themeMode }),
+      version: 2,
+      // Older versions also saved 'system', which no longer exists.
+      migrate: (persisted) => {
+        const saved = persisted as { themeMode?: string } | undefined;
+        return { themeMode: saved?.themeMode === 'dark' ? 'dark' : 'light' } as const;
+      },
+    },
+  ),
 );

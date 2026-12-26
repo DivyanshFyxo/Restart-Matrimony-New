@@ -1,14 +1,12 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
-import { PressableOpacity } from '@/components/ui/PressableOpacity';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui/AppText';
+import { IconButton } from '@/components/ui/IconButton';
 import { useSideNavStore } from '@/store/sideNavStore';
 import { useAppTheme } from '@/theme/useAppTheme';
-import { selectionHaptic } from '@/utils/haptic';
 
 import type { SidebarMenuId } from '../menu';
 
@@ -22,7 +20,7 @@ type Props = {
 
 /** Shared shell for every settings screen: plain white header, back, title, close. */
 export function SettingsScreen({ title, subtitle, menuId, children }: Props) {
-  const { colors, spacing, ms } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
   const insets = useSafeAreaInsets();
   const setActiveMenu = useSideNavStore((state) => state.setActiveMenu);
 
@@ -36,7 +34,6 @@ export function SettingsScreen({ title, subtitle, menuId, children }: Props) {
    * there is no history (deep link) does it fall back to Home.
    */
   const handleBack = () => {
-    selectionHaptic();
     if (router.canGoBack()) {
       router.back();
       return;
@@ -49,7 +46,6 @@ export function SettingsScreen({ title, subtitle, menuId, children }: Props) {
    * in the current history and land on the Home tab.
    */
   const handleClose = () => {
-    selectionHaptic();
     router.dismissTo('/home');
   };
 
@@ -75,24 +71,7 @@ export function SettingsScreen({ title, subtitle, menuId, children }: Props) {
           }}
         >
           {/* Back */}
-          <PressableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            onPress={handleBack}
-            pressedOpacity={0.6}
-            style={{
-              width: ms(36),
-              height: ms(36),
-              borderRadius: ms(18),
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: colors.surface,
-              borderWidth: 1,
-              borderColor: colors.cardBorder,
-            }}
-          >
-            <Ionicons name="chevron-back-outline" size={ms(20)} color={colors.text} />
-          </PressableOpacity>
+          <IconButton icon="chevron-back" accessibilityLabel="Go back" onPress={handleBack} />
 
           {/* Title + subtitle */}
           <View style={{ flex: 1, gap: 1 }}>
@@ -107,24 +86,11 @@ export function SettingsScreen({ title, subtitle, menuId, children }: Props) {
           </View>
 
           {/* Close (X) */}
-          <PressableOpacity
-            accessibilityRole="button"
+          <IconButton
+            icon="close"
             accessibilityLabel="Close and go to home"
             onPress={handleClose}
-            pressedOpacity={0.6}
-            style={{
-              width: ms(36),
-              height: ms(36),
-              borderRadius: ms(18),
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: colors.surface,
-              borderWidth: 1,
-              borderColor: colors.cardBorder,
-            }}
-          >
-            <Ionicons name="close-outline" size={ms(20)} color={colors.text} />
-          </PressableOpacity>
+          />
         </View>
       </View>
 

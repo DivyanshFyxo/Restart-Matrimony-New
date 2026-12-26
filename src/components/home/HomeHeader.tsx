@@ -145,9 +145,6 @@ export function HomeHeader({ onMenuPress }: HomeHeaderProps) {
           icon="menu"
           onPress={onMenuPress}
           accessibilityLabel="Open menu"
-          // tone="primary"
-          shape="rounded"
-          size={44}
           iconColor={colors.text}
         />
       </View>

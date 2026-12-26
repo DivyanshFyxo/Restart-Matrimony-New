@@ -8,11 +8,10 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { router } from "expo-router";
-import Ionicons from "@expo/vector-icons/Ionicons";
-import { PressableOpacity } from "@/components/ui/PressableOpacity";
 
 import { FavoriteCard, FAVORITE_CARD_RATIO } from "@/components/profile/FavoriteCard";
 import { AppText } from "@/components/ui/AppText";
+import { IconButton } from "@/components/ui/IconButton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useAppTheme } from "@/theme/useAppTheme";
@@ -191,28 +190,7 @@ function ScreenHeader({
         gap: spacing.sm,
       }}
     >
-      <PressableOpacity
-        onPress={onBack}
-        hitSlop={12}
-        accessibilityRole="button"
-        accessibilityLabel="Go back"
-        pressedOpacity={0.6}
-      >
-        <View
-          style={{
-            width: ms(38),
-            height: ms(38),
-            borderRadius: ms(19),
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: colors.surface,
-            borderWidth: 1,
-            borderColor: colors.cardBorder,
-          }}
-        >
-          <Ionicons name="arrow-back" size={ms(20)} color={colors.text} />
-        </View>
-      </PressableOpacity>
+      <IconButton icon="chevron-back" accessibilityLabel="Go back" onPress={onBack} />
 
       <View style={{ flex: 1 }}>
         <AppText

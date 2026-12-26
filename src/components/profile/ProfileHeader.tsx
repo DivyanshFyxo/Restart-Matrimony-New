@@ -30,8 +30,6 @@ export function ProfileHeader({ onMenuPress }: ProfileHeaderProps) {
       <IconButton
         icon="menu"
         accessibilityLabel="Open menu"
-        tone="ghost"
-        size={34}
         onPress={onMenuPress}
       />
     </View>

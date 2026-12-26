@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 
 import { AppText } from "@/components/ui/AppText";
@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { useProfilePhotos } from "@/hooks/useProfilePhotos";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { selectionHaptic, successNotificationHaptic } from "@/utils/haptic";
+import { getLocalImageSizeLabel, IMAGE_RULES_HINT } from "@/utils/imageValidation";
 import { MAX_PHOTOS } from "@/utils/profile";
 
 type PhotosStepProps = {
@@ -36,6 +37,12 @@ export function PhotosStep({
       onPhotosChange,
       onProfilePhotoChange,
     });
+
+  // Read from disk only when the photos change, not on every render.
+  const sizeLabels = useMemo(
+    () => new Map(photos.map((uri) => [uri, getLocalImageSizeLabel(uri)])),
+    [photos],
+  );
 
   const [gridWidth, setGridWidth] = useState(0);
   const gap = spacing.sm;
@@ -132,6 +139,7 @@ export function PhotosStep({
   ) => {
     const isMain = uri === mainPhoto;
     const dim = big ? bigTile : size;
+    const sizeLabel = sizeLabels.get(uri);
 
     return (
       <View
@@ -150,8 +158,8 @@ export function PhotosStep({
           accessibilityRole="button"
           accessibilityLabel={
             isMain
-              ? "Main photo"
-              : `Photo ${slotIndex + 1}. Tap to make it your main photo`
+              ? `Main photo${sizeLabel ? `, ${sizeLabel}` : ""}`
+              : `Photo ${slotIndex + 1}${sizeLabel ? `, ${sizeLabel}` : ""}. Tap to make it your main photo`
           }
           accessibilityState={{ selected: isMain }}
           onPress={() => {
@@ -227,6 +235,25 @@ export function PhotosStep({
               <Ionicons name="star-outline" size={ms(13)} color="#fff" />
             </View>
           )}
+
+          {sizeLabel ? (
+            <View
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                right: spacing.xs,
+                bottom: big ? spacing.sm : spacing.xs,
+                paddingHorizontal: spacing.xs,
+                paddingVertical: 2,
+                borderRadius: radii.pill,
+                backgroundColor: "rgba(0,0,0,0.6)",
+              }}
+            >
+              <AppText variant="captionMedium" style={{ color: "#fff" }}>
+                {sizeLabel}
+              </AppText>
+            </View>
+          ) : null}
         </Pressable>
 
         <Pressable
@@ -316,6 +343,9 @@ export function PhotosStep({
           {hasPhotos
             ? "Tap a small photo to make it your main picture."
             : "Profiles with clear photos get far more responses."}
+        </AppText>
+        <AppText variant="caption" color="textMuted">
+          {IMAGE_RULES_HINT}
         </AppText>
       </View>
 

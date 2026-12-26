@@ -15,10 +15,9 @@ const OPTIONS: {
 }[] = [
   { mode: "light", label: "Light", icon: "sunny-outline" },
   { mode: "dark", label: "Dark", icon: "moon-outline" },
-  { mode: "system", label: "System", icon: "phone-portrait-outline" },
 ];
 
-/** Light / Dark / System switch. The choice is persisted by the theme store. */
+/** Light / Dark switch. The choice is persisted by the theme store. */
 export function SidebarAppearance() {
   const { colors, spacing, radii, ms } = useAppTheme();
   const themeMode = useThemeStore((state) => state.themeMode);
@@ -53,7 +52,7 @@ export function SidebarAppearance() {
                 alignItems: "center",
                 gap: ms(4),
                 paddingVertical: spacing.sm,
-                borderRadius: radii.md,
+                borderRadius: radii.lg,
                 backgroundColor: selected ? colors.primary : "transparent",
               }}
               pressedStyle={{ opacity: 0.7 }}

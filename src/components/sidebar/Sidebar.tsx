@@ -26,7 +26,7 @@ import { SidebarAppearance } from "./SidebarAppearance";
 import { SidebarProfileCard } from "./SidebarProfileCard";
 import { SIDEBAR_MENU_GROUPS, type SidebarMenuId } from "./menu";
 
-const DRAWER_WIDTH_RATIO = 0.86;
+const DRAWER_WIDTH_RATIO = 1;
 const OPEN_MS = 260;
 const CLOSE_MS = 200;
 
@@ -218,7 +218,10 @@ export function Sidebar() {
           <ScrollView
             style={{ flex: 1 }}
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingTop: spacing.md, paddingBottom: spacing.lg }}
+            contentContainerStyle={{
+              paddingTop: spacing.md,
+              paddingBottom: spacing.lg,
+            }}
           >
             {/* Premium banner */}
             <SidebarPressable

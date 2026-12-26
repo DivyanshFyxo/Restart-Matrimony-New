@@ -9,7 +9,8 @@ import { EditProfileShell, PhotosStep } from '@/components/editProfile';
 import { queryKeys } from '@/hooks/queries/queryKeys';
 import { useAppTheme } from '@/theme/useAppTheme';
 import { successNotificationHaptic } from '@/utils/haptic';
-import { notify } from '@/utils/notify';
+import { assertValidImages } from '@/utils/imageValidation';
+import { showPhotoUploadError } from '@/utils/photoUploadError';
 import type { ProfileSectionId } from '@/utils/profileStrength';
 
 const isRemote = (uri: string) => /^https?:\/\//i.test(uri);
@@ -61,16 +62,13 @@ export default function PhotosStepScreen() {
     setSaving(true);
     try {
       const pending = photos.filter((uri) => uri && !isRemote(uri));
+      assertValidImages(pending);
       const uploaded = new Map<string, { url: string; fileId?: string | number }>();
 
       for (const uri of pending) {
-        try {
-          const result = await profileFeatureApi.uploadPhoto(uri);
-          if (!result.url) throw new Error('The upload finished without returning a photo URL.');
-          uploaded.set(uri, result);
-        } catch (error) {
-          throw new Error(error instanceof Error ? error.message : 'Could not upload your photo. Please try again.');
-        }
+        const result = await profileFeatureApi.uploadPhoto(uri);
+        if (!result.url) throw new Error('The upload finished without returning a photo URL.');
+        uploaded.set(uri, result);
       }
 
       const finalPhotos = photos.map((uri) => uploaded.get(uri)?.url ?? uri);
@@ -98,7 +96,7 @@ export default function PhotosStepScreen() {
       if (target) router.replace(`/edit-profile/${target}`);
       else router.dismissTo('/(tabs)/profile');
     } catch (error) {
-      notify('Could not save photos', error instanceof Error ? error.message : 'Please try again.');
+      showPhotoUploadError('Could not save photos', error);
     } finally {
       setSaving(false);
     }

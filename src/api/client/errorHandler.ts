@@ -137,7 +137,7 @@ const getHttpErrorMessage = (status: number): string => {
             return 'This information already exists or conflicts with another request.';
 
         case 413:
-            return 'The uploaded file is too large.';
+            return 'This image is too large to upload. Please choose a smaller image.';
 
         case 422:
             return 'Please check the information you entered.';

@@ -18,6 +18,8 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/ui/AppText";
+import { GlassSurface } from "@/components/ui/GlassSurface";
+import { HEADER_BUTTON_SIZE } from "@/components/ui/IconButton";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { selectionHaptic } from "@/utils/haptic";
 
@@ -43,13 +45,15 @@ type ActionButtonProps = {
   icon: React.ComponentProps<typeof Ionicons>["name"];
   label: string;
   progress: SharedValue<number>;
+  /** True while the button is still over the photo. */
+  onPhoto: boolean;
   onPress: () => void;
 };
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 const AnimatedIcon = Animated.createAnimatedComponent(Ionicons);
 
-const BUTTON_SIZE = 40;
+const BUTTON_SIZE = HEADER_BUTTON_SIZE;
 const SMOOTH = Easing.bezier(0.22, 1, 0.36, 1);
 
 function startEntrance(target: SharedValue<number>, delay: number) {
@@ -87,7 +91,7 @@ function useEntrance(delay: number) {
   }, [delay, value]);
 
   return useAnimatedStyle(() => ({
-    opacity: interpolate(value.value, [0, 1], [0, 1], Extrapolation.CLAMP),
+    // No opacity here: a faded parent stops iOS from drawing the glass button.
     transform: [
       {
         translateY: interpolate(value.value, [0, 1], [-10, 0]),
@@ -104,28 +108,15 @@ const ActionButton = memo(function ActionButton({
   icon,
   label,
   progress,
+  onPhoto,
   onPress,
 }: ActionButtonProps) {
   const { colors, ms } = useAppTheme();
   const pressed = useSharedValue(0);
 
-  const buttonStyle = useAnimatedStyle(() => {
-    const p = progress.value;
-    return {
-      backgroundColor: interpolateColor(
-        p,
-        [0, 1],
-        ["rgba(0,0,0,0.28)", colors.card],
-      ),
-      borderColor: interpolateColor(
-        p,
-        [0, 1],
-        ["rgba(255,255,255,0.34)", colors.cardBorder],
-      ),
-      shadowOpacity: interpolate(p, [0, 1], [0.2, 0]),
-      transform: [{ scale: interpolate(pressed.value, [0, 1], [1, 0.88]) }],
-    };
-  });
+  const buttonStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: interpolate(pressed.value, [0, 1], [1, 0.88]) }],
+  }));
 
   const iconStyle = useAnimatedStyle(() => ({
     color: interpolateColor(progress.value, [0, 1], ["#FFFFFF", colors.text]),
@@ -153,7 +144,8 @@ const ActionButton = memo(function ActionButton({
         buttonStyle,
       ]}
     >
-      <AnimatedIcon name={icon} size={ms(20)} style={iconStyle} />
+      <GlassSurface radius={ms(BUTTON_SIZE / 2)} onPhoto={onPhoto} />
+      <AnimatedIcon name={icon} size={ms(BUTTON_SIZE / 2)} style={iconStyle} />
     </AnimatedPressable>
   );
 });
@@ -292,6 +284,7 @@ export function ProfileTopBar({
             icon="menu"
             label="Open menu"
             progress={progress}
+            onPhoto={!scrolled}
             onPress={onMenu}
           />
         </Animated.View>
@@ -371,9 +364,5 @@ const styles = StyleSheet.create({
   actionButton: {
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1,
-    shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 6,
   },
 });

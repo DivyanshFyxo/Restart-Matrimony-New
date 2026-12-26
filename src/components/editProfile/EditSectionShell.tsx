@@ -4,11 +4,11 @@ import type { ReactNode } from "react";
 import { PressableOpacity } from "@/components/ui/PressableOpacity";
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Platform,
   ScrollView,
   View,
 } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/ui/AppText";
@@ -66,7 +66,7 @@ export function EditSectionShell({
     >
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior="padding"
       >
         <View
           style={{
@@ -80,8 +80,6 @@ export function EditSectionShell({
         >
           <IconButton
             icon="arrow-back"
-            tone="ghost"
-            size={40}
             accessibilityLabel="Go back to edit profile"
             disabled={saving}
             onPress={goBack}
@@ -100,8 +98,6 @@ export function EditSectionShell({
 
           <IconButton
             icon="close"
-            tone="ghost"
-            size={40}
             accessibilityLabel="Close profile editing"
             disabled={saving}
             onPress={close}

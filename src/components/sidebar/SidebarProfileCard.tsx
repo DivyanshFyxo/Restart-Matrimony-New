@@ -4,6 +4,7 @@ import { View } from "react-native";
 
 import { useMyProfile } from "@/api/profile/hooks/useProfile";
 import { AppText } from "@/components/ui/AppText";
+import { IconButton } from "@/components/ui/IconButton";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { profileImageSource } from "@/utils/image";
 
@@ -38,25 +39,7 @@ export function SidebarProfileCard({ onPress, onClose, topInset }: Props) {
         <AppText variant="h3" accessibilityRole="header" style={{ flex: 1 }}>
           Menu
         </AppText>
-        <SidebarPressable
-          accessibilityRole="button"
-          accessibilityLabel="Close menu"
-          hitSlop={10}
-          onPress={onClose}
-          style={{
-            width: ms(36),
-            height: ms(36),
-            borderRadius: radii.md,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: colors.surface,
-            borderWidth: 1,
-            borderColor: colors.cardBorder,
-          }}
-          pressedStyle={{ opacity: 0.6 }}
-        >
-          <Ionicons name="close" size={ms(20)} color={colors.text} />
-        </SidebarPressable>
+        <IconButton icon="close" accessibilityLabel="Close menu" onPress={onClose} />
       </View>
 
       <SidebarPressable

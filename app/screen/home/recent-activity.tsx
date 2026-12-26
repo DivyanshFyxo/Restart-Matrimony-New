@@ -88,7 +88,6 @@ export default function RecentActivityScreen() {
       >
         <IconButton
           icon="chevron-back"
-          tone="ghost"
           accessibilityLabel="Go back"
           onPress={goBack}
         />

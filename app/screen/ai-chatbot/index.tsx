@@ -15,13 +15,12 @@ import {
   ActivityIndicator,
   FlatList,
   Keyboard,
-  KeyboardAvoidingView,
-  Platform,
   ScrollView,
   TextInput,
   View,
   useWindowDimensions,
 } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import Animated, {
   Easing,
   FadeIn,
@@ -37,6 +36,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { type AiQuestion } from "@/api/aiChat";
 import { AppText } from "@/components/ui/AppText";
+import { IconButton } from "@/components/ui/IconButton";
 import { queryKeys } from "@/hooks/queries/queryKeys";
 import { type AiChatMessage, useAiChat } from "@/hooks/useAiChat";
 import { useChatbotStore } from "@/store/chatbotStore";
@@ -788,42 +788,17 @@ function ProgressStrip({
 /* Answer sheet                                                        */
 /* ------------------------------------------------------------------ */
 
-function useKeyboardOpen() {
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    // iOS announces the keyboard early enough to move along with it.
-    const ios = Platform.OS === "ios";
-    const show = Keyboard.addListener(
-      ios ? "keyboardWillShow" : "keyboardDidShow",
-      () => setOpen(true),
-    );
-    const hide = Keyboard.addListener(
-      ios ? "keyboardWillHide" : "keyboardDidHide",
-      () => setOpen(false),
-    );
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
-
-  return open;
-}
-
 /** Rounded surface that holds everything needed to answer the question. */
 function BottomSheet({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useAppTheme();
-  // The keyboard already covers the home indicator area.
-  const keyboardOpen = useKeyboardOpen();
 
   return (
     <Animated.View
       entering={ENTER_PANEL}
       style={{
         paddingTop: 14,
-        paddingBottom: keyboardOpen ? 8 : insets.bottom + 8,
+        paddingBottom: insets.bottom + 8,
         backgroundColor: colors.card,
         borderTopLeftRadius: 28,
         borderTopRightRadius: 28,
@@ -1277,22 +1252,7 @@ export default function AiChatbotScreen() {
             </AppText>
           </View>
 
-          <Tap label="Close Restart AI" onPress={goBack} hitSlop={6}>
-            <View
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: 20,
-                backgroundColor: colors.card,
-                borderWidth: 1,
-                borderColor: colors.cardBorder,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Ionicons name="close" size={21} color={colors.text} />
-            </View>
-          </Tap>
+          <IconButton icon="close" accessibilityLabel="Close Restart AI" onPress={goBack} />
         </View>
 
         {progress && !isComplete ? (
@@ -1306,7 +1266,9 @@ export default function AiChatbotScreen() {
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior="padding"
+        // The keyboard covers the home indicator area, so skip that space.
+        keyboardVerticalOffset={-insets.bottom}
       >
         {/* ── Conversation ── */}
         <FlatList

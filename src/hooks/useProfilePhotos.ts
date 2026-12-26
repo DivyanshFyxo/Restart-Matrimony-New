@@ -3,6 +3,12 @@ import { useCallback, useState } from 'react';
 import { Alert, Linking, Platform } from 'react-native';
 
 import { MAX_GALLERY_PHOTOS } from '@/schemas/editProfile';
+import { showPhotoError } from '@/store/photoErrorStore';
+import {
+  ORIGINAL_IMAGE_OPTIONS,
+  validateImage,
+  type ImageValidationError,
+} from '@/utils/imageValidation';
 import { notify } from '@/utils/notify';
 import { persistPickedPhoto, removePersistedPhoto } from '@/utils/profilePhotos';
 
@@ -52,12 +58,31 @@ export function useProfilePhotos({
   const appendAssets = useCallback(
     async (assets: ImagePicker.ImagePickerAsset[]) => {
       const next = [...photos];
+      const rejected: ImageValidationError[] = [];
       for (const asset of assets) {
         if (next.length >= MAX_GALLERY_PHOTOS) break;
+        const invalid = validateImage(asset);
+        if (invalid) {
+          rejected.push(invalid);
+          continue;
+        }
         const uri = await persistPickedPhoto(asset.uri);
         if (uri && !next.includes(uri)) next.push(uri);
       }
+      const firstRejected = rejected[0];
+      if (firstRejected) {
+        // Valid photos from the same selection are still added below.
+        const messages = [...new Set(rejected.map((error) => error.message))];
+        showPhotoError({
+          title:
+            assets.length === 1
+              ? firstRejected.title
+              : `${rejected.length} of ${assets.length} photos not added`,
+          message: messages.join('\n'),
+        });
+      }
       if (next.length === photos.length) {
+        if (firstRejected) return;
         notify('No new photos added', 'Those photos are already in your gallery.');
         return;
       }
@@ -79,11 +104,8 @@ export function useProfilePhotos({
     setBusy(true);
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        quality: 0.85,
+        ...ORIGINAL_IMAGE_OPTIONS,
         selectionLimit: remaining,
-        allowsEditing: remaining === 1,
-        aspect: [1, 1],
       });
       if (!result.canceled) await appendAssets(result.assets);
     } catch {

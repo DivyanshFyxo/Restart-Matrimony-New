@@ -1,4 +1,3 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -28,6 +27,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/ui/AppText";
+import { IconButton } from "@/components/ui/IconButton";
 import { ZoomablePhoto } from "@/components/ui/ZoomablePhoto";
 import { profileImageSource } from "@/utils/image";
 
@@ -164,15 +164,7 @@ function ViewerModal({
               </AppText>
             ) : null}
             <View style={styles.side}>
-              <Pressable
-                onPress={onClose}
-                hitSlop={12}
-                accessibilityRole="button"
-                accessibilityLabel="Close photo"
-                style={styles.close}
-              >
-                <Ionicons name="close" size={22} color="#fff" />
-              </Pressable>
+              <IconButton icon="close" tone="photo" size={40} accessibilityLabel="Close photo" onPress={onClose} />
             </View>
           </Animated.View>
         ) : null}
@@ -229,14 +221,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   side: { width: 40, height: 40 },
-  close: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(40,40,40,0.75)",
-  },
   counter: {
     paddingHorizontal: 14,
     paddingVertical: 6,

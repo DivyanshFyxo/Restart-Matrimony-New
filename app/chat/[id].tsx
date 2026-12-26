@@ -1,27 +1,27 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { PhotoViewer } from "@/components/ui/PhotoViewer";
-import { PressableOpacity } from "@/components/ui/PressableOpacity";
 import { useQuery } from "@tanstack/react-query";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  type DimensionValue,
   FlatList,
   Image,
-  Keyboard,
-  KeyboardAvoidingView,
   NativeScrollEvent,
   NativeSyntheticEvent,
   Platform,
   Pressable,
-  StyleSheet,
   TextInput,
   View,
 } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
   FadeIn,
   FadeInUp,
   FadeOut,
+  interpolateColor,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
@@ -32,6 +32,9 @@ import Animated, {
 
 import { getAvatarPalette, getInitials } from "@/components/messages";
 import { AppText } from "@/components/ui/AppText";
+import { GlassSurface } from "@/components/ui/GlassSurface";
+import { PressableOpacity } from "@/components/ui/PressableOpacity";
+import { IconButton } from "@/components/ui/IconButton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useChatMessages, useConversations } from "@/api/chat/hooks/useChat";
@@ -61,6 +64,11 @@ import { notify } from "@/utils/notify";
 
 const SCROLL_BUTTON_THRESHOLD = 280;
 const MAX_MESSAGE_LENGTH = 2000;
+/** Ids given by useSendMessage until the server confirms the message. */
+const OPTIMISTIC_ID_PREFIX = "local-";
+const HEADER_PILL_HEIGHT = 52;
+const COMPOSER_HEIGHT = 50;
+const SEND_BUTTON_SIZE = 38;
 
 type ChatRow = ChatMessage & {
   showDay: boolean;
@@ -308,6 +316,45 @@ const Avatar = memo(function Avatar({
   );
 });
 
+/** Placeholder bubbles, oldest first: [mine, width, height]. */
+const SKELETON_BUBBLES: [boolean, DimensionValue, number][] = [
+  [false, "46%", 46],
+  [false, "62%", 62],
+  [true, "38%", 46],
+  [false, "54%", 46],
+  [true, "58%", 62],
+  [true, "32%", 46],
+];
+
+const ThreadSkeleton = memo(function ThreadSkeleton() {
+  const { spacing, radii, ms } = useAppTheme();
+  return (
+    <View
+      accessible
+      accessibilityLabel="Loading messages"
+      style={{
+        gap: spacing.sm,
+        paddingHorizontal: spacing.lg,
+        paddingBottom: spacing.sm,
+      }}
+    >
+      {SKELETON_BUBBLES.map(([mine, width, height], index) => (
+        <Skeleton
+          key={index}
+          width={width}
+          height={ms(height)}
+          radius={radii.lg}
+          style={
+            mine
+              ? { alignSelf: "flex-end", borderBottomRightRadius: ms(4) }
+              : { marginLeft: ms(33), borderBottomLeftRadius: ms(4) }
+          }
+        />
+      ))}
+    </View>
+  );
+});
+
 const MessageBubble = memo(function MessageBubble({
   item,
   animate,
@@ -524,7 +571,8 @@ export default function ChatScreen() {
 
   const [draft, setDraft] = useState("");
   const [avatarOpen, setAvatarOpen] = useState(false);
-  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  // Shared value, not state: a re-render while the keyboard opens makes it stutter.
+  const inputFocus = useSharedValue(0);
   const [showScrollDown, setShowScrollDown] = useState(false);
   const listRef = useRef<FlatList<ChatRow>>(null);
   const seenIdsRef = useRef<Set<string> | null>(null);
@@ -568,23 +616,15 @@ export default function ChatScreen() {
     }
   }, [historyQuery.isSuccess, rows]);
 
-  // Drop the bottom safe-area padding while the keyboard is open (avoids a gap above the keyboard).
+  // Sending always jumps to the new message, even from far up in the thread.
+  const newestId = rows[0]?.id;
   useEffect(() => {
-    const showEvent =
-      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
-    const hideEvent =
-      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
-    const showSub = Keyboard.addListener(showEvent, () =>
-      setKeyboardOpen(true),
+    if (!newestId?.startsWith(OPTIMISTIC_ID_PREFIX)) return;
+    const frame = requestAnimationFrame(() =>
+      listRef.current?.scrollToOffset({ offset: 0, animated: true }),
     );
-    const hideSub = Keyboard.addListener(hideEvent, () =>
-      setKeyboardOpen(false),
-    );
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, []);
+    return () => cancelAnimationFrame(frame);
+  }, [newestId]);
 
   const goBack = useCallback(() => {
     selectionHaptic();
@@ -655,41 +695,85 @@ export default function ChatScreen() {
 
   const keyExtractor = useCallback((item: ChatRow) => item.id, []);
 
+  const composerBorderStyle = useAnimatedStyle(() => ({
+    borderColor: interpolateColor(
+      inputFocus.value,
+      [0, 1],
+      [colors.cardBorder, colors.primary],
+    ),
+  }));
+
   const canSend = draft.trim().length > 0 && !sendMessage.isPending;
+
+  const composerBottom = Math.max(insets.bottom, spacing.md);
+  const headerHeight = insets.top + spacing.xs + ms(HEADER_PILL_HEIGHT);
 
   /* ----------------------------- Loading state ----------------------------- */
 
-  if (profileQuery.isPending) {
+  // The chat list passes the name, so usually the real header shows right away
+  // and only the messages load. This is for chats opened without a name.
+  if (profileQuery.isPending && !contact) {
     return (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: colors.background,
-          paddingTop: insets.top + spacing.xl,
-          paddingHorizontal: spacing.lg,
-          gap: spacing.lg,
-        }}
-      >
+      <View style={{ flex: 1, backgroundColor: colors.surface }}>
         <View
           style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: spacing.md,
+            flex: 1,
+            width: "100%",
+            maxWidth: isTablet ? 720 : undefined,
+            alignSelf: "center",
           }}
         >
-          <Skeleton width={ms(42)} height={ms(42)} radius={ms(21)} />
-          <View style={{ flex: 1, gap: spacing.sm }}>
-            <Skeleton width="46%" height={spacing.md} />
-            <Skeleton width="28%" height={spacing.sm} />
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: spacing.sm,
+              paddingTop: insets.top + spacing.xs,
+              paddingHorizontal: spacing.md,
+            }}
+          >
+            <IconButton
+              icon="chevron-back"
+              accessibilityLabel="Go back"
+              onPress={goBack}
+            />
+            <View
+              style={{
+                flex: 1,
+                height: ms(HEADER_PILL_HEIGHT),
+                flexDirection: "row",
+                alignItems: "center",
+                gap: spacing.sm,
+                paddingLeft: ms(6),
+                paddingRight: spacing.md,
+              }}
+            >
+              <GlassSurface radius={ms(HEADER_PILL_HEIGHT / 2)} />
+              <Skeleton width={ms(40)} height={ms(40)} radius={ms(20)} />
+              <View style={{ flex: 1, gap: ms(7) }}>
+                <Skeleton width="55%" height={ms(12)} radius={ms(6)} />
+                <Skeleton width="28%" height={ms(9)} radius={ms(5)} />
+              </View>
+            </View>
           </View>
+
+          <View style={{ flex: 1, justifyContent: "flex-end" }}>
+            <ThreadSkeleton />
+          </View>
+
+          <View
+            style={{
+              height: ms(COMPOSER_HEIGHT),
+              marginTop: spacing.xs,
+              marginHorizontal: spacing.md,
+              marginBottom: composerBottom,
+              borderRadius: ms(COMPOSER_HEIGHT / 2),
+              backgroundColor: colors.card,
+              borderWidth: 1,
+              borderColor: colors.cardBorder,
+            }}
+          />
         </View>
-        <Skeleton width="72%" height={ms(54)} />
-        <Skeleton
-          width="58%"
-          height={ms(48)}
-          style={{ alignSelf: "flex-end" }}
-        />
-        <Skeleton width="66%" height={ms(50)} />
       </View>
     );
   }
@@ -728,7 +812,7 @@ export default function ChatScreen() {
       ? undefined
       : ({ transform: [{ scaleY: -1 }] } as const);
   const isHistoryLoading =
-    (Boolean(conversationId) && historyQuery.isPending) ||
+    historyQuery.isPending ||
     (!conversationId && conversationsQuery.isPending);
 
   const emptyContent = historyQuery.isError ? (
@@ -742,10 +826,8 @@ export default function ChatScreen() {
       />
     </View>
   ) : isHistoryLoading ? (
-    <View style={[{ padding: spacing.lg, gap: spacing.md }, flipBack]}>
-      <Skeleton width="68%" height={ms(52)} />
-      <Skeleton width="54%" height={ms(48)} style={{ alignSelf: "flex-end" }} />
-      <Skeleton width="74%" height={ms(52)} />
+    <View style={flipBack}>
+      <ThreadSkeleton />
     </View>
   ) : (
     <View style={flipBack}>
@@ -776,159 +858,12 @@ export default function ChatScreen() {
           alignSelf: "center",
         }}
       >
-        {/* Header */}
-        <View
-          style={{ backgroundColor: colors.background, paddingTop: insets.top }}
+        <KeyboardAvoidingView
+          behavior="translate-with-padding"
+          // The keyboard covers the space below the input, leaving a small gap.
+          keyboardVerticalOffset={spacing.sm - composerBottom}
+          style={{ flex: 1 }}
         >
-          <View
-            style={{
-              height: ms(60),
-              flexDirection: "row",
-              alignItems: "center",
-              gap: spacing.sm,
-              paddingHorizontal: spacing.md,
-              borderBottomWidth: StyleSheet.hairlineWidth,
-              borderBottomColor: colors.border,
-            }}
-          >
-            <PressableOpacity
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel="Go back"
-              onPress={goBack}
-              pressedOpacity={0.6}
-            >
-              <Ionicons
-                name="arrow-back-outline"
-                size={ms(23)}
-                color={colors.text}
-              />
-            </PressableOpacity>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`View ${contact.name}'s profile`}
-              onPress={() =>
-                router.push({
-                  pathname: "/screen/profile/[id]",
-                  params: { id: profileId },
-                })
-              }
-              style={{
-                flex: 1,
-                minWidth: 0,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: spacing.sm,
-              }}
-            >
-              <Pressable
-                disabled={!contact.avatarUri}
-                onPress={() => setAvatarOpen(true)}
-                accessibilityRole="imagebutton"
-                accessibilityLabel={`View ${contact.name}'s photo`}
-              >
-                <Avatar
-                  name={contact.name}
-                  uri={contact.avatarUri}
-                  isOnline={Boolean(contact.isOnline)}
-                />
-              </Pressable>
-              {contact.avatarUri ? (
-                <PhotoViewer
-                  visible={avatarOpen}
-                  photos={[contact.avatarUri]}
-                  onClose={() => setAvatarOpen(false)}
-                />
-              ) : null}
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <AppText
-                  variant="bodyMedium"
-                  numberOfLines={1}
-                  style={{ fontSize: ms(14), fontWeight: "600" }}
-                >
-                  {contact.name}
-                </AppText>
-                <AppText
-                  variant="caption"
-                  color={
-                    typing.isOtherTyping || contact.isOnline
-                      ? "success"
-                      : "textMuted"
-                  }
-                  numberOfLines={1}
-                  style={{ fontSize: ms(10) }}
-                >
-                  {typing.isOtherTyping
-                    ? "Typing…"
-                    : contact.isOnline
-                      ? "Online now"
-                      : "Offline"}
-                </AppText>
-              </View>
-            </Pressable>
-
-            {/* <Pressable
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel={`Call ${contact.name}`}
-              onPress={() => lightImpactHaptic()}
-              style={({ pressed }) => ({
-                opacity: pressed ? 0.6 : 1,
-                padding: spacing.xs,
-              })}
-            >
-              <Ionicons
-                name="call-outline"
-                size={ms(20)}
-                color={colors.primary}
-              />
-            </Pressable>
-            <Pressable
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel={`Video call ${contact.name}`}
-              onPress={() => lightImpactHaptic()}
-              style={({ pressed }) => ({
-                opacity: pressed ? 0.6 : 1,
-                padding: spacing.xs,
-              })}
-            >
-              <Ionicons
-                name="videocam-outline"
-                size={ms(21)}
-                color={colors.primary}
-              />
-            </Pressable> */}
-          </View>
-
-          {/* Connection banner sits under the header so it never scrolls away */}
-          {!socketConnected ? (
-            <Animated.View
-              entering={FadeIn.duration(200)}
-              exiting={FadeOut.duration(150)}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: spacing.xs,
-                paddingVertical: spacing.xs + 2,
-                backgroundColor: colors.card,
-              }}
-            >
-              <Ionicons
-                name="cloud-offline-outline"
-                size={ms(14)}
-                color={colors.textMuted}
-              />
-              <AppText variant="caption" color="textMuted">
-                Reconnecting… messages may be delayed.
-              </AppText>
-            </Animated.View>
-          ) : null}
-        </View>
-
-        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
           {/* Thread: inverted, so the newest message stays at the bottom without manual scrolling */}
           <View style={{ flex: 1 }}>
             <FlatList<ChatRow>
@@ -940,20 +875,32 @@ export default function ChatScreen() {
               onScroll={onScroll}
               scrollEventThrottle={64}
               showsVerticalScrollIndicator={false}
-              keyboardDismissMode={
-                Platform.OS === "ios" ? "interactive" : "on-drag"
-              }
+              // Scrolling keeps the keyboard open. A tap on the thread closes it.
+              keyboardDismissMode="none"
               keyboardShouldPersistTaps="handled"
               maintainVisibleContentPosition={
-                rows.length > 0 ? { minIndexForVisible: 0 } : undefined
+                rows.length > 0
+                  ? {
+                      // Reading older messages: hold the position. Near the
+                      // bottom: slide to the new message instead of hiding it.
+                      minIndexForVisible: 0,
+                      autoscrollToTopThreshold: SCROLL_BUTTON_THRESHOLD,
+                    }
+                  : undefined
               }
               initialNumToRender={18}
               windowSize={9}
               removeClippedSubviews={Platform.OS === "android"}
               contentContainerStyle={{
-                paddingVertical: spacing.sm,
+                paddingTop: spacing.sm,
+                // Inverted list: this is the space at the top, under the floating header.
+                paddingBottom: headerHeight + spacing.sm,
                 ...(rows.length === 0
-                  ? { flexGrow: 1, justifyContent: "center" }
+                  ? {
+                      flexGrow: 1,
+                      // Inverted list: "flex-start" is the bottom, next to the input.
+                      justifyContent: isHistoryLoading ? "flex-start" : "center",
+                    }
                   : {}),
               }}
               // In an inverted list the header renders at the bottom: perfect spot for the typing bubble.
@@ -1004,104 +951,232 @@ export default function ChatScreen() {
             ) : null}
           </View>
 
-          {/* Composer */}
+          {/* Composer: one rounded box with the send button inside */}
           <View
             style={{
-              flexDirection: "row",
-              alignItems: "flex-end",
-              gap: spacing.sm,
-              paddingHorizontal: spacing.lg,
-              paddingTop: spacing.sm,
-              paddingBottom: keyboardOpen
-                ? spacing.sm
-                : insets.bottom + spacing.sm,
-              backgroundColor: colors.background,
-              borderTopWidth: StyleSheet.hairlineWidth,
-              borderTopColor: colors.border,
+              paddingHorizontal: spacing.md,
+              paddingTop: spacing.xs,
+              paddingBottom: composerBottom,
             }}
           >
-            {/* <Pressable
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Attach a file"
-              onPress={() => lightImpactHaptic()}
-              style={{
-                width: ms(40),
-                height: ms(40),
-                borderRadius: ms(20),
-                backgroundColor: colors.card,
-                borderWidth: 1,
-                borderColor: colors.cardBorder,
-                alignItems: "center",
-                justifyContent: "center",
-                // opacity: pressed ? 0.7 : 1,
-              }}
-            >
-              <Ionicons
-                name="add-outline"
-                size={ms(22)}
-                color={colors.textMuted}
-              />
-            </Pressable> */}
-
-            <View
-              style={{
-                flex: 1,
-                minHeight: ms(40),
-                maxHeight: ms(110),
-                borderRadius: radii.lg,
-                backgroundColor: colors.card,
-                borderWidth: 1,
-                borderColor: colors.cardBorder,
-                paddingHorizontal: spacing.md,
-                justifyContent: "center",
-              }}
+            <Animated.View
+              style={[
+                {
+                  flexDirection: "row",
+                  alignItems: "flex-end",
+                  minHeight: ms(COMPOSER_HEIGHT),
+                  borderRadius: ms(COMPOSER_HEIGHT / 2),
+                  backgroundColor: colors.card,
+                  borderWidth: 1,
+                  paddingLeft: spacing.lg,
+                  paddingRight: ms(5),
+                },
+                composerBorderStyle,
+              ]}
             >
               <TextInput
                 value={draft}
                 onChangeText={updateDraft}
+                onFocus={() => {
+                  inputFocus.set(withTiming(1, { duration: 150 }));
+                }}
+                onBlur={() => {
+                  inputFocus.set(withTiming(0, { duration: 150 }));
+                }}
                 placeholder="Type a message…"
                 placeholderTextColor={colors.textMuted}
+                selectionColor={colors.primary}
                 accessibilityLabel="Message text"
                 maxLength={MAX_MESSAGE_LENGTH}
                 multiline
                 // Multiline inputs add a new line on "return", so sending happens with the button only.
                 style={{
+                  flex: 1,
+                  alignSelf: "center",
                   fontFamily: fonts.regular,
-                  fontSize: ms(13),
+                  fontSize: ms(15),
                   color: colors.text,
-                  maxHeight: ms(100),
-                  paddingTop:
-                    Platform.OS === "ios" ? spacing.sm + 1 : spacing.sm,
-                  paddingBottom: spacing.sm,
+                  maxHeight: ms(120),
+                  paddingTop: ms(10),
+                  paddingBottom: ms(10),
+                  paddingRight: spacing.sm,
                 }}
               />
-            </View>
 
-            <Pressable
+              <PressableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Send message"
+                accessibilityState={{ disabled: !canSend }}
+                disabled={!canSend}
+                hitSlop={6}
+                pressedOpacity={0.85}
+                pressedScale={0.9}
+                onPress={send}
+                style={{
+                  width: ms(SEND_BUTTON_SIZE),
+                  height: ms(SEND_BUTTON_SIZE),
+                  borderRadius: ms(SEND_BUTTON_SIZE / 2),
+                  marginBottom: (ms(COMPOSER_HEIGHT) - ms(SEND_BUTTON_SIZE)) / 2 - 1,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: canSend ? colors.primary : colors.cardBorder,
+                }}
+              >
+                <Ionicons
+                  name="arrow-up"
+                  size={ms(21)}
+                  color={canSend ? colors.textInverse : colors.textMuted}
+                />
+              </PressableOpacity>
+            </Animated.View>
+          </View>
+        </KeyboardAvoidingView>
+
+        {/* Header floats over the thread, so messages slide under the glass */}
+        <View
+          pointerEvents="box-none"
+          style={{ position: "absolute", top: 0, left: 0, right: 0 }}
+        >
+          <LinearGradient
+            pointerEvents="none"
+            colors={[colors.surface, colors.surface, `${colors.surface}00`]}
+            locations={[0, 0.55, 1]}
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              height: headerHeight + ms(16),
+            }}
+          />
+
+          <View
+            pointerEvents="box-none"
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: spacing.sm,
+              paddingTop: insets.top + spacing.xs,
+              paddingHorizontal: spacing.md,
+            }}
+          >
+            <IconButton
+              icon="chevron-back"
+              accessibilityLabel="Go back"
+              onPress={goBack}
+            />
+
+            <PressableOpacity
               accessibilityRole="button"
-              accessibilityLabel="Send message"
-              accessibilityState={{ disabled: !canSend }}
-              disabled={!canSend}
-              onPress={send}
+              accessibilityLabel={`View ${contact.name}'s profile`}
+              pressedOpacity={1}
+              pressedScale={0.98}
+              onPress={() =>
+                router.push({
+                  pathname: "/screen/profile/[id]",
+                  params: { id: profileId },
+                })
+              }
               style={{
-                width: ms(42),
-                height: ms(42),
-                borderRadius: ms(21),
+                flex: 1,
+                minWidth: 0,
+                height: ms(HEADER_PILL_HEIGHT),
+                flexDirection: "row",
                 alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: canSend ? colors.primary : colors.cardBorder,
-                // transform: [{ scale: pressed && canSend ? 0.92 : 1 }],
+                gap: spacing.sm,
+                paddingLeft: ms(6),
+                paddingRight: spacing.md,
+              }}
+            >
+              <GlassSurface radius={ms(HEADER_PILL_HEIGHT / 2)} />
+              <Pressable
+                disabled={!contact.avatarUri}
+                onPress={() => setAvatarOpen(true)}
+                hitSlop={4}
+                accessibilityRole="imagebutton"
+                accessibilityLabel={`View ${contact.name}'s photo`}
+              >
+                <Avatar
+                  name={contact.name}
+                  uri={contact.avatarUri}
+                  isOnline={Boolean(contact.isOnline)}
+                />
+              </Pressable>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <AppText
+                  numberOfLines={1}
+                  style={{
+                    fontFamily: fonts.semiBold,
+                    fontSize: ms(15),
+                    lineHeight: ms(21),
+                  }}
+                >
+                  {contact.name}
+                </AppText>
+                <AppText
+                  variant="caption"
+                  color={
+                    typing.isOtherTyping || contact.isOnline
+                      ? "success"
+                      : "textMuted"
+                  }
+                  numberOfLines={1}
+                  style={{ fontSize: ms(11), lineHeight: ms(16) }}
+                >
+                  {typing.isOtherTyping
+                    ? "Typing…"
+                    : contact.isOnline
+                      ? "Online now"
+                      : "Offline"}
+                </AppText>
+              </View>
+              <Ionicons
+                name="chevron-forward"
+                size={ms(16)}
+                color={colors.textMuted}
+              />
+            </PressableOpacity>
+          </View>
+
+          {/* Connection notice sits under the header so it never scrolls away */}
+          {!socketConnected ? (
+            <Animated.View
+              pointerEvents="none"
+              entering={FadeIn.duration(200)}
+              exiting={FadeOut.duration(150)}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                alignSelf: "center",
+                gap: spacing.xs,
+                marginTop: spacing.sm,
+                paddingVertical: ms(5),
+                paddingHorizontal: spacing.md,
+                borderRadius: radii.pill,
+                backgroundColor: colors.card,
+                borderWidth: 1,
+                borderColor: colors.cardBorder,
               }}
             >
               <Ionicons
-                name="send"
-                size={ms(17)}
-                color={canSend ? colors.textInverse : colors.textMuted}
+                name="cloud-offline-outline"
+                size={ms(14)}
+                color={colors.textMuted}
               />
-            </Pressable>
-          </View>
-        </KeyboardAvoidingView>
+              <AppText variant="caption" color="textMuted">
+                Reconnecting… messages may be delayed.
+              </AppText>
+            </Animated.View>
+          ) : null}
+        </View>
+
+        {contact.avatarUri ? (
+          <PhotoViewer
+            visible={avatarOpen}
+            photos={[contact.avatarUri]}
+            onClose={() => setAvatarOpen(false)}
+          />
+        ) : null}
       </View>
     </View>
   );

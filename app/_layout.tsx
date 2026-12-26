@@ -19,6 +19,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { Sidebar } from '@/components/sidebar';
 import { AnimatedSplash } from '@/components/splash/AnimatedSplash';
+import { PhotoErrorSheet } from '@/components/ui/PhotoErrorSheet';
 import { AppProviders } from '@/provider/AppProviders';
 import { selectIsLoggedIn, useAuthStore } from '@/store/authStore';
 import { useOnboardingStore } from '@/store/onboardingStore';
@@ -130,6 +131,7 @@ function RootNavigator() {
       ) : null}
 
       {isReady ? <Sidebar /> : null}
+      {isReady ? <PhotoErrorSheet /> : null}
 
       {/* Navigator mounts underneath while the splash plays, then the splash fades out over it. */}
       {splashDone ? null : <AnimatedSplash ready={isReady} onFinish={handleSplashFinish} />}

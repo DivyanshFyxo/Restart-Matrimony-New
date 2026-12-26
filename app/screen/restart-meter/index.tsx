@@ -2,7 +2,6 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
-import { PressableOpacity } from "@/components/ui/PressableOpacity";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -48,6 +47,7 @@ import {
   type MeterPalette,
 } from "@/components/restart-meter";
 import { AppText } from "@/components/ui/AppText";
+import { IconButton } from "@/components/ui/IconButton";
 import { useAppTheme, useThemedStyles } from "@/theme/useAppTheme";
 import { selectionHaptic } from "@/utils/haptic";
 import { profileImageSource } from "@/utils/image";
@@ -1467,16 +1467,6 @@ export default function RestartMeterScreen() {
       gap: th.spacing.sm,
       zIndex: 2,
     },
-    backBtn: {
-      width: th.minTouchTarget,
-      height: th.minTouchTarget,
-      alignItems: "center" as const,
-      justifyContent: "center" as const,
-      borderRadius: th.radii.pill,
-      backgroundColor: C.glassStrong,
-      borderWidth: 1,
-      borderColor: C.glassEdge,
-    },
     headerTitle: {
       fontFamily: FONT.semi,
       fontSize: th.fs(18),
@@ -1632,20 +1622,12 @@ export default function RestartMeterScreen() {
           <MeterBackdrop />
 
           <View style={styles.header}>
-            <PressableOpacity
-              onPress={goBack}
-              pressedOpacity={0.7}
-              pressedScale={0.94}
-              style={styles.backBtn}
-              accessibilityRole="button"
+            <IconButton
+              icon="chevron-back"
+              iconColor={C.textPrimary}
               accessibilityLabel="Back to continue swiping"
-            >
-              <Ionicons
-                name="chevron-back"
-                size={t.iconSizes.md}
-                color={C.textPrimary}
-              />
-            </PressableOpacity>
+              onPress={goBack}
+            />
             <AppText style={styles.headerTitle}>Restart Meter</AppText>
             <View style={styles.aiPill}>
               <Ionicons name="sparkles" size={t.ms(11)} color={C.accentSoft} />
@@ -1929,20 +1911,12 @@ export default function RestartMeterScreen() {
         <MeterBackdrop />
 
         <View style={styles.header}>
-          <PressableOpacity
-            onPress={goBack}
-            pressedOpacity={0.7}
-            pressedScale={0.94}
-            style={styles.backBtn}
-            accessibilityRole="button"
+          <IconButton
+            icon="chevron-back"
+            iconColor={C.textPrimary}
             accessibilityLabel="Go back"
-          >
-            <Ionicons
-              name="chevron-back"
-              size={t.iconSizes.md}
-              color={C.textPrimary}
-            />
-          </PressableOpacity>
+            onPress={goBack}
+          />
           <AppText style={styles.headerTitle}>Restart Meter</AppText>
           <View style={styles.aiPill}>
             <Ionicons name="sparkles" size={t.ms(11)} color={C.accentSoft} />
