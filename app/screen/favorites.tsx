@@ -7,12 +7,12 @@ import { FavoriteCard, FAVORITE_CARD_RATIO } from '@/components/profile/Favorite
 import { AppText } from '@/components/ui/AppText';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { IconButton } from '@/components/ui/IconButton';
-import { Skeleton } from '@/components/ui/Skeleton';
+import { PhotoGridSkeleton } from '@/components/ui/CardSkeleton';
 import { useFavorites, useToggleFavorite } from '@/hooks/queries/useFavorites';
 import { useHomeActions } from '@/hooks/useHomeActions';
 import type { ProfileSummary } from '@/schemas/home';
 import { useAppTheme } from '@/theme/useAppTheme';
-import { navigateBack } from '@/utils/navigation';
+import { navigateBack, openDiscover } from '@/utils/navigation';
 import { calculateCardWidth } from '@/utils/layout';
 import { comingSoon } from '@/utils/notify';
 
@@ -65,15 +65,13 @@ export default function FavoritesScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: colors.background }}>
         {header}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap, paddingHorizontal: spacing.lg }}>
-          {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton
-              key={i}
-              width={cardWidth}
-              height={cardWidth * FAVORITE_CARD_RATIO}
-              radius={16}
-            />
-          ))}
+        <View style={{ paddingHorizontal: spacing.lg }}>
+          <PhotoGridSkeleton
+            cardWidth={cardWidth}
+            cardHeight={cardWidth * FAVORITE_CARD_RATIO}
+            gap={gap}
+            radius={16}
+          />
         </View>
       </View>
     );
@@ -106,6 +104,7 @@ export default function FavoritesScreen() {
         ListEmptyComponent={
           isError ? (
             <EmptyState
+              fill
               icon="cloud-offline-outline"
               title="Couldn’t load favourites"
               message="Pull to refresh or try again."
@@ -114,11 +113,12 @@ export default function FavoritesScreen() {
             />
           ) : (
             <EmptyState
+              fill
               icon="heart-outline"
               title="No favourites yet"
               message="Tap the heart on a profile to save it here."
               actionLabel="Discover matches"
-              onAction={() => router.replace('/home')}
+              onAction={openDiscover}
             />
           )
         }

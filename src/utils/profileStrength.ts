@@ -1,5 +1,5 @@
 import type { MyProfileResponse } from "@/api/profile/api/profile.type";
-import type { IconName } from "@/components/ui/IconButton";
+import type { AppIconName } from "@/components/ui/AppIcon";
 
 /** The groups a profile is edited in, in the order the steps are shown. */
 export type ProfileSectionId =
@@ -16,7 +16,7 @@ export type ProfileSectionInfo = {
   /** One word, for the step rail. */
   shortTitle: string;
   description: string;
-  icon: IconName;
+  icon: AppIconName;
 };
 
 export const PROFILE_SECTIONS: readonly ProfileSectionInfo[] = [
@@ -25,42 +25,42 @@ export const PROFILE_SECTIONS: readonly ProfileSectionInfo[] = [
     title: "Basic info",
     shortTitle: "Basic",
     description: "Your photo, name, contact details and where you live.",
-    icon: "person-outline",
+    icon: "id-card",
   },
   {
     id: "religion",
     title: "Personal & faith",
     shortTitle: "Personal",
     description: "Height, health, religion and community.",
-    icon: "sparkles-outline",
+    icon: "faith",
   },
   {
     id: "career",
     title: "Education & career",
     shortTitle: "Career",
     description: "What you studied and what you do.",
-    icon: "briefcase-outline",
+    icon: "education",
   },
   {
     id: "family",
     title: "Family",
     shortTitle: "Family",
     description: "The home and people you come from.",
-    icon: "home-outline",
+    icon: "family",
   },
   {
     id: "lifestyle",
     title: "About & lifestyle",
     shortTitle: "About",
     description: "Your story, habits and interests.",
-    icon: "heart-outline",
+    icon: "lifestyle",
   },
   {
     id: "photos",
     title: "Photos",
     shortTitle: "Photos",
     description: "Your main photo and gallery.",
-    icon: "images-outline",
+    icon: "photos",
   },
 ];
 
@@ -88,6 +88,9 @@ export type ProfileStrength = {
   /** First unfinished section, or null when everything is done. */
   next: SectionStrength | null;
 };
+
+/** Below this strength, an empty Discover asks to complete the profile first. */
+export const MIN_DISCOVER_STRENGTH = 80;
 
 const PHOTO_GOAL = 3;
 const INTEREST_GOAL = 3;

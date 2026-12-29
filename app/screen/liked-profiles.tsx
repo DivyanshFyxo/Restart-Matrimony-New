@@ -1,21 +1,24 @@
 import { router } from "expo-router";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { FlatList, RefreshControl, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { ProfileSummary } from "@/api/profile/api/profile.type";
 import { useSentLikes } from "@/api/profile/hooks/useProfile";
-import { FavoriteCard, FAVORITE_CARD_RATIO } from "@/components/profile/FavoriteCard";
+import {
+  PeopleHeader,
+  PeopleMessage,
+  PersonTile,
+  PersonTilesSkeleton,
+} from "@/components/people";
 import { AppText } from "@/components/ui/AppText";
-import { IconButton } from "@/components/ui/IconButton";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { Skeleton } from "@/components/ui/Skeleton";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { selectionHaptic } from "@/utils/haptic";
-import { navigateBack } from "@/utils/navigation";
+import { openDiscover } from "@/utils/navigation";
 
-const NUM_COLUMNS = 2;
+const COLUMNS = 2;
 
+/** Everyone you liked, as an album: photo first, name underneath. */
 export default function LikedProfilesScreen() {
   const { colors, spacing, width } = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -23,149 +26,86 @@ export default function LikedProfilesScreen() {
   const profiles = query.data ?? [];
 
   const gap = spacing.md;
-  const cardWidth = (width - spacing.lg * 2 - gap) / NUM_COLUMNS;
+  const tileWidth = (width - spacing.lg * 2 - gap) / COLUMNS;
+
+  // Spinner only for a pull, not for quiet background updates.
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async () => {
+    setRefreshing(true);
+    await query.refetch();
+    setRefreshing(false);
+  };
 
   const openProfile = useCallback((profile: ProfileSummary) => {
     selectionHaptic();
-    router.push({ pathname: "/screen/profile/[id]", params: { id: profile.id } });
+    router.push({
+      pathname: "/screen/profile/[id]",
+      params: { id: profile.id },
+    });
   }, []);
 
   const renderItem = useCallback(
     ({ item }: { item: ProfileSummary }) => (
-      <FavoriteCard profile={item} width={cardWidth} onPress={openProfile} />
+      <PersonTile profile={item} width={tileWidth} onPress={openProfile} />
     ),
-    [cardWidth, openProfile],
+    [tileWidth, openProfile],
   );
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <ScreenHeader
-        title="Liked Profiles"
-        subtitle={
-          profiles.length > 0
-            ? `${profiles.length} ${profiles.length === 1 ? "profile" : "profiles"} you liked`
-            : undefined
-        }
-        onBack={() => navigateBack(router)}
-      />
+      <PeopleHeader title="Liked" />
 
       {query.isPending ? (
-        <View
-          style={{
-            flexDirection: "row",
-            flexWrap: "wrap",
-            gap,
-            padding: spacing.lg,
-          }}
-        >
-          {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton
-              key={i}
-              width={cardWidth}
-              height={cardWidth * FAVORITE_CARD_RATIO}
-              radius={16}
-            />
-          ))}
-        </View>
+        <PersonTilesSkeleton width={tileWidth} gap={gap} />
       ) : query.isError && profiles.length === 0 ? (
-        <EmptyState
-          icon="cloud-offline-outline"
+        <PeopleMessage
+          art="letter"
           title="Couldn't load your likes"
           message="Check your connection and try again."
           actionLabel="Try again"
           onAction={() => void query.refetch()}
         />
       ) : profiles.length === 0 ? (
-        <EmptyState
-          icon="heart-outline"
-          title="No liked profiles yet"
-          message="Tap the heart on a profile to like them. They'll appear here."
-          actionLabel="Discover matches"
-          onAction={() => router.replace("/(tabs)/home")}
+        <PeopleMessage
+          art="heart"
+          title="No likes yet"
+          message="When someone catches your eye, tap the heart. You will find them here."
+          actionLabel="Browse profiles"
+          onAction={openDiscover}
         />
       ) : (
         <FlatList
           data={profiles}
           keyExtractor={(item) => item.id}
-          numColumns={NUM_COLUMNS}
+          numColumns={COLUMNS}
           columnWrapperStyle={{ gap }}
-          contentContainerStyle={{
-            paddingHorizontal: spacing.lg,
-            paddingTop: spacing.md,
-            paddingBottom: insets.bottom + 96,
-            gap,
-          }}
+          renderItem={renderItem}
+          ListHeaderComponent={
+            <AppText color="textMuted" style={{ marginBottom: -spacing.sm }}>
+              {profiles.length === 1
+                ? "You liked 1 person"
+                : `You liked ${profiles.length} people`}
+            </AppText>
+          }
           refreshControl={
             <RefreshControl
-              refreshing={query.isRefetching}
-              onRefresh={() => void query.refetch()}
+              refreshing={refreshing}
+              onRefresh={() => void refresh()}
               tintColor={colors.primary}
               colors={[colors.primary]}
             />
           }
           showsVerticalScrollIndicator={false}
-          initialNumToRender={8}
+          initialNumToRender={6}
           windowSize={7}
-          removeClippedSubviews
-          renderItem={renderItem}
+          contentContainerStyle={{
+            gap: spacing.xl,
+            paddingHorizontal: spacing.lg,
+            paddingTop: spacing.sm,
+            paddingBottom: insets.bottom + spacing.xl,
+          }}
         />
       )}
     </View>
   );
 }
-
-// ─── Header ──────────────────────────────────────────────────────────────────
-
-function ScreenHeader({
-  title,
-  subtitle,
-  onBack,
-}: {
-  title: string;
-  subtitle?: string;
-  onBack: () => void;
-}) {
-  const { colors, spacing, ms } = useAppTheme();
-  const insets = useSafeAreaInsets();
-
-  return (
-    <View
-      style={{
-        paddingTop: insets.top + spacing.xs,
-        paddingBottom: spacing.sm,
-        paddingHorizontal: spacing.md,
-        backgroundColor: colors.background,
-        borderBottomWidth: 1,
-        borderBottomColor: colors.cardBorder,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: spacing.sm,
-      }}
-    >
-      <IconButton icon="chevron-back" accessibilityLabel="Go back" onPress={onBack} />
-
-      <View style={{ flex: 1 }}>
-        <AppText
-          accessibilityRole="header"
-          numberOfLines={1}
-          style={{
-            fontFamily: "Poppins_700Bold",
-            fontSize: ms(18),
-            color: colors.text,
-          }}
-        >
-          {title}
-        </AppText>
-        {subtitle ? (
-          <AppText
-            numberOfLines={1}
-            style={{ fontSize: ms(12), color: colors.textMuted, marginTop: -2 }}
-          >
-            {subtitle}
-          </AppText>
-        ) : null}
-      </View>
-    </View>
-  );
-}
-

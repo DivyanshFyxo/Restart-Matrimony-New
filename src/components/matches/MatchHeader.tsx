@@ -2,15 +2,18 @@ import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Logo } from "@/components/brand/Logo";
+import { AppIcon } from "@/components/ui/AppIcon";
 import { AppText } from "@/components/ui/AppText";
+import { HEADER_BUTTON_SIZE, IconButton } from "@/components/ui/IconButton";
 import { useAppTheme } from "@/theme/useAppTheme";
 
 type MatchHeaderProps = {
-  count: number;
-  onFilterPress?: () => void;
+  /** Active filters, shown as a number on the button. */
+  filterCount: number;
+  onFilterPress: () => void;
 };
 
-export function MatchHeader({ count }: MatchHeaderProps) {
+export function MatchHeader({ filterCount, onFilterPress }: MatchHeaderProps) {
   const { colors, spacing, ms } = useAppTheme();
   const insets = useSafeAreaInsets();
 
@@ -28,47 +31,59 @@ export function MatchHeader({ count }: MatchHeaderProps) {
           borderBottomColor: colors.border,
         }}
       >
-        <Logo size={ms(32)} />
-        <View
-          style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
-        >
-          <AppText
-            variant="h2"
-            style={{ fontFamily: "Poppins_700Bold" }}
-          >
-            Discover
-          </AppText>
-          <AppText
-            variant="caption"
-            color="textMuted"
-            style={{ fontSize: ms(10), marginTop: ms(1) }}
-          >
-            {count > 0 ? `${count} people nearby` : "No more people nearby"}
-          </AppText>
+        {/* As wide as the button, so the title stays centered. */}
+        <View style={{ width: ms(HEADER_BUTTON_SIZE) }}>
+          <Logo size={ms(32)} />
         </View>
-        <View style={{ width: ms(32) }} />
-        {/* <Pressable
-          hitSlop={10}
-          accessibilityRole="button"
-          accessibilityLabel="Filter matches"
-          onPress={() => {
-            lightImpactHaptic();
-            onFilterPress?.();
-          }}
-          style={({ pressed }) => ({
-            width: ms(40),
-            height: ms(40),
-            borderRadius: radii.pill,
-            backgroundColor: colors.primarySoft,
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: pressed ? 0.65 : 1,
-            borderWidth: 1,
-            borderColor: 'rgba(255,255,255,0.5)',
-          })}
+        <AppText
+          variant="h2"
+          align="center"
+          accessibilityRole="header"
+          style={{ flex: 1, fontFamily: "Poppins_700Bold" }}
         >
-          <Ionicons name="options-outline" size={ms(20)} color={colors.primary} />
-        </Pressable> */}
+          Discover
+        </AppText>
+        <View>
+          <IconButton
+            accessibilityLabel={
+              filterCount > 0
+                ? `Filter matches, ${filterCount} active`
+                : "Filter matches"
+            }
+            onPress={onFilterPress}
+          >
+            <AppIcon name="filter" size={ms(24)} />
+          </IconButton>
+          {filterCount > 0 ? (
+            <View
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                top: -ms(3),
+                right: -ms(3),
+                minWidth: ms(19),
+                height: ms(19),
+                paddingHorizontal: ms(4),
+                alignItems: "center",
+                justifyContent: "center",
+                borderRadius: ms(10),
+                backgroundColor: colors.accent,
+              }}
+            >
+              <AppText
+                maxFontSizeMultiplier={1}
+                style={{
+                  color: "#FFFFFF",
+                  fontFamily: "Poppins_600SemiBold",
+                  fontSize: ms(11),
+                  lineHeight: ms(15),
+                }}
+              >
+                {filterCount}
+              </AppText>
+            </View>
+          ) : null}
+        </View>
       </View>
     </View>
   );

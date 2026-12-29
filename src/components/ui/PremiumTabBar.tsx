@@ -1,6 +1,11 @@
-// PremiumTabBar.tsx
-import type { ComponentProps } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { BlurView } from "expo-blur";
+import {
+  GlassView,
+  isGlassEffectAPIAvailable,
+  isLiquidGlassAvailable,
+} from "expo-glass-effect";
+import type { Tabs } from "expo-router/js-tabs";
+import { useEffect, useMemo, useState, type ComponentProps } from "react";
 import {
   Keyboard,
   Platform,
@@ -8,24 +13,23 @@ import {
   StyleSheet,
   Text,
   View,
-  useColorScheme,
   useWindowDimensions,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { BlurView } from "expo-blur";
-import { selectionHaptic } from "@/utils/haptic";
-import type { Tabs } from "expo-router/js-tabs";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
+  withTiming,
 } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { AnimatedTabIcon, type TabIconName } from "./AnimatedTabIcon";
-import { THEME } from "@/theme/colors";
 import { useChatUnreadCount } from "@/api/chat/hooks/useChat";
 import { useNotificationUnreadCount } from "@/api/notifications/hooks/useNotifications";
 import { useNotificationsStore } from "@/api/notifications/store/notifications.store";
+import { useAppTheme } from "@/theme/useAppTheme";
+import { selectionHaptic } from "@/utils/haptic";
+
+import { AnimatedTabIcon, type TabIconName } from "./AnimatedTabIcon";
 
 export type BottomTabBarProps =
   NonNullable<ComponentProps<typeof Tabs>["tabBar"]> extends (
@@ -34,50 +38,44 @@ export type BottomTabBarProps =
     ? P
     : never;
 
-const ICONS: Record<string, TabIconName> = {
-  home: "home",
-  messages: "messages",
-  matches: "matches",
-  notifications: "notifications",
-  profile: "profile",
-};
+const IS_IOS = Platform.OS === "ios";
+/** Real Liquid Glass needs iOS 26+. Older iPhones get a blur, Android a solid bar. */
+const HAS_LIQUID_GLASS =
+  IS_IOS && isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
 
 const BAR_HEIGHT = 64;
-const SIDE_MARGIN = 10;
-const PILL_SIZE = 46;
+const BAR_PADDING = 5;
+const SIDE_MARGIN = 12;
+/** Keeps the tabs within reach of each other on tablets. */
+const MAX_BAR_WIDTH = 480;
 
-function TabBadge({ count }: { count: number }) {
-  if (count <= 0) return null;
-  const label = count > 99 ? '99+' : String(count);
-  return (
-    <View style={[styles.badge, label.length > 2 && styles.badgeWide]}>
-      <Text style={styles.badgeText}>{label}</Text>
-    </View>
-  );
-}
+/**
+ * iOS marks the whole tab, like its own tab bars. Android uses a smaller pill
+ * behind the icon, like Material.
+ */
+const MARKER_HEIGHT = IS_IOS ? BAR_HEIGHT - BAR_PADDING * 2 : 40;
+const ANDROID_MARKER_WIDTH = 60;
+
+const SPRING = { damping: 22, stiffness: 260, mass: 0.8 };
 
 /** Total height of the floating tab bar, for screens that must clear it (e.g. match cards). */
 export const FLOATING_TAB_BAR_HEIGHT = BAR_HEIGHT;
 
-/** Gap between the floating tab bar and the bottom of the screen, per platform. */
-export function floatingTabBarBottomInset(bottomInset: number): number {
-  return Platform.OS === "ios"
-    ? Math.max(bottomInset - IOS_INSET_REDUCTION, IOS_MIN_GAP)
-    : Math.max(bottomInset + ANDROID_EXTRA_GAP, ANDROID_EXTRA_GAP);
-}
-
-// Gap between the bar and the bottom of the screen.
 // On iOS the home indicator area (insets.bottom, ~34pt) is already empty,
-// so we sit the bar partly inside it instead of adding extra space on top.
+// so the bar sits partly inside it instead of adding extra space on top.
 const IOS_MIN_GAP = 8;
-const IOS_INSET_REDUCTION = 16; // how much of the home-indicator area we "reuse"
+const IOS_INSET_REDUCTION = 16;
 const ANDROID_EXTRA_GAP = 5;
 
-const SPRING = {
-  damping: 20,
-  stiffness: 240,
-  mass: 0.8,
-};
+/** Gap between the floating tab bar and the bottom of the screen, per platform. */
+export function floatingTabBarBottomInset(bottomInset: number): number {
+  return IS_IOS
+    ? Math.max(bottomInset - IOS_INSET_REDUCTION, IOS_MIN_GAP)
+    : bottomInset + ANDROID_EXTRA_GAP;
+}
+
+const isTabIcon = (name: string): name is TabIconName =>
+  ["home", "messages", "matches", "notifications", "profile"].includes(name);
 
 export function PremiumTabBar({
   state,
@@ -85,218 +83,142 @@ export function PremiumTabBar({
   emitter,
   navigateToTab,
 }: BottomTabBarProps) {
-  const isDark = useColorScheme() === "dark";
-  const t = THEME[isDark ? "dark" : "light"];
-
+  const { colors, isDark } = useAppTheme();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-
   const bottomInset = floatingTabBarBottomInset(insets.bottom);
 
-  const visibleRoutes = useMemo(() => {
-    return state.routes.filter((route) => {
-      const options = descriptors[route.key]?.options;
-      if (!options) return true;
-
-      const itemStyle = options.tabBarItemStyle as
-        { display?: string } | undefined;
-      if (itemStyle?.display === "none") return false;
-
-      if (typeof options.tabBarButton === "function") {
-        try {
-          if (options.tabBarButton({} as never) === null) return false;
-        } catch {
-          // ignore
-        }
-      }
-      return true;
-    });
-  }, [state.routes, descriptors]);
-
-  const activeRouteKey = state.routes[state.index]?.key;
+  const routes = useMemo(
+    () => state.routes.filter((route) => isTabIcon(route.name)),
+    [state.routes],
+  );
+  const activeKey = state.routes[state.index]?.key;
   const activeIndex = Math.max(
     0,
-    visibleRoutes.findIndex((r) => r.key === activeRouteKey),
+    routes.findIndex((route) => route.key === activeKey),
   );
 
   // These queries run continuously so both badges stay current.
-  const messagesUnread = useChatUnreadCount();
+  const messagesUnread = useChatUnreadCount().data?.count ?? 0;
   useNotificationUnreadCount();
   const notificationsUnread = useNotificationsStore((s) => s.unreadCount);
-
-  const badgeFor = (routeName: string): number => {
-    if (routeName === 'messages') {
-      return messagesUnread.data?.count ?? 0;
-    }
-    if (routeName === 'notifications') {
-      return notificationsUnread;
-    }
-    return 0;
+  const badges: Partial<Record<string, number>> = {
+    messages: messagesUnread,
+    notifications: notificationsUnread,
   };
 
-  const barWidth = width - SIDE_MARGIN * 2;
-  const tabWidth = barWidth / (visibleRoutes.length || 1);
-  const x = useSharedValue(activeIndex * tabWidth);
+  const barWidth = Math.min(width - SIDE_MARGIN * 2, MAX_BAR_WIDTH);
+  const tabWidth = (barWidth - BAR_PADDING * 2) / (routes.length || 1);
+  const markerWidth = IS_IOS ? tabWidth : ANDROID_MARKER_WIDTH;
 
+  // Counted in tabs, not points, so rotating the phone keeps it in place.
+  const position = useSharedValue(activeIndex);
   useEffect(() => {
-    x.value = withSpring(activeIndex * tabWidth, SPRING);
-  }, [activeIndex, tabWidth, x]);
-
-  const pillStyle = useAnimatedStyle(() => {
-    return {
-      transform: [
-        { translateX: x.value + (tabWidth - PILL_SIZE) / 2 },
-        { scale: 1 },
-      ],
-    };
-  });
-
-  // Slide the floating bar away while the keyboard is open (e.g. searching
-  // chats or notifications) instead of letting it ride up over the keyboard.
-  const [keyboardVisible, setKeyboardVisible] = useState(false);
-  const hideProgress = useSharedValue(0);
-
-  useEffect(() => {
-    const showEvent =
-      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
-    const hideEvent =
-      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
-    const showSub = Keyboard.addListener(showEvent, () =>
-      setKeyboardVisible(true),
-    );
-    const hideSub = Keyboard.addListener(hideEvent, () =>
-      setKeyboardVisible(false),
-    );
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, []);
-
-  useEffect(() => {
-    hideProgress.set(
-      withSpring(keyboardVisible ? 1 : 0, SPRING),
-    );
-  }, [keyboardVisible, hideProgress]);
-
-  const wrapperStyle = useAnimatedStyle(() => ({
+    position.set(withSpring(activeIndex, SPRING));
+  }, [activeIndex, position]);
+  const markerStyle = useAnimatedStyle(() => ({
     transform: [
       {
-        translateY:
-          hideProgress.get() * (BAR_HEIGHT + bottomInset + 16),
+        translateX:
+          BAR_PADDING +
+          position.get() * tabWidth +
+          (tabWidth - markerWidth) / 2,
       },
     ],
-    opacity: 1 - hideProgress.get(),
+  }));
+
+  // Slide the bar away while the keyboard is open instead of letting it ride
+  // up over the keyboard. Only moved, never faded: fading turns the glass off.
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const hidden = useSharedValue(0);
+  useEffect(() => {
+    const show = Keyboard.addListener(
+      IS_IOS ? "keyboardWillShow" : "keyboardDidShow",
+      () => setKeyboardVisible(true),
+    );
+    const hide = Keyboard.addListener(
+      IS_IOS ? "keyboardWillHide" : "keyboardDidHide",
+      () => setKeyboardVisible(false),
+    );
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  useEffect(() => {
+    hidden.set(withTiming(keyboardVisible ? 1 : 0, { duration: 220 }));
+  }, [keyboardVisible, hidden]);
+  const wrapperStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: hidden.get() * (BAR_HEIGHT + bottomInset + 40) },
+    ],
   }));
 
   return (
     <Animated.View
       pointerEvents={keyboardVisible ? "none" : "box-none"}
       accessibilityElementsHidden={keyboardVisible}
-      importantForAccessibility={keyboardVisible ? "no-hide-descendants" : "auto"}
+      importantForAccessibility={
+        keyboardVisible ? "no-hide-descendants" : "auto"
+      }
       style={[styles.wrapper, { bottom: bottomInset }, wrapperStyle]}
     >
       <View
+        accessibilityRole="tablist"
         style={[
           styles.bar,
           {
             width: barWidth,
-            borderColor:
-              Platform.OS === "ios" && !isDark
-                ? "rgba(255,255,255,0.35)"
-                : t.border,
-            borderWidth:
-              Platform.OS === "ios"
-                ? StyleSheet.hairlineWidth * 0.7
-                : StyleSheet.hairlineWidth,
-            shadowColor: Platform.OS === "ios" ? "#000000" : t.shadow,
-            shadowOpacity: Platform.OS === "ios" ? 0.18 : t.shadowOpacity,
-            shadowOffset:
-              Platform.OS === "ios"
-                ? { width: 0, height: 6 }
-                : { width: 0, height: 10 },
-            shadowRadius: Platform.OS === "ios" ? 18 : 24,
-            elevation: Platform.OS === "ios" ? 8 : 12,
-            ...(Platform.OS === "ios" && {
-              backgroundColor: "rgba(255,255,255,0.08)",
-            }),
+            boxShadow: isDark
+              ? "0 8px 24px rgba(0,0,0,0.45)"
+              : "0 6px 22px rgba(43,28,64,0.14)",
           },
         ]}
       >
-        <BlurView
-          intensity={Platform.OS === "ios" ? 64 : 48}
-          tint={t.blurTint}
-          style={StyleSheet.absoluteFill}
-        />
-        <View
-          style={[
-            StyleSheet.absoluteFill,
-            {
-              backgroundColor:
-                Platform.OS === "ios" && !isDark
-                  ? "rgba(255,255,255,0.12)"
-                  : isDark && Platform.OS === "ios"
-                    ? "rgba(31,24,43,0.6)"
-                    : t.overlay,
-            },
-          ]}
-        />
+        <BarSurface />
 
-        {/* Active pill */}
         <Animated.View
           style={[
-            styles.pill,
+            styles.marker,
             {
-              backgroundColor:
-                Platform.OS === "ios" && !isDark
-                  ? "rgba(255,255,255,0.9)"
-                  : t.pill,
+              width: markerWidth,
+              backgroundColor: isDark
+                ? "rgba(253,89,92,0.2)"
+                : "rgba(253,89,92,0.12)",
             },
-            pillStyle,
+            markerStyle,
           ]}
         />
 
-        {visibleRoutes.map((route, index) => {
+        {routes.map((route, index) => {
+          const options = descriptors[route.key]?.options;
           const focused = activeIndex === index;
-          const iconName = ICONS[route.name] as TabIconName ?? "home";
-          const badgeCount = badgeFor(route.name);
-
-          const onPress = () => {
-            const event = emitter.emit({
-              type: "tabPress",
-              target: route.key,
-              canPreventDefault: true,
-            });
-
-            if (!focused && !event.defaultPrevented) {
-              selectionHaptic();
-              navigateToTab(route.key);
-            }
-          };
-
-          const onLongPress = () => {
-            emitter.emit({
-              type: "tabLongPress",
-              target: route.key,
-            });
-          };
-
           return (
-            <Pressable
+            <TabButton
               key={route.key}
-              onPress={onPress}
-              onLongPress={onLongPress}
-              accessibilityRole="button"
-              accessibilityState={focused ? { selected: true } : {}}
-              style={[styles.tab, { width: tabWidth }]}
-            >
-              <AnimatedTabIcon
-                name={iconName}
-                focused={focused}
-                outlineColor={t.inactiveIcon}
-              />
-              <TabBadge count={badgeCount} />
-            </Pressable>
+              icon={route.name as TabIconName}
+              label={
+                options?.tabBarAccessibilityLabel ?? options?.title ?? route.name
+              }
+              width={tabWidth}
+              focused={focused}
+              badge={badges[route.name] ?? 0}
+              badgeRing={isDark ? colors.tabBar : "#FFFFFF"}
+              onPress={() => {
+                const event = emitter.emit({
+                  type: "tabPress",
+                  target: route.key,
+                  canPreventDefault: true,
+                });
+                if (!focused && !event.defaultPrevented) {
+                  selectionHaptic();
+                  navigateToTab(route.key);
+                }
+              }}
+              onLongPress={() =>
+                emitter.emit({ type: "tabLongPress", target: route.key })
+              }
+            />
           );
         })}
       </View>
@@ -304,60 +226,167 @@ export function PremiumTabBar({
   );
 }
 
+/** What the bar is made of on this phone. */
+function BarSurface() {
+  const { colors, isDark } = useAppTheme();
+  const edge = {
+    borderRadius: BAR_HEIGHT / 2,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: isDark ? "rgba(255,255,255,0.16)" : "rgba(43,28,64,0.12)",
+  };
+
+  if (HAS_LIQUID_GLASS) {
+    return (
+      <GlassView
+        pointerEvents="none"
+        glassEffectStyle="regular"
+        colorScheme={isDark ? "dark" : "light"}
+        // Enough color to keep the labels readable over photos.
+        tintColor={isDark ? "rgba(28,22,38,0.7)" : "rgba(255,255,255,0.7)"}
+        style={[StyleSheet.absoluteFill, edge]}
+      />
+    );
+  }
+
+  if (IS_IOS) {
+    return (
+      <View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, edge, styles.clip]}
+      >
+        <BlurView
+          intensity={60}
+          tint={isDark ? "dark" : "light"}
+          style={StyleSheet.absoluteFill}
+        />
+        <View
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              backgroundColor: isDark
+                ? "rgba(28,22,38,0.75)"
+                : "rgba(255,255,255,0.75)",
+            },
+          ]}
+        />
+      </View>
+    );
+  }
+
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        StyleSheet.absoluteFill,
+        edge,
+        { backgroundColor: colors.tabBar },
+      ]}
+    />
+  );
+}
+
+type TabButtonProps = {
+  icon: TabIconName;
+  /** Read out by screen readers; the bar shows only icons. */
+  label: string;
+  width: number;
+  focused: boolean;
+  badge: number;
+  badgeRing: string;
+  onPress: () => void;
+  onLongPress: () => void;
+};
+
+function TabButton({
+  icon,
+  label,
+  width,
+  focused,
+  badge,
+  badgeRing,
+  onPress,
+  onLongPress,
+}: TabButtonProps) {
+  const { isDark } = useAppTheme();
+
+  const pressed = useSharedValue(0);
+  const pressStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: 1 - pressed.get() * 0.08 }],
+  }));
+
+  return (
+    <Pressable
+      onPress={onPress}
+      onLongPress={onLongPress}
+      onPressIn={() => pressed.set(withTiming(1, { duration: 80 }))}
+      onPressOut={() => pressed.set(withTiming(0, { duration: 160 }))}
+      accessibilityRole="tab"
+      accessibilityLabel={
+        badge > 0 ? `${label}, ${badge} unread` : label
+      }
+      accessibilityState={{ selected: focused }}
+      style={[styles.tab, { width }]}
+    >
+      <Animated.View style={[styles.tabContent, pressStyle]}>
+        <View>
+          <AnimatedTabIcon
+            name={icon}
+            focused={focused}
+            outlineColor={isDark ? "#B3A8C4" : "#857D90"}
+          />
+          {badge > 0 ? (
+            <View style={[styles.badge, { borderColor: badgeRing }]}>
+              <Text maxFontSizeMultiplier={1} style={styles.badgeText}>
+                {badge > 99 ? "99+" : badge}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  wrapper: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    alignItems: "center",
-  },
+  wrapper: { position: "absolute", left: 0, right: 0, alignItems: "center" },
   bar: {
     height: BAR_HEIGHT,
     flexDirection: "row",
-    alignItems: "center",
+    paddingHorizontal: BAR_PADDING,
     borderRadius: BAR_HEIGHT / 2,
-    overflow: "hidden",
-    borderWidth: StyleSheet.hairlineWidth,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 12,
   },
-  pill: {
+  clip: { overflow: "hidden" },
+  marker: {
     position: "absolute",
     left: 0,
-    top: (BAR_HEIGHT - PILL_SIZE) / 2,
-    width: PILL_SIZE,
-    height: PILL_SIZE,
-    borderRadius: PILL_SIZE / 2,
+    top: (BAR_HEIGHT - MARKER_HEIGHT) / 2,
+    height: MARKER_HEIGHT,
+    borderRadius: MARKER_HEIGHT / 2,
   },
-  tab: {
-    height: BAR_HEIGHT,
+  tab: { height: BAR_HEIGHT },
+  tabContent: {
+    flex: 1,
     alignItems: "center",
     justifyContent: "center",
   },
   badge: {
     position: "absolute",
-    top: 8,
-    right: 8,
-    minWidth: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: '#FD595C',
-    borderWidth: 2,
-    borderColor: Platform.OS === 'ios' ? 'rgba(255,255,255,0.1)' : '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
+    top: -6,
+    left: 13,
+    minWidth: 19,
+    height: 19,
     paddingHorizontal: 4,
-  },
-  badgeWide: {
-    minWidth: 26,
+    alignItems: "center",
+    justifyContent: "center",
     borderRadius: 10,
+    borderWidth: 2,
+    backgroundColor: "#FD595C",
   },
   badgeText: {
-    color: '#fff',
+    color: "#FFFFFF",
+    fontFamily: "Poppins_600SemiBold",
     fontSize: 10,
-    fontWeight: '700',
-    lineHeight: 12,
+    lineHeight: 14,
     includeFontPadding: false,
   },
 });

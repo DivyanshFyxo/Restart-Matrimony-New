@@ -4,6 +4,7 @@ import { API_ENDPOINTS } from '@/api/client/endpoints';
 import type { MatchSuggestion, ProfileSummary } from '@/api/profile/api/profile.type';
 import type { PaginatedResult } from '@/api/types/pagination.types';
 import { placeName } from '@/utils/place';
+import { matchFilterParams, type MatchFilters } from './matchFilters';
 import type { PageParams } from './matches.type';
 
 type RawRecord = Record<string, unknown>;
@@ -29,6 +30,7 @@ function profileFrom(value: unknown): ProfileSummary | null {
     id: String(id),
     name,
     ...(typeof raw.age === 'number' ? { age: raw.age } : {}),
+    ...(asString(raw.gender) ? { gender: asString(raw.gender) } : {}),
     ...(placeName(raw.city) ? { city: placeName(raw.city) } : {}),
     ...(placeName(raw.state) ? { state: placeName(raw.state) } : {}),
     ...(asString(raw.occupation) ?? asString(raw.profession) ? { occupation: asString(raw.occupation) ?? asString(raw.profession) } : {}),
@@ -96,8 +98,12 @@ export const matchesApi = {
     return fetchMatches(API_ENDPOINTS.MATCHES.BASE, params, { page: 1, limit: 20 });
   },
 
-  getSuggestions(params: PageParams = {}) {
-    return fetchMatches(API_ENDPOINTS.MATCHES.SUGGESTIONS, params, { page: 1, limit: 20 });
+  /** Has no pages: a bigger `limit` returns the same people plus the next ones. */
+  async getSuggestions({ limit = 20, filters }: { limit?: number; filters?: MatchFilters } = {}) {
+    const response = await apiClient.get<unknown>(API_ENDPOINTS.MATCHES.SUGGESTIONS, {
+      params: { limit, ...matchFilterParams(filters ?? {}) },
+    });
+    return listResponse(extractApiData<unknown>(response.data), 1, limit);
   },
 
   getBestMatches(params: PageParams = {}) {

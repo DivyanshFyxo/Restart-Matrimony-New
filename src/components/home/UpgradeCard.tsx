@@ -1,55 +1,41 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { View } from 'react-native';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
-import { PressableScale } from '@/components/ui/PressableScale';
-import { palette } from '@/theme/colors';
+import { PressableOpacity } from '@/components/ui/PressableOpacity';
 import { useAppTheme } from '@/theme/useAppTheme';
 
 type UpgradeCardProps = { onPress: () => void };
 
 /** Shown to free-plan users. */
 export function UpgradeCard({ onPress }: UpgradeCardProps) {
-  const { colors, spacing, radii, ms } = useAppTheme();
-  const badge = ms(44);
+  const { colors, spacing, radii, ms, isDark } = useAppTheme();
 
   return (
-    <PressableScale onPress={onPress} haptic accessibilityRole="button" accessibilityLabel="Upgrade plan now">
-      <LinearGradient
-        colors={[palette.primary, palette.primaryPressed]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{
-          borderRadius: radii.lg,
-          padding: spacing.lg,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: spacing.md,
-        }}
-      >
-        <View
-          style={{
-            width: badge,
-            height: badge,
-            borderRadius: badge / 2,
-            backgroundColor: colors.textInverse,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <Ionicons name="trophy" size={badge * 0.46} color="#F5B400" />
-        </View>
-        <View style={{ flex: 1, gap: spacing.xxs }}>
-          <AppText variant="h3" color="textInverse">
-            Upgrade Plan Now!
-          </AppText>
-          <AppText variant="caption" color="textInverse" style={{ opacity: 0.9 }}>
-            Enjoy all the benefits and explore more possibilities
-          </AppText>
-        </View>
-        <Ionicons name="chevron-forward" size={ms(20)} color={colors.textInverse} />
-      </LinearGradient>
-    </PressableScale>
+    <PressableOpacity
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel="Go premium"
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.md,
+        padding: spacing.lg,
+        borderRadius: radii.xl,
+        backgroundColor: isDark ? colors.card : '#2E1F3F',
+      }}
+    >
+      <AppIcon name="crown" size={ms(44)} color="#FFD36B" accent="#FD595C" />
+      <View style={{ flex: 1 }}>
+        <AppText variant="h3" color="textInverse">
+          Go premium
+        </AppText>
+        <AppText variant="caption" color="textInverse">
+          Unlimited swipes and chats, with no ads.
+        </AppText>
+      </View>
+      <Ionicons name="chevron-forward" size={ms(20)} color={colors.textInverse} />
+    </PressableOpacity>
   );
 }

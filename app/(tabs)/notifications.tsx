@@ -1,15 +1,17 @@
-import {useMemo, useState} from 'react';
+import {useCallback, useMemo, useState} from 'react';
 import {RefreshControl, SectionList, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {
+  MarkAllReadSheet,
   NotificationHeader,
   NotificationItem,
   NotificationSectionHeader,
   NotificationTabs,
+  type MarkAllReadStage,
   type NotificationTabKey,
 } from '@/components/notifications';
-import {EmptyState} from '@/components/ui/EmptyState';
+import {EmptyScene} from '@/components/ui/EmptyScene';
 import {Skeleton} from '@/components/ui/Skeleton';
 import {
   useMarkAllNotificationsRead,
@@ -27,7 +29,7 @@ import {useRouter} from 'expo-router';
 type NotificationSection = {title: string; data: NotificationItemType[]};
 
 export default function NotificationsScreen() {
-  const {colors, spacing, isTablet} = useAppTheme();
+  const {colors, spacing, isTablet, ms} = useAppTheme();
   const insets = useSafeAreaInsets();
   const calendarDays = useMemo(() => {
     const today = new Date();
@@ -120,8 +122,20 @@ export default function NotificationsScreen() {
     });
   };
 
+  const [markAllStage, setMarkAllStage] = useState<MarkAllReadStage | null>(null);
+  // Kept from when the sheet opened: the live count drops to 0 while saving.
+  const [markAllCount, setMarkAllCount] = useState(0);
+  const askMarkAll = () => {
+    setMarkAllCount(unreadCount);
+    setMarkAllStage('confirm');
+  };
+  const closeMarkAll = useCallback(() => setMarkAllStage(null), []);
   const markAllRead = () => {
-    markAllMutation.mutate();
+    setMarkAllStage('saving');
+    markAllMutation.mutate(undefined, {
+      onSuccess: () => setMarkAllStage('done'),
+      onError: () => setMarkAllStage('error'),
+    });
   };
 
   // Spinner only for an explicit pull-to-refresh — tab switches and focus
@@ -148,30 +162,33 @@ export default function NotificationsScreen() {
   const isSearching = normalizedQuery.length > 0;
 
   const emptyState = isSearching ? (
-    <EmptyState
-      icon="search-outline"
-      title="No matches found"
-      message={`Nothing matches “${query.trim()}”. Try another name or update.`}
-      actionLabel="Clear search"
-      onAction={() => setQuery('')}
+    <EmptyScene
+      bottomInset={ms(64)}
+      art="search"
+      title="Nothing found"
+      message={`No notification mentions “${query.trim()}”. Try another name or word.`}
+      action={{label: 'Clear search', onPress: () => setQuery('')}}
     />
   ) : activeTab === 'unread' ? (
-    <EmptyState
-      icon="checkmark-done-outline"
-      title="All caught up"
-      message="You've read every notification. Nice work!"
+    <EmptyScene
+      bottomInset={ms(64)}
+      art="mailbox"
+      title="Nothing new right now"
+      message="You have read every notification."
     />
   ) : activeTab === 'read' ? (
-    <EmptyState
-      icon="notifications-outline"
-      title="Nothing here yet"
-      message="Notifications you've read will appear here."
+    <EmptyScene
+      bottomInset={ms(64)}
+      art="mailbox"
+      title="Nothing read yet"
+      message="Notifications move here after you open them."
     />
   ) : (
-    <EmptyState
-      icon="notifications-outline"
-      title="No notifications yet"
-      message="Updates about likes, matches, and profile activity will appear here."
+    <EmptyScene
+      bottomInset={ms(64)}
+      art="bell"
+      title="All quiet for now"
+      message="We will let you know when someone likes you, sends an interest or accepts yours."
     />
   );
 
@@ -191,7 +208,7 @@ export default function NotificationsScreen() {
           query={query}
           onQueryChange={setQuery}
           unreadCount={unreadCount}
-          onMarkAllRead={markAllRead}
+          onMarkAllRead={askMarkAll}
         />
         <NotificationTabs
           activeTab={activeTab}
@@ -220,15 +237,17 @@ export default function NotificationsScreen() {
           }}
           ListEmptyComponent={
             notificationsQuery.isError ? (
-              <View style={{flex: 1, minHeight: 420, justifyContent: 'center', alignItems: 'center', paddingHorizontal: spacing.lg}}>
-                <EmptyState
-                  icon="cloud-offline-outline"
-                  title="Could not load notifications"
-                  message="Check your connection and try again."
-                  actionLabel="Try again"
-                  onAction={() => void notificationsQuery.refetch()}
-                />
-              </View>
+              <EmptyScene
+                bottomInset={ms(64)}
+                art="offline"
+                title="We lost the connection"
+                message="Your notifications could not be loaded. Check your internet and try again."
+                action={{
+                  label: 'Try again',
+                  onPress: () => void notificationsQuery.refetch(),
+                  loading: notificationsQuery.isFetching,
+                }}
+              />
             ) : notificationsQuery.isPending ? (
               <View style={{width: '100%', paddingHorizontal: spacing.lg, paddingTop: spacing.sm}}>
                 {Array.from({length: 8}, (_, index) => (
@@ -251,13 +270,17 @@ export default function NotificationsScreen() {
                 ))}
               </View>
             ) : (
-              <View style={{flex: 1, minHeight: 420, justifyContent: 'center', alignItems: 'center', paddingHorizontal: spacing.lg}}>
-                {emptyState}
-              </View>
+              emptyState
             )
           }
         />
       </View>
+      <MarkAllReadSheet
+        stage={markAllStage}
+        unreadCount={markAllCount}
+        onConfirm={markAllRead}
+        onClose={closeMarkAll}
+      />
     </View>
   );
 }

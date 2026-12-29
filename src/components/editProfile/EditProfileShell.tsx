@@ -14,6 +14,7 @@ import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useMyProfile } from "@/api/profile/hooks/useProfile";
+import { AppIcon } from "@/components/ui/AppIcon";
 import { AppText } from "@/components/ui/AppText";
 import { IconButton } from "@/components/ui/IconButton";
 import { useAppTheme, useThemedStyles } from "@/theme/useAppTheme";
@@ -113,12 +114,9 @@ export function EditProfileShell({
       marginBottom: th.spacing.lg,
     },
     iconBox: {
-      width: th.ms(44),
-      height: th.ms(44),
-      borderRadius: th.radii.lg,
+      width: th.ms(40),
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: th.colors.primarySoft,
     },
     titleTexts: {
       flex: 1,
@@ -182,10 +180,10 @@ export function EditProfileShell({
     },
   }));
 
-  const goBack = () => {
-    if (router.canGoBack()) router.back();
-    else router.replace("/(tabs)/profile");
-  };
+  // const goBack = () => {
+  //   if (router.canGoBack()) router.back();
+  //   else router.replace("/(tabs)/profile");
+  // };
 
   const animateScale = (to: number) =>
     Animated.spring(scale, {
@@ -210,13 +208,14 @@ export function EditProfileShell({
         {/* ── Header ───────────────────────────────────────────── */}
         <View style={styles.header}>
           <View style={styles.headerRow}>
+            {/* The empty side keeps the title centred. */}
             <View style={styles.headerSide}>
-              <IconButton
+              {/* <IconButton
                 icon="arrow-back"
                 accessibilityLabel="Go back"
                 disabled={nextLoading}
                 onPress={goBack}
-              />
+              /> */}
             </View>
 
             <View style={styles.headerCenter}>
@@ -264,7 +263,7 @@ export function EditProfileShell({
         >
           <View style={styles.titleRow}>
             <View style={styles.iconBox}>
-              <Ionicons name={icon} size={t.ms(21)} color={t.colors.primary} />
+              <AppIcon name={icon} size={t.ms(34)} />
             </View>
             <View style={styles.titleTexts}>
               <AppText variant="h2" accessibilityRole="header">

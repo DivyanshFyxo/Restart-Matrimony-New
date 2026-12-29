@@ -1,6 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
-import { Alert, Platform, Pressable, Text, View } from 'react-native';
+import { Alert, Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { useThemeColors } from '@/hooks/useThemeColors';
@@ -46,7 +45,6 @@ export function SocialAuthRow({ onPress, disabled }: SocialAuthRowProps) {
   const colors = useThemeColors();
 
   const press = (provider: SocialProvider) => {
-    if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     onPress(provider);
   };
 

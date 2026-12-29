@@ -1,4 +1,3 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -10,6 +9,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { Logo } from "@/components/brand/Logo";
+import { AppIcon } from "@/components/ui/AppIcon";
 import { AppText } from "@/components/ui/AppText";
 import { fonts } from "@/theme/tokens";
 import { useAppTheme } from "@/theme/useAppTheme";
@@ -84,7 +84,7 @@ export function MessagesHeader({
               alignItems: "center",
               gap: spacing.sm,
               backgroundColor: colors.card,
-              borderRadius: radii.lg,
+              borderRadius: radii.pill,
               borderWidth: 1,
               paddingHorizontal: spacing.md,
               shadowColor: colors.primary,
@@ -94,9 +94,9 @@ export function MessagesHeader({
             frameStyle,
           ]}
         >
-          <Ionicons
-            name="search-outline"
-            size={ms(18)}
+          <AppIcon
+            name="search"
+            size={ms(20)}
             color={focused ? colors.primary : colors.textMuted}
           />
           <TextInput
@@ -125,11 +125,7 @@ export function MessagesHeader({
               onPress={() => onQueryChange?.("")}
               style={{ opacity: 0.8 }}
             >
-              <Ionicons
-                name="close-circle"
-                size={ms(18)}
-                color={colors.textMuted}
-              />
+              <AppIcon name="close" size={ms(20)} color={colors.textMuted} />
             </Pressable>
           )}
         </Animated.View>

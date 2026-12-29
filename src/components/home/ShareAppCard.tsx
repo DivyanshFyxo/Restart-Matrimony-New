@@ -1,75 +1,71 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { View } from 'react-native';
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { View } from "react-native";
 
-import { AppText } from '@/components/ui/AppText';
-import { Button } from '@/components/ui/Button';
-import { useAppTheme } from '@/theme/useAppTheme';
+import { AppText } from "@/components/ui/AppText";
+import { Doodle } from "@/components/ui/Doodle";
+import { PressableOpacity } from "@/components/ui/PressableOpacity";
+import { useAppTheme } from "@/theme/useAppTheme";
 
-type ShareAppCardProps = { onShare: () => void };
+type ShareAppCardProps = { onShare: () => void; onWhatsApp: () => void };
 
-export function ShareAppCard({ onShare }: ShareAppCardProps) {
-  const { colors, spacing, radii, ms, scale } = useAppTheme();
-  const art = scale(118);
+/** Invite a friend: straight to WhatsApp, or through the share sheet. */
+export function ShareAppCard({ onShare, onWhatsApp }: ShareAppCardProps) {
+  const { colors, spacing, radii, ms, isDark } = useAppTheme();
+  const button = {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.xs,
+    minHeight: ms(46),
+    paddingHorizontal: spacing.sm,
+    borderRadius: radii.pill,
+  } as const;
 
   return (
     <View
       style={{
-        backgroundColor: colors.primarySoft,
-        borderRadius: radii.lg,
+        gap: spacing.lg,
         padding: spacing.lg,
-        flexDirection: 'row',
-        alignItems: 'center',
-        overflow: 'hidden',
+        borderRadius: radii.xl,
+        backgroundColor: isDark ? colors.accentSoft : "#EDE4FF",
       }}
     >
-      <View style={{ flex: 1, gap: spacing.xs, paddingRight: spacing.sm }}>
-        <AppText variant="h3">Share with friends</AppText>
-        <AppText variant="caption" color="textMuted">
-          Help your friends fall in love again through Restart Matrimony!
-        </AppText>
-        <View style={{ marginTop: spacing.sm }}>
-          <Button
-            title="Share Now"
-            variant="surface"
-            size="xs"
-            shape="pill"
-            fullWidth={false}
-            textClassName="font-poppins-medium"
-            leftIcon={<Ionicons name="share-social" size={ms(13)} color={colors.primary} />}
-            onPress={onShare}
-          />
+      <View
+        style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}
+      >
+        <View style={{ flex: 1, gap: spacing.xs }}>
+          <AppText variant="h2" accessibilityRole="header">
+            Know someone starting over?
+          </AppText>
+          <AppText style={{ color: isDark ? colors.textMuted : "#5B4A78" }}>
+            One message from you could be their first step.
+          </AppText>
         </View>
+        <Doodle name="invite" width={ms(124)} />
       </View>
-
-      {/* Placeholder art; swap for the Figma illustration when exported. */}
-      <View style={{ width: art, height: art, alignItems: 'center', justifyContent: 'center' }} importantForAccessibility="no-hide-descendants">
-        <View
-          style={{
-            position: 'absolute',
-            width: art * 0.92,
-            height: art * 0.92,
-            borderRadius: art,
-            backgroundColor: colors.card,
-            opacity: 0.7,
-          }}
-        />
-        <Ionicons name="people" size={art * 0.48} color={colors.accent} />
-        <View
-          style={{
-            position: 'absolute',
-            top: art * 0.08,
-            right: art * 0.06,
-            width: ms(30),
-            height: ms(30),
-            borderRadius: radii.sm,
-            backgroundColor: colors.primary,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
+      <View style={{ flexDirection: "row", gap: spacing.sm }}>
+        <PressableOpacity
+          onPress={onWhatsApp}
+          accessibilityRole="button"
+          accessibilityLabel="Invite on WhatsApp"
+          style={[button, { backgroundColor: isDark ? "#7533E6" : "#6D2FE0" }]}
         >
-          <Ionicons name="share-social" size={ms(16)} color={colors.textInverse} />
-        </View>
-        <Ionicons name="heart" size={art * 0.18} color={colors.primary} style={{ position: 'absolute', bottom: art * 0.1, left: art * 0.12 }} />
+          <Ionicons name="logo-whatsapp" size={ms(19)} color="#fff" />
+          <AppText variant="bodyMedium" color="textInverse" numberOfLines={1}>
+            WhatsApp
+          </AppText>
+        </PressableOpacity>
+        <PressableOpacity
+          onPress={onShare}
+          accessibilityRole="button"
+          accessibilityLabel="More ways to invite"
+          style={[button, { backgroundColor: colors.card }]}
+        >
+          <AppText variant="bodyMedium" numberOfLines={1}>
+            More ways
+          </AppText>
+        </PressableOpacity>
       </View>
     </View>
   );

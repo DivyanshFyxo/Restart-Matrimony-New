@@ -4,6 +4,7 @@ import { tokenManager } from '@/api/client/tokenManager';
 import { queryClient } from '@/provider/queryClient';
 import { useProfileStore as useServerProfileStore } from '@/api/profile/store/profile.store';
 import { useProfileStore as useProfileDraftStore } from '@/store/profileStore';
+import { useMatchFiltersStore } from '@/api/matches/store/matchFilters.store';
 import { useMatchesStore } from '@/api/matches/store/matches.store';
 import { useChatStore } from '@/api/chat/store/chat.store';
 import { useNotificationsStore } from '@/api/notifications/store/notifications.store';
@@ -33,6 +34,8 @@ export type AuthStoreState = {
     isHydrated: boolean;
     /** Alias of `isHydrated`, used by the root navigation guard. */
     isReady: boolean;
+    /** True from the tap on Log out until the welcome screen is in place. */
+    isLoggingOut: boolean;
 
     bootstrap: () => Promise<void>;
     signIn: (session: {
@@ -82,6 +85,38 @@ const toUser = (value?: AuthUser | User | null): User | null => {
 };
 
 let bootstrapPromise: Promise<void> | null = null;
+let logoutPromise: Promise<void> | null = null;
+
+/** Time for the logout curtain to cover the screen before anything changes. */
+const CURTAIN_MS = 700;
+/** Time for the welcome screen to mount behind the curtain. */
+const SWAP_MS = 250;
+/** Never keep someone waiting on a slow network just to log out. */
+const LOGOUT_REQUEST_MS = 2500;
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+const revokeSession = async (): Promise<void> => {
+    try {
+        const refreshToken = await tokenManager.getRefreshToken();
+        if (!refreshToken) return;
+        const { authApi } = await import('@/api/auth');
+        await authApi.logout(refreshToken);
+    } catch {
+        // The local session ends even when the network is unavailable.
+    }
+};
+
+/** Everything kept in memory about the signed-in person. */
+const clearAccountData = () => {
+    queryClient.clear();
+    useServerProfileStore.getState().clearProfile();
+    useProfileDraftStore.getState().clearDraft();
+    useMatchesStore.getState().clear();
+    useMatchFiltersStore.getState().clear();
+    useChatStore.getState().clear();
+    useNotificationsStore.getState().clear();
+};
 
 export const useAuthStore = create<AuthStoreState>()((set, get) => {
     const applySession = (session: AuthSession) =>
@@ -121,6 +156,7 @@ export const useAuthStore = create<AuthStoreState>()((set, get) => {
         user: null,
         isHydrated: false,
         isReady: false,
+        isLoggingOut: false,
 
         bootstrap: () => {
             if (get().isHydrated) return Promise.resolve();
@@ -161,12 +197,7 @@ export const useAuthStore = create<AuthStoreState>()((set, get) => {
             const normalizedUser = toUser(user);
             const nextUserId = normalizedUser?.id;
             if (previousUserId && previousUserId !== nextUserId) {
-                queryClient.clear();
-                useServerProfileStore.getState().clearProfile();
-                useProfileDraftStore.getState().clearDraft();
-                useMatchesStore.getState().clear();
-                useChatStore.getState().clear();
-                useNotificationsStore.getState().clear();
+                clearAccountData();
             }
             await tokenManager.saveTokens({ accessToken, refreshToken });
             if (normalizedUser) await tokenStorage.saveUser(normalizedUser);
@@ -178,26 +209,31 @@ export const useAuthStore = create<AuthStoreState>()((set, get) => {
             });
         },
 
-        logout: async () => {
-            try {
-                const refreshToken = await tokenManager.getRefreshToken();
-                if (refreshToken) {
-                    const { authApi } = await import('@/api/auth');
-                    await authApi.logout(refreshToken);
+        logout: () => {
+            // Several failing requests may ask for this at the same time.
+            if (logoutPromise) return logoutPromise;
+            if (get().isHydrated && !get().session.isAuthenticated) return Promise.resolve();
+
+            logoutPromise = (async () => {
+                set({ isLoggingOut: true });
+                try {
+                    await Promise.all([
+                        wait(CURTAIN_MS),
+                        Promise.race([revokeSession(), wait(LOGOUT_REQUEST_MS)]),
+                    ]);
+                    await tokenManager.clearTokens();
+                    await tokenStorage.clearUser();
+                } finally {
+                    // Leave the signed-in screens first, then empty their data,
+                    // so they never reload or flash while closing.
+                    applySession(emptySession);
+                    await wait(SWAP_MS);
+                    clearAccountData();
+                    set({ isLoggingOut: false });
+                    logoutPromise = null;
                 }
-            } catch {
-                // Clear the local session even when the network is unavailable.
-            } finally {
-                queryClient.clear();
-                useServerProfileStore.getState().clearProfile();
-                useProfileDraftStore.getState().clearDraft();
-                useMatchesStore.getState().clear();
-                useChatStore.getState().clear();
-                useNotificationsStore.getState().clear();
-                await tokenManager.clearTokens();
-                await tokenStorage.clearUser();
-                applySession(emptySession);
-            }
+            })();
+            return logoutPromise;
         },
 
         setUser: (value) => {

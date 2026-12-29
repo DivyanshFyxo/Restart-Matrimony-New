@@ -1,8 +1,8 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { memo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
+import { AppIcon } from "@/components/ui/AppIcon";
 import { AppText } from "@/components/ui/AppText";
 import { PhotoViewer } from "@/components/ui/PhotoViewer";
 import { PressableOpacity } from "@/components/ui/PressableOpacity";
@@ -46,18 +46,10 @@ export const ProfilePhotosCard = memo(function ProfilePhotosCard({
       padding: th.spacing.md,
       gap: th.spacing.md,
     },
-    header: { flexDirection: "row", alignItems: "center", gap: th.ms(8) },
-    iconBox: {
-      width: th.ms(30),
-      height: th.ms(30),
-      borderRadius: th.ms(10),
-      backgroundColor: th.colors.primary + "18",
-      alignItems: "center",
-      justifyContent: "center",
-    },
+    header: { flexDirection: "row", alignItems: "center", gap: th.ms(10) },
     title: {
       fontFamily: "Poppins_600SemiBold",
-      fontSize: th.ms(14.5),
+      fontSize: th.ms(16),
       color: th.colors.text,
     },
     hint: {
@@ -127,8 +119,8 @@ export const ProfilePhotosCard = memo(function ProfilePhotosCard({
       >
         {failed.includes(uri) ? (
           <View style={[StyleSheet.absoluteFill, styles.center]}>
-            <Ionicons
-              name="image-outline"
+            <AppIcon
+              name="photos"
               size={t.iconSizes.md}
               color={t.colors.textMuted}
             />
@@ -145,7 +137,7 @@ export const ProfilePhotosCard = memo(function ProfilePhotosCard({
         )}
         {index === 0 ? (
           <View style={styles.badge} pointerEvents="none">
-            <Ionicons name="star" size={t.iconSizes.xs - 2} color="#FDE047" />
+            <AppIcon name="star" size={t.iconSizes.xs + 2} color="#FFFFFF" accent="#FDE047" />
             <AppText style={styles.badgeText}>Profile photo</AppText>
           </View>
         ) : null}
@@ -162,7 +154,7 @@ export const ProfilePhotosCard = memo(function ProfilePhotosCard({
       accessibilityLabel="Add a photo"
       style={[styles.add, { width: tile, height: tile }]}
     >
-      <Ionicons name="add" size={t.iconSizes.md} color={t.colors.primary} />
+      <AppIcon name="plus" size={t.iconSizes.md} color={t.colors.primary} />
       <AppText style={styles.addText}>Add</AppText>
     </PressableOpacity>
   );
@@ -178,13 +170,7 @@ export const ProfilePhotosCard = memo(function ProfilePhotosCard({
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        <View style={styles.iconBox}>
-          <Ionicons
-            name="images-outline"
-            size={t.ms(15)}
-            color={t.colors.primary}
-          />
-        </View>
+        <AppIcon name="photos" size={t.ms(26)} />
         <View style={{ flex: 1 }}>
           <AppText accessibilityRole="header" style={styles.title}>
             Photos
@@ -207,10 +193,9 @@ export const ProfilePhotosCard = memo(function ProfilePhotosCard({
           pressedOpacity={0.8}
           style={[styles.add, styles.empty]}
         >
-          <Ionicons
-            name="camera-outline"
-            size={t.iconSizes.lg}
-            color={t.colors.primary}
+          <AppIcon
+            name="camera"
+            size={t.ms(36)}
           />
           <AppText style={styles.title}>Add your first photo</AppText>
           <AppText style={[styles.hint, styles.emptyText]}>

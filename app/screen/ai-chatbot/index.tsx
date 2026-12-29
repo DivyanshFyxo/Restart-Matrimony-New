@@ -1,6 +1,4 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQueryClient } from "@tanstack/react-query";
-import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import {
@@ -35,19 +33,22 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { type AiQuestion } from "@/api/aiChat";
+import { AuthButton } from "@/components/auth/AuthButton";
+import { GridBackdrop } from "@/components/auth/GridBackdrop";
+import { Logo } from "@/components/brand/Logo";
+import { AppIcon } from "@/components/ui/AppIcon";
 import { AppText } from "@/components/ui/AppText";
+import { Doodle } from "@/components/ui/Doodle";
 import { IconButton } from "@/components/ui/IconButton";
 import { queryKeys } from "@/hooks/queries/queryKeys";
 import { type AiChatMessage, useAiChat } from "@/hooks/useAiChat";
 import { useChatbotStore } from "@/store/chatbotStore";
-import { palette } from "@/theme/colors";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { selectionHaptic } from "@/utils/haptic";
 import { notify } from "@/utils/notify";
 import { PressableOpacity } from "@/components/ui/PressableOpacity";
 
 const AVATAR = 32;
-const OPTION_LETTERS = "ABCDEFGHIJKL";
 const MAX_ANSWER_LENGTH = 500;
 
 /* ------------------------------------------------------------------ */
@@ -167,122 +168,49 @@ const FONT = {
   bold: "Poppins_700Bold",
 } as const;
 
-/** Brand coral to violet: the assistant's face and the progress line. */
-const ORB_GRADIENT = [palette.primary, palette.accent] as const;
-/** Violet only, so white text on top always stays readable. */
-const ACTION_GRADIENT = [palette.accent, "#6D28D9"] as const;
 /** Time for a tapped answer to show as selected before it is sent. */
 const PICK_FEEDBACK_MS = 220;
 
-/** Accent for small text: lifted in dark mode so it stays easy to read. */
-function useAccentText() {
+/** Restart AI's face: the app's own logo on a plain disc. */
+function Avatar({ size = AVATAR }: { size?: number }) {
   const { colors, isDark } = useAppTheme();
-  return isDark ? "#B79BFF" : colors.accent;
-}
-
-/** The assistant. A ring breathes around it while it is thinking. */
-function AiOrb({
-  size = AVATAR,
-  thinking = false,
-  icon = "sparkles",
-}: {
-  size?: number;
-  thinking?: boolean;
-  icon?: keyof typeof Ionicons.glyphMap;
-}) {
-  const pulse = useSharedValue(0);
-
-  useEffect(() => {
-    if (thinking) {
-      pulse.set(
-        withRepeat(
-          withTiming(1, { duration: 1300, easing: Easing.out(Easing.quad) }),
-          -1,
-          false,
-        ),
-      );
-    } else {
-      pulse.set(withTiming(0, { duration: 200 }));
-    }
-  }, [thinking, pulse]);
-
-  const ringStyle = useAnimatedStyle(() => ({
-    opacity: pulse.get() === 0 ? 0 : 0.45 * (1 - pulse.get()),
-    transform: [{ scale: 1 + pulse.get() * 0.45 }],
-  }));
 
   return (
-    <View style={{ width: size, height: size }}>
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          {
-            position: "absolute",
-            width: size,
-            height: size,
-            borderRadius: size / 2,
-            backgroundColor: palette.accent,
-          },
-          ringStyle,
-        ]}
-      />
-      <LinearGradient
-        colors={ORB_GRADIENT}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <Ionicons name={icon} size={size * 0.47} color="#FFFFFF" />
-      </LinearGradient>
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: "#FFFFFF",
+        borderWidth: isDark ? 0 : 1,
+        borderColor: colors.border,
+      }}
+    >
+      <Logo size={size * 0.58} />
     </View>
   );
 }
 
 /** Sets expectations before the first question. */
 function ChatIntro() {
-  const { colors } = useAppTheme();
+  const { ms } = useAppTheme();
 
   return (
     <Animated.View
       entering={ENTER_PANEL}
-      style={{
-        alignItems: "center",
-        paddingHorizontal: 36,
-        paddingTop: 12,
-        paddingBottom: 28,
-      }}
+      style={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: 24 }}
     >
-      <AiOrb size={76} />
-      <AppText
-        accessibilityRole="header"
-        align="center"
-        style={{
-          marginTop: 16,
-          fontFamily: FONT.semi,
-          fontSize: 21,
-          lineHeight: 30,
-          color: colors.text,
-        }}
-      >
-        Let&apos;s find who fits your life
+      <View style={{ alignItems: "center", marginBottom: 18 }}>
+        <Doodle name="coffee" width={ms(116)} />
+      </View>
+      <AppText variant="h2" accessibilityRole="header">
+        First, a little about you
       </AppText>
-      <AppText
-        align="center"
-        style={{
-          marginTop: 4,
-          fontSize: 14,
-          lineHeight: 22,
-          color: colors.textMuted,
-        }}
-      >
-        There are no wrong answers. Take your time, and skip anything you would
-        rather not share.
+      <AppText color="textMuted" style={{ marginTop: 4 }}>
+        Your answers help us suggest people who suit you. Nothing here is right
+        or wrong, and you can skip any question.
       </AppText>
     </Animated.View>
   );
@@ -325,7 +253,7 @@ function BounceDot({ delay, color }: { delay: number; color: string }) {
   );
 }
 
-function TypingBubble({ accent }: { accent: string }) {
+function TypingBubble() {
   const { colors } = useAppTheme();
 
   return (
@@ -340,7 +268,7 @@ function TypingBubble({ accent }: { accent: string }) {
       }}
     >
       <View style={{ marginRight: 10 }}>
-        <AiOrb thinking />
+        <Avatar />
       </View>
       <View
         style={{
@@ -357,7 +285,7 @@ function TypingBubble({ accent }: { accent: string }) {
         }}
       >
         {[0, 140, 280].map((delay) => (
-          <BounceDot key={delay} delay={delay} color={accent} />
+          <BounceDot key={delay} delay={delay} color={colors.textMuted} />
         ))}
       </View>
     </Animated.View>
@@ -370,7 +298,6 @@ function TypingBubble({ accent }: { accent: string }) {
 
 type BubbleProps = {
   msg: AiChatMessage;
-  accent: string;
   /** Last bubble of a run from the same sender (shows avatar + tail). */
   isLastInGroup: boolean;
   /** The question waiting for an answer right now. */
@@ -379,11 +306,10 @@ type BubbleProps = {
 
 const MessageBubble = memo(function MessageBubble({
   msg,
-  accent,
   isLastInGroup,
   isActiveQuestion,
 }: BubbleProps) {
-  const { colors } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
   const isAi = msg.role === "ai";
 
   if (msg.role === "system") {
@@ -410,7 +336,7 @@ const MessageBubble = memo(function MessageBubble({
         fontFamily: isActiveQuestion ? FONT.medium : FONT.regular,
         fontSize: 15.5,
         lineHeight: 24,
-        color: isAi ? colors.text : "#FFFFFF",
+        color: colors.text,
       }}
     >
       {msg.text}
@@ -432,7 +358,7 @@ const MessageBubble = memo(function MessageBubble({
     >
       {isAi ? (
         <View style={{ width: AVATAR, marginRight: 10 }}>
-          {isLastInGroup ? <AiOrb /> : null}
+          {isLastInGroup ? <Avatar /> : null}
         </View>
       ) : null}
 
@@ -442,11 +368,9 @@ const MessageBubble = memo(function MessageBubble({
             ...padding,
             flexShrink: 1,
             maxWidth: "84%",
-            backgroundColor: isActiveQuestion
-              ? colors.accentSoft
-              : colors.card,
+            backgroundColor: colors.card,
             borderWidth: 1,
-            borderColor: isActiveQuestion ? accent + "66" : colors.cardBorder,
+            borderColor: colors.border,
             borderRadius: 22,
             borderBottomLeftRadius: isLastInGroup ? 6 : 22,
           }}
@@ -454,19 +378,17 @@ const MessageBubble = memo(function MessageBubble({
           {text}
         </View>
       ) : (
-        <LinearGradient
-          colors={ACTION_GRADIENT}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
+        <View
           style={{
             ...padding,
             maxWidth: "80%",
+            backgroundColor: isDark ? colors.primarySoft : "#FFE3E1",
             borderRadius: 22,
             borderBottomRightRadius: isLastInGroup ? 6 : 22,
           }}
         >
           {text}
-        </LinearGradient>
+        </View>
       )}
     </Animated.View>
   );
@@ -498,74 +420,59 @@ function usePick(onSelect: (value: string, label: string) => void) {
   return { picked, pick };
 }
 
-/** Bigger circles at the ends: the stronger the feeling, the larger the target. */
-const SCALE_STEPS = [
-  { value: "1", size: 54 },
-  { value: "2", size: 46 },
-  { value: "3", size: 40 },
-  { value: "4", size: 46 },
-  { value: "5", size: 54 },
-] as const;
+const SCALE = ["1", "2", "3", "4", "5"] as const;
 
+/** Five equal steps in one pill, like a segmented control. */
 function ScaleInput({
-  accent,
   disabled,
   onSelect,
 }: {
-  accent: string;
   disabled: boolean;
   onSelect: (value: string, label: string) => void;
 }) {
   const { colors } = useAppTheme();
   const { picked, pick } = usePick(onSelect);
-  const accentText = useAccentText();
-
-  const colorFor = (value: string) =>
-    value < "3" ? colors.primary : value > "3" ? accent : colors.textMuted;
 
   return (
-    <View style={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: 8 }}>
-      <View style={{ flexDirection: "row", alignItems: "center" }}>
-        {SCALE_STEPS.map(({ value, size }) => {
+    <View style={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 8 }}>
+      <View
+        style={{
+          flexDirection: "row",
+          padding: 4,
+          borderRadius: 30,
+          borderWidth: 1.5,
+          borderColor: colors.border,
+          backgroundColor: colors.background,
+        }}
+      >
+        {SCALE.map((value) => {
           const active = picked === value;
-          const color = colorFor(value);
           return (
             <View key={value} style={{ flex: 1 }}>
               <Tap
-                label={`Rate ${value} out of 5`}
+                label={`${value} out of 5, 1 is strongly disagree, 5 is strongly agree`}
                 disabled={disabled}
                 onPress={() => pick(value, value)}
               >
                 <View
                   style={{
-                    height: 62,
+                    height: 48,
+                    borderRadius: 24,
                     alignItems: "center",
                     justifyContent: "center",
+                    backgroundColor: active ? colors.primary : "transparent",
                   }}
                 >
-                  <View
+                  <AppText
+                    maxFontSizeMultiplier={1.2}
                     style={{
-                      width: size,
-                      height: size,
-                      borderRadius: size / 2,
-                      alignItems: "center",
-                      justifyContent: "center",
-                      backgroundColor: active ? color : color + "1A",
-                      borderWidth: 2,
-                      borderColor: color,
+                      fontFamily: FONT.semi,
+                      fontSize: 17,
+                      color: active ? "#FFFFFF" : colors.text,
                     }}
                   >
-                    <AppText
-                      maxFontSizeMultiplier={1.2}
-                      style={{
-                        fontFamily: FONT.semi,
-                        fontSize: 17,
-                        color: active ? "#FFFFFF" : colors.text,
-                      }}
-                    >
-                      {value}
-                    </AppText>
-                  </View>
+                    {value}
+                  </AppText>
                 </View>
               </Tap>
             </View>
@@ -577,21 +484,14 @@ function ScaleInput({
         style={{
           flexDirection: "row",
           justifyContent: "space-between",
-          marginTop: 6,
+          marginTop: 8,
+          paddingHorizontal: 8,
         }}
       >
-        <AppText
-          style={{
-            fontFamily: FONT.medium,
-            fontSize: 12.5,
-            color: colors.primary,
-          }}
-        >
+        <AppText variant="caption" color="textMuted">
           Strongly disagree
         </AppText>
-        <AppText
-          style={{ fontFamily: FONT.medium, fontSize: 12.5, color: accentText }}
-        >
+        <AppText variant="caption" color="textMuted">
           Strongly agree
         </AppText>
       </View>
@@ -601,19 +501,16 @@ function ScaleInput({
 
 function OptionList({
   question,
-  accent,
   disabled,
   onSelect,
 }: {
   question: AiQuestion;
-  accent: string;
   disabled: boolean;
   onSelect: (value: string, label: string) => void;
 }) {
   const { colors } = useAppTheme();
   const { height } = useWindowDimensions();
   const { picked, pick } = usePick(onSelect);
-  const accentText = useAccentText();
   const options = question.options ?? [];
 
   return (
@@ -631,10 +528,6 @@ function OptionList({
     >
       {options.map((opt, index) => {
         const active = picked === opt.value;
-        const badge = /^[A-Za-z]$/.test(opt.value)
-          ? opt.value.toUpperCase()
-          : (OPTION_LETTERS[index] ?? String(index + 1));
-
         return (
           <Animated.View
             key={opt.value}
@@ -653,43 +546,17 @@ function OptionList({
                   alignItems: "center",
                   gap: 13,
                   minHeight: 56,
-                  paddingLeft: 12,
+                  paddingLeft: 20,
                   paddingRight: 16,
                   paddingVertical: 11,
-                  borderRadius: 18,
+                  borderRadius: 28,
                   backgroundColor: active
-                    ? colors.accentSoft
+                    ? colors.primarySoft
                     : colors.background,
                   borderWidth: 1.5,
-                  borderColor: active ? accent : colors.border,
+                  borderColor: active ? colors.primary : colors.border,
                 }}
               >
-                <View
-                  style={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: 16,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    backgroundColor: active ? accent : colors.accentSoft,
-                  }}
-                >
-                  {active ? (
-                    <Ionicons name="checkmark" size={18} color="#FFFFFF" />
-                  ) : (
-                    <AppText
-                      maxFontSizeMultiplier={1.2}
-                      style={{
-                        fontFamily: FONT.semi,
-                        fontSize: 13,
-                        color: accentText,
-                      }}
-                    >
-                      {badge}
-                    </AppText>
-                  )}
-                </View>
-
                 <AppText
                   style={{
                     flex: 1,
@@ -701,6 +568,23 @@ function OptionList({
                 >
                   {opt.label}
                 </AppText>
+
+                <View
+                  style={{
+                    width: 24,
+                    height: 24,
+                    borderRadius: 12,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: active ? colors.primary : "transparent",
+                    borderWidth: active ? 0 : 1.5,
+                    borderColor: colors.border,
+                  }}
+                >
+                  {active ? (
+                    <AppIcon name="check" size={18} color="#FFFFFF" />
+                  ) : null}
+                </View>
               </View>
             </Tap>
           </Animated.View>
@@ -741,45 +625,28 @@ function ProgressStrip({
         style={{
           height: 6,
           borderRadius: 3,
-          backgroundColor: colors.accent + "33",
+          backgroundColor: colors.border,
           overflow: "hidden",
         }}
       >
         <Animated.View
           style={[
-            { height: "100%", borderRadius: 3, overflow: "hidden" },
+            {
+              height: "100%",
+              borderRadius: 3,
+              backgroundColor: colors.primary,
+            },
             fillStyle,
           ]}
-        >
-          <LinearGradient
-            colors={ORB_GRADIENT}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={{ flex: 1 }}
-          />
-        </Animated.View>
+        />
       </View>
-      <View
-        style={{
-          flexDirection: "row",
-          justifyContent: "space-between",
-          marginTop: 6,
-        }}
+      <AppText
+        variant="caption"
+        color="textMuted"
+        style={{ marginTop: 6, fontVariant: ["tabular-nums"] }}
       >
-        <AppText style={{ fontSize: 12.5, color: colors.textMuted }}>
-          Question {Math.min(answered + 1, total)} of {total}
-        </AppText>
-        <AppText
-          style={{
-            fontFamily: FONT.semi,
-            fontSize: 12.5,
-            color: colors.text,
-            fontVariant: ["tabular-nums"],
-          }}
-        >
-          {Math.round(pct)}%
-        </AppText>
-      </View>
+        Question {Math.min(answered + 1, total)} of {total}
+      </AppText>
     </View>
   );
 }
@@ -827,7 +694,6 @@ function SheetHeader({
   onSkip: () => void;
 }) {
   const { colors } = useAppTheme();
-  const accentText = useAccentText();
 
   return (
     <View
@@ -859,11 +725,11 @@ function SheetHeader({
           }}
         >
           <AppText
-            style={{ fontFamily: FONT.semi, fontSize: 13.5, color: accentText }}
+            style={{ fontFamily: FONT.semi, fontSize: 13.5, color: colors.textMuted }}
           >
             Skip
           </AppText>
-          <Ionicons name="play-skip-forward" size={13} color={accentText} />
+          <AppIcon name="chevron" size={16} color={colors.textMuted} />
         </View>
       </Tap>
     </View>
@@ -900,7 +766,12 @@ function RetryNotice({
         borderColor: colors.danger + "55",
       }}
     >
-      <Ionicons name="cloud-offline" size={18} color={colors.danger} />
+      <AppIcon
+        name="offline"
+        size={22}
+        color={colors.danger}
+        accent={colors.danger}
+      />
       <AppText
         style={{ flex: 1, fontSize: 13, lineHeight: 19, color: colors.text }}
       >
@@ -1000,11 +871,13 @@ function TextAnswer({
           {isBusy ? (
             <ActivityIndicator size="small" color={colors.textMuted} />
           ) : (
-            <Ionicons
-              name="arrow-up"
-              size={21}
-              color={canSend ? "#FFFFFF" : colors.textMuted}
-            />
+            <View style={{ transform: [{ rotate: "-90deg" }] }}>
+              <AppIcon
+                name="arrow"
+                size={24}
+                color={canSend ? "#FFFFFF" : colors.textMuted}
+              />
+            </View>
           )}
         </View>
       </Tap>
@@ -1022,7 +895,7 @@ export default function AiChatbotScreen() {
   const queryClient = useQueryClient();
   const setPendingChatbot = useChatbotStore((s) => s.setPendingChatbot);
   const setSessionId = useChatbotStore((s) => s.setSessionId);
-  const accent = colors.accent;
+  const accent = colors.primary;
 
   const params = useLocalSearchParams<{
     returnTo?: string | string[];
@@ -1181,10 +1054,10 @@ export default function AiChatbotScreen() {
   const activeQuestionText = isTyping ? null : (currentQuestion?.label ?? null);
 
   const statusText = isComplete
-    ? "Profile complete"
+    ? "All done"
     : isTyping
       ? "Typing…"
-      : "Your personal matchmaker";
+      : "Getting to know you";
 
   const renderMessage = useCallback(
     ({ item, index }: { item: AiChatMessage; index: number }) => {
@@ -1196,23 +1069,18 @@ export default function AiChatbotScreen() {
       return (
         <MessageBubble
           msg={item}
-          accent={accent}
           isLastInGroup={!next || next.role !== item.role}
           isActiveQuestion={isActiveQuestion}
         />
       );
     },
-    [messages, accent, activeQuestionText],
+    [messages, activeQuestionText],
   );
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <StatusBar style={isDark ? "light" : "dark"} />
-      <LinearGradient
-        pointerEvents="none"
-        colors={[accent + (isDark ? "40" : "1F"), accent + "00"]}
-        style={{ position: "absolute", top: 0, left: 0, right: 0, height: 340 }}
-      />
+      <GridBackdrop />
 
       {/* ── Header ── */}
       <View
@@ -1223,11 +1091,7 @@ export default function AiChatbotScreen() {
         }}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <AiOrb
-            size={44}
-            thinking={isTyping}
-            icon={isComplete ? "checkmark" : "sparkles"}
-          />
+          <Avatar size={44} />
 
           <View style={{ flex: 1 }}>
             <AppText
@@ -1252,7 +1116,9 @@ export default function AiChatbotScreen() {
             </AppText>
           </View>
 
-          <IconButton icon="close" accessibilityLabel="Close Restart AI" onPress={goBack} />
+          <IconButton accessibilityLabel="Close Restart AI" onPress={goBack}>
+            <AppIcon name="close" size={26} />
+          </IconButton>
         </View>
 
         {progress && !isComplete ? (
@@ -1304,78 +1170,50 @@ export default function AiChatbotScreen() {
             >
               {connectFailed ? (
                 <>
-                  <Ionicons
-                    name="cloud-offline-outline"
-                    size={36}
-                    color={colors.textMuted}
-                  />
-                  <AppText
-                    style={{ textAlign: "center", color: colors.textMuted }}
-                  >
-                    We couldn&apos;t reach Restart AI.
+                  <Doodle name="letter" width={96} />
+                  <AppText variant="h3" align="center">
+                    We couldn&apos;t load your questions
                   </AppText>
-                  <Tap label="Try again" onPress={() => void connect()}>
-                    <View
-                      style={{
-                        paddingHorizontal: 22,
-                        paddingVertical: 10,
-                        borderRadius: 22,
-                        backgroundColor: accent,
-                      }}
-                    >
-                      <AppText style={{ color: "#FFFFFF", fontFamily: FONT.semi }}>
-                        Try again
-                      </AppText>
-                    </View>
-                  </Tap>
+                  <AppText color="textMuted" align="center">
+                    Check your connection and try again.
+                  </AppText>
+                  <View style={{ alignSelf: "stretch", marginTop: 8 }}>
+                    <AuthButton
+                      title="Try again"
+                      onPress={() => void connect()}
+                    />
+                  </View>
                 </>
               ) : null}
             </View>
           }
           ListFooterComponent={
             <>
-              {isTyping ? <TypingBubble accent={accent} /> : null}
+              {isTyping ? <TypingBubble /> : null}
 
               {isComplete ? (
                 <Animated.View
                   entering={ENTER_PANEL}
                   style={{
                     alignItems: "center",
-                    marginHorizontal: 16,
-                    marginTop: 8,
-                    marginBottom: 16,
-                    paddingHorizontal: 24,
-                    paddingVertical: 28,
-                    borderRadius: 28,
-                    backgroundColor: colors.accentSoft,
-                    borderWidth: 1,
-                    borderColor: accent + "40",
+                    paddingHorizontal: 32,
+                    paddingVertical: 24,
                   }}
                 >
-                  <AiOrb size={64} icon="heart" />
+                  <Doodle name="invite" width={148} />
                   <AppText
+                    variant="h2"
                     align="center"
-                    style={{
-                      marginTop: 14,
-                      fontFamily: FONT.semi,
-                      fontSize: 20,
-                      lineHeight: 28,
-                      color: colors.text,
-                    }}
+                    style={{ marginTop: 16 }}
                   >
-                    Your profile is ready
+                    Thank you for sharing
                   </AppText>
                   <AppText
+                    color="textMuted"
                     align="center"
-                    style={{
-                      marginTop: 4,
-                      fontSize: 14,
-                      lineHeight: 22,
-                      color: colors.textMuted,
-                    }}
+                    style={{ marginTop: 4 }}
                   >
-                    Thanks for sharing. We&apos;ll use your answers to suggest
-                    better matches.
+                    We&apos;ll use your answers to suggest better matches.
                   </AppText>
                 </Animated.View>
               ) : null}
@@ -1387,32 +1225,7 @@ export default function AiChatbotScreen() {
         {isComplete ? (
           <BottomSheet>
             <View style={{ paddingHorizontal: 16, paddingBottom: 4 }}>
-              <Tap label="Continue to app" onPress={handleDone}>
-                <LinearGradient
-                  colors={ACTION_GRADIENT}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: 8,
-                    height: 56,
-                    borderRadius: 28,
-                  }}
-                >
-                  <AppText
-                    style={{
-                      color: "#FFFFFF",
-                      fontFamily: FONT.semi,
-                      fontSize: 16,
-                    }}
-                  >
-                    Continue to app
-                  </AppText>
-                  <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
-                </LinearGradient>
-              </Tap>
+              <AuthButton title="Continue to app" onPress={handleDone} />
             </View>
           </BottomSheet>
         ) : currentQuestion && !isTyping ? (
@@ -1441,14 +1254,12 @@ export default function AiChatbotScreen() {
             ) : null}
             {mode === "scale" ? (
               <ScaleInput
-                accent={accent}
                 disabled={isBusy}
                 onSelect={handleOption}
               />
             ) : mode === "options" ? (
               <OptionList
                 question={currentQuestion}
-                accent={accent}
                 disabled={isBusy}
                 onSelect={handleOption}
               />

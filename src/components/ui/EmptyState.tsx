@@ -3,35 +3,42 @@ import { View } from "react-native";
 
 import { useAppTheme } from "@/theme/useAppTheme";
 
+import { AppIcon, type AppIconName } from "./AppIcon";
 import { AppText } from "./AppText";
 import { Button } from "./Button";
 import type { IconName } from "./IconButton";
 
 type EmptyStateProps = {
-  icon: IconName;
+  icon?: IconName;
+  /** Drawn icon (AppIcon) instead of `icon`. */
+  appIcon?: AppIconName;
   title: string;
   message?: string;
   actionLabel?: string;
   onAction?: () => void;
   loading?: boolean;
   compact?: boolean;
+  /** Takes the free space of the screen and centers the content in it. */
+  fill?: boolean;
 };
 
 /** Shared empty / error placeholder with an optional retry or call-to-action. */
 export function EmptyState({
   icon,
+  appIcon,
   title,
   message,
   actionLabel,
   onAction,
   loading,
   compact = false,
+  fill = false,
 }: EmptyStateProps) {
-  const { colors, spacing, ms, shadows } = useAppTheme();
+  const { colors, spacing, ms, shadows, insets } = useAppTheme();
   const iconFrame = compact ? ms(56) : ms(74);
   const outerFrame = compact ? ms(84) : ms(112);
 
-  return (
+  const content = (
     <View
       style={{
         width: "100%",
@@ -87,11 +94,15 @@ export function EmptyState({
             ...shadows.sm,
           }}
         >
-          <Ionicons
-            name={icon}
-            size={compact ? ms(26) : ms(32)}
-            color={colors.primary}
-          />
+          {appIcon ? (
+            <AppIcon name={appIcon} size={compact ? ms(28) : ms(36)} />
+          ) : icon ? (
+            <Ionicons
+              name={icon}
+              size={compact ? ms(26) : ms(32)}
+              color={colors.primary}
+            />
+          ) : null}
         </View>
         {!compact ? (
           <View
@@ -160,6 +171,21 @@ export function EmptyState({
           />
         </View>
       ) : null}
+    </View>
+  );
+
+  if (!fill) return content;
+  return (
+    <View
+      style={{
+        flex: 1,
+        width: "100%",
+        alignItems: "center",
+        justifyContent: "center",
+        paddingBottom: insets.bottom,
+      }}
+    >
+      {content}
     </View>
   );
 }

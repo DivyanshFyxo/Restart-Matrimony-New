@@ -1,15 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  Alert,
-  Image,
-  Linking,
-  Pressable,
-  View,
-  ActivityIndicator,
-} from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { Alert, Linking, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { Ionicons } from "@expo/vector-icons";
 
+import {
+  KycNotice,
+  KycStepCard,
+  KycSummary,
+  KycUpload,
+  type KycStage,
+} from "@/components/kyc/KycParts";
 import { SettingsScreen } from "@/components/sidebar/screens";
 
 import { AppText, Input, Button } from "@/components/ui";
@@ -29,7 +29,6 @@ import { kycApi, type KycStatus } from "@/api/kyc";
 // ─── Types ────────────────────────────────────────────────────────────────
 type KycStep = "aadhaar" | "pan" | "photo";
 type AadhaarSide = "front" | "back";
-type StepStatus = "Done" | "Ready" | "Pending";
 
 type KycData = {
   aadhaar: {
@@ -49,32 +48,24 @@ const STEPS: {
   label: string;
   description: string;
   icon: keyof typeof Ionicons.glyphMap;
-  iconBg: string;
-  tag: string;
 }[] = [
   {
     key: "aadhaar",
-    label: "Aadhaar Card",
-    description: "Upload front and back of your Aadhaar card",
+    label: "Aadhaar card",
+    description: "Photos of both sides and the number",
     icon: "id-card-outline",
-    iconBg: "#F59E0B",
-    tag: "Government ID",
   },
   {
     key: "pan",
-    label: "PAN Card",
-    description: "Verify your PAN card details instantly",
+    label: "PAN card",
+    description: "Just the number, checked instantly",
     icon: "card-outline",
-    iconBg: "#6366F1",
-    tag: "Tax ID",
   },
   {
     key: "photo",
-    label: "Photo Verification",
-    description: "Upload a clear selfie for identity verification",
+    label: "Selfie",
+    description: "One clear photo of your face",
     icon: "camera-outline",
-    iconBg: "#06B6D4",
-    tag: "Selfie",
   },
 ];
 
@@ -108,12 +99,16 @@ const getErrorMessage = (e: unknown, fb: string) =>
 
 // ─── Screen ───────────────────────────────────────────────────────────────
 export default function KycScreen() {
-  const { colors, spacing, radii, ms, isDark } = useAppTheme();
+  const { colors, spacing, ms } = useAppTheme();
 
   const [kycData, setKycData] = useState<KycData>(INITIAL_DATA);
   const [statuses, setStatuses] = useState<KycStatus[]>([]);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState<string | null>(null);
+  // undefined: open the first unfinished step. null: the user closed them all.
+  const [openStep, setOpenStep] = useState<KycStep | null | undefined>();
+  /** Steps in review whose form the user opened again. */
+  const [resubmitting, setResubmitting] = useState<KycStep[]>([]);
 
   // ── Data ────────────────────────────────────────────────────────────────
   const fetchStatuses = useCallback(async () => {
@@ -131,38 +126,34 @@ export default function KycScreen() {
   }, [fetchStatuses]);
 
   // ── Derived state ───────────────────────────────────────────────────────
-  const getStepStatus = useCallback(
-    (step: KycStep): StepStatus => {
-      const status = statuses.find(
-        (item) => item.kycType?.toLowerCase() === step,
-      );
-      const s = status?.status?.toLowerCase();
+  const serverStatus = (step: KycStep) =>
+    statuses.find((item) => item.kycType?.toLowerCase() === step);
 
-      if (s === "verified") return "Done";
-      if (s === "pending" || s === "in_progress") return "Pending";
+  const getStage = (step: KycStep): KycStage => {
+    const status = serverStatus(step)?.status?.toLowerCase();
+    if (status === "verified") return "verified";
+    if (step === "pan" && kycData.pan.verified) return "verified";
 
-      if (step === "aadhaar") {
-        const { frontMediaId, backMediaId, number } = kycData.aadhaar;
-        if (frontMediaId && backMediaId && validateAadhaar(number))
-          return "Ready";
-      }
-      if (step === "pan") {
-        if (kycData.pan.verified) return "Done";
-        if (validatePan(kycData.pan.number)) return "Ready";
-      }
-      if (step === "photo" && kycData.photo.mediaId) return "Ready";
+    const { frontMediaId, backMediaId, number } = kycData.aadhaar;
+    const ready =
+      step === "aadhaar"
+        ? Boolean(frontMediaId && backMediaId) && validateAadhaar(number)
+        : step === "pan"
+          ? validatePan(kycData.pan.number)
+          : Boolean(kycData.photo.mediaId);
 
-      return "Pending";
-    },
-    [statuses, kycData],
-  );
+    const editing = resubmitting.includes(step);
+    if (!editing && (status === "pending" || status === "in_progress"))
+      return "review";
+    if (ready) return "ready";
+    return status === "rejected" ? "rejected" : "todo";
+  };
 
-  const completedSteps = useMemo(
-    () => STEPS.filter((s) => getStepStatus(s.key) === "Done").length,
-    [getStepStatus],
-  );
-  const progress = completedSteps / STEPS.length;
-  const progressPct = Math.round(progress * 100);
+  const stages = STEPS.map((step) => getStage(step.key));
+  const firstUnfinished = STEPS.find(
+    (_, index) => stages[index] !== "verified" && stages[index] !== "review",
+  )?.key;
+  const visibleStep = openStep === undefined ? firstUnfinished : openStep;
 
   // ── Permissions ─────────────────────────────────────────────────────────
   const requestPermission = async (
@@ -328,6 +319,7 @@ export default function KycScreen() {
         number: number.replace(/\D/g, ""),
       });
       notify("Submitted", "Aadhaar sent for verification.");
+      setResubmitting((prev) => prev.filter((step) => step !== "aadhaar"));
       await fetchStatuses();
     } catch (error) {
       notify(
@@ -364,211 +356,35 @@ export default function KycScreen() {
     }
   };
 
-  // ── Sub-components ──────────────────────────────────────────────────────
-  const StatusPill = ({ status }: { status: StepStatus }) => {
-    const map = {
-      Done: {
-        bg: colors.success + "18",
-        fg: colors.success,
-        label: "Verified",
-      },
-      Ready: {
-        bg: colors.primary + "18",
-        fg: colors.primary,
-        label: "Ready",
-      },
-      Pending: {
-        bg: colors.surface,
-        fg: colors.textMuted,
-        label: "Pending",
-      },
-    }[status];
-    return (
-      <View
-        style={{
-          paddingHorizontal: ms(10),
-          paddingVertical: ms(4),
-          borderRadius: radii.pill,
-          backgroundColor: map.bg,
-          borderWidth: 1,
-          borderColor: map.fg + "30",
-        }}
-      >
-        <AppText style={{ fontSize: ms(11), fontWeight: "600", color: map.fg }}>
-          {map.label}
-        </AppText>
-      </View>
-    );
-  };
-
-  const DocumentUploadCard = ({
-    title,
-    subtitle,
-    uri,
-    mediaId,
-    uploadKey,
-    onPress,
-  }: {
-    title: string;
-    subtitle: string;
-    uri: string | null;
-    mediaId: string | null;
-    uploadKey: string;
-    onPress: () => void;
-  }) => {
-    const isUploading = uploading === uploadKey;
-    const uploaded = !!mediaId;
-
-    return (
-      <Pressable
-        onPress={onPress}
-        style={{
-          borderRadius: radii.lg,
-          borderWidth: 1.5,
-          borderColor: uploaded
-            ? colors.success + "60"
-            : isUploading
-              ? colors.primary + "60"
-              : colors.border,
-          borderStyle: uploaded || isUploading ? "solid" : "dashed",
-          backgroundColor: uploaded
-            ? colors.success + "08"
-            : isUploading
-              ? colors.primary + "06"
-              : "transparent",
-          overflow: "hidden",
-        }}
-      >
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            padding: spacing.md,
-            gap: spacing.md,
-          }}
-        >
-          {/* Thumbnail / icon */}
-          <View
-            style={{
-              width: ms(56),
-              height: ms(56),
-              borderRadius: radii.md,
-              overflow: "hidden",
-              backgroundColor: colors.surface,
-              alignItems: "center",
-              justifyContent: "center",
-              borderWidth: 1,
-              borderColor: colors.border,
-            }}
-          >
-            {uri ? (
-              <Image
-                source={{ uri }}
-                style={{ width: "100%", height: "100%" }}
-                resizeMode="cover"
-              />
-            ) : (
-              <Ionicons
-                name="cloud-upload-outline"
-                size={ms(22)}
-                color={colors.textMuted}
-              />
-            )}
-            {isUploading && (
-              <View
-                style={{
-                  position: "absolute",
-                  inset: 0,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: "rgba(0,0,0,0.45)",
-                }}
-              >
-                <ActivityIndicator size="small" color="#FFF" />
-              </View>
-            )}
-          </View>
-
-          {/* Text */}
-          <View style={{ flex: 1, gap: 2 }}>
-            <AppText variant="bodyMedium">{title}</AppText>
-            <AppText variant="caption" color="textMuted">
-              {isUploading
-                ? "Uploading…"
-                : uploaded
-                  ? "Uploaded successfully"
-                  : subtitle}
-            </AppText>
-          </View>
-
-          {/* Trailing state */}
-          {uploaded ? (
-            <View
-              style={{
-                width: ms(24),
-                height: ms(24),
-                borderRadius: radii.pill,
-                backgroundColor: colors.success,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Ionicons name="checkmark" size={ms(14)} color="#FFF" />
-            </View>
-          ) : (
-            <Ionicons
-              name="chevron-forward"
-              size={ms(18)}
-              color={colors.textMuted}
-            />
-          )}
-        </View>
-
-        {uri && !uploaded && !isUploading && (
-          <View
-            style={{
-              paddingHorizontal: spacing.md,
-              paddingBottom: spacing.sm,
-            }}
-          >
-            <AppText variant="caption" color="danger">
-              Upload incomplete — tap to retry
-            </AppText>
-          </View>
-        )}
-      </Pressable>
-    );
-  };
-
-  // ── Step renderers ──────────────────────────────────────────────────────
-  const renderAadhaarStep = () => {
+  // ── Step forms ──────────────────────────────────────────────────────────
+  const renderAadhaarForm = (stage: KycStage) => {
     const { frontUri, backUri, frontMediaId, backMediaId, number } =
       kycData.aadhaar;
-    const ready = !!frontMediaId && !!backMediaId && validateAadhaar(number);
 
     return (
-      <View style={{ gap: spacing.md }}>
-        <DocumentUploadCard
-          title="Aadhaar — Front"
-          subtitle="Upload the front side"
-          uri={frontUri}
-          mediaId={frontMediaId}
-          uploadKey="aadhaar.front"
-          onPress={() => showImageOptions("aadhaar", "front")}
-        />
-        <DocumentUploadCard
-          title="Aadhaar — Back"
-          subtitle="Upload the back side"
-          uri={backUri}
-          mediaId={backMediaId}
-          uploadKey="aadhaar.back"
-          onPress={() => showImageOptions("aadhaar", "back")}
-        />
-
+      <>
+        <View style={{ flexDirection: "row", gap: spacing.md }}>
+          <KycUpload
+            label="Front"
+            uri={frontUri}
+            uploaded={Boolean(frontMediaId)}
+            uploading={uploading === "aadhaar.front"}
+            disabled={Boolean(uploading) || loading}
+            onPress={() => showImageOptions("aadhaar", "front")}
+          />
+          <KycUpload
+            label="Back"
+            uri={backUri}
+            uploaded={Boolean(backMediaId)}
+            uploading={uploading === "aadhaar.back"}
+            disabled={Boolean(uploading) || loading}
+            onPress={() => showImageOptions("aadhaar", "back")}
+          />
+        </View>
         <Input
-          label="Aadhaar Number"
-          placeholder="Enter 12-digit Aadhaar number"
-          value={number}
+          label="Aadhaar number"
+          placeholder="1234 5678 9012"
+          value={number.replace(/(\d{4})(?=\d)/g, "$1 ")}
           onChangeText={(text) =>
             setKycData((prev) => ({
               ...prev,
@@ -578,56 +394,27 @@ export default function KycScreen() {
               },
             }))
           }
-          keyboardType="numeric"
-          maxLength={12}
+          keyboardType="number-pad"
+          maxLength={14}
         />
-
-        <View
-          style={{
-            flexDirection: "row",
-            gap: spacing.sm,
-            padding: spacing.sm,
-            borderRadius: radii.md,
-            backgroundColor: colors.surface,
-          }}
-        >
-          <Ionicons
-            name="information-circle-outline"
-            size={ms(16)}
-            color={colors.textMuted}
-            style={{ marginTop: 1 }}
-          />
-          <AppText
-            variant="caption"
-            color="textMuted"
-            style={{ flex: 1, lineHeight: ms(16) }}
-          >
-            Aadhaar details are submitted only through an authorized, secure
-            verification flow.
-          </AppText>
-        </View>
-
         <Button
-          title="Submit Aadhaar for Verification"
+          title="Submit Aadhaar"
+          size="md"
+          shape="pill"
           onPress={() => void handleAadhaarSubmit()}
           loading={loading}
-          disabled={!ready || !!uploading}
-          size="sm"
-          fullWidth
+          disabled={stage !== "ready" || Boolean(uploading)}
         />
-      </View>
+      </>
     );
   };
 
-  const renderPanStep = () => {
-    const { number, verified } = kycData.pan;
-    const valid = validatePan(number);
-    const showFormatError = number.length === 10 && !valid;
-
+  const renderPanForm = (stage: KycStage) => {
+    const { number } = kycData.pan;
     return (
-      <View style={{ gap: spacing.md }}>
+      <>
         <Input
-          label="PAN Number"
+          label="PAN number"
           placeholder="ABCDE1234F"
           value={number}
           onChangeText={(text) =>
@@ -642,338 +429,122 @@ export default function KycScreen() {
               },
             }))
           }
+          error={
+            number.length === 10 && !validatePan(number)
+              ? "Use the format ABCDE1234F."
+              : undefined
+          }
           maxLength={10}
           autoCapitalize="characters"
+          autoCorrect={false}
         />
-
-        {verified ? (
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: spacing.sm,
-              padding: spacing.md,
-              borderRadius: radii.md,
-              backgroundColor: colors.success + "12",
-              borderWidth: 1,
-              borderColor: colors.success + "40",
-            }}
-          >
-            <Ionicons
-              name="checkmark-circle"
-              size={ms(20)}
-              color={colors.success}
-            />
-            <View style={{ flex: 1 }}>
-              <AppText variant="bodyMedium" color="success">
-                PAN verified
-              </AppText>
-              <AppText variant="caption" color="textMuted">
-                Your PAN details have been confirmed
-              </AppText>
-            </View>
-          </View>
-        ) : (
-          <>
-            {showFormatError && (
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: spacing.xs,
-                }}
-              >
-                <Ionicons
-                  name="alert-circle-outline"
-                  size={ms(14)}
-                  color={colors.danger}
-                />
-                <AppText variant="caption" color="danger">
-                  Enter a valid PAN format (e.g. ABCDE1234F)
-                </AppText>
-              </View>
-            )}
-            <Button
-              title="Verify PAN Instantly"
-              onPress={() => void handlePanVerify()}
-              loading={loading}
-              disabled={!valid || !!uploading}
-              size="sm"
-              fullWidth
-            />
-          </>
-        )}
-      </View>
+        <Button
+          title="Verify PAN"
+          size="md"
+          shape="pill"
+          onPress={() => void handlePanVerify()}
+          loading={loading}
+          disabled={stage !== "ready" || Boolean(uploading)}
+        />
+      </>
     );
   };
 
-  const renderPhotoStep = () => {
+  const renderSelfieForm = () => {
     const { uri, mediaId } = kycData.photo;
-
     return (
-      <View style={{ gap: spacing.md }}>
-        <DocumentUploadCard
-          title="Selfie"
-          subtitle="Upload a clear face photo"
+      <>
+        <KycUpload
+          shape="selfie"
+          label="Your selfie"
           uri={uri}
-          mediaId={mediaId}
-          uploadKey="photo"
+          uploaded={Boolean(mediaId)}
+          uploading={uploading === "photo"}
+          disabled={Boolean(uploading) || loading}
           onPress={() => showImageOptions("photo")}
         />
-
-        {mediaId && (
-          <View
-            style={{
-              flexDirection: "row",
-              gap: spacing.sm,
-              padding: spacing.md,
-              borderRadius: radii.md,
-              backgroundColor: colors.primary + "10",
-              borderWidth: 1,
-              borderColor: colors.primary + "30",
-            }}
-          >
-            <Ionicons
-              name="shield-checkmark-outline"
-              size={ms(18)}
-              color={colors.primary}
-              style={{ marginTop: 1 }}
-            />
-            <View style={{ flex: 1 }}>
-              <AppText variant="bodyMedium" color="primary">
-                Selfie uploaded
-              </AppText>
-              <AppText variant="caption" color="textMuted">
-                Final verification will be submitted by your backend.
-              </AppText>
-            </View>
-          </View>
-        )}
-      </View>
+        <AppText variant="caption" color="textMuted" align="center">
+          Face the light, look at the camera, and take off sunglasses or a mask.
+        </AppText>
+      </>
     );
   };
 
-  const getStepContent = (step: KycStep) => {
-    switch (step) {
-      case "aadhaar":
-        return renderAadhaarStep();
-      case "pan":
-        return renderPanStep();
-      case "photo":
-        return renderPhotoStep();
+  const renderStep = (step: KycStep, stage: KycStage) => {
+    if (stage === "verified") {
+      return <KycNotice stage="verified" message="This check is complete." />;
     }
+    if (stage === "review") {
+      return (
+        <KycNotice
+          stage="review"
+          message="We have received this and it is being checked."
+          actionLabel="Send it again"
+          onAction={() => setResubmitting((prev) => [...prev, step])}
+        />
+      );
+    }
+    const status = serverStatus(step);
+    return (
+      <>
+        {status?.status?.toLowerCase() === "rejected" ? (
+          <KycNotice
+            stage="rejected"
+            message={
+              status.rejectionReason ||
+              "This could not be verified. Check the details and send it again."
+            }
+          />
+        ) : null}
+        {step === "aadhaar"
+          ? renderAadhaarForm(stage)
+          : step === "pan"
+            ? renderPanForm(stage)
+            : renderSelfieForm()}
+      </>
+    );
   };
 
   // ── Render ──────────────────────────────────────────────────────────────
   return (
-    <SettingsScreen
-      title="KYC Verification"
-      subtitle="Secure identity verification"
-      menuId="kyc"
-    >
-      {/* Hero / Progress banner */}
-      <View
-        style={{
-          padding: spacing.lg,
-          borderRadius: radii.xl,
-          backgroundColor: isDark
-            ? colors.primary + "14"
-            : colors.primary + "0A",
-          borderWidth: 1,
-          borderColor: colors.primary + "28",
-          gap: spacing.lg,
-        }}
-      >
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: spacing.md,
-          }}
-        >
-          <View
-            style={{
-              width: ms(52),
-              height: ms(52),
-              borderRadius: radii.lg,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: colors.primary + "1F",
-            }}
-          >
-            <Ionicons
-              name="shield-checkmark"
-              size={ms(26)}
-              color={colors.primary}
-            />
-          </View>
-          <View style={{ flex: 1, gap: 3 }}>
-            <AppText variant="bodyMedium" style={{ fontWeight: "700" }}>
-              {completedSteps === STEPS.length
-                ? "KYC Complete"
-                : "Complete your KYC"}
-            </AppText>
-            <AppText variant="caption" color="textMuted">
-              {completedSteps === STEPS.length
-                ? "Your identity has been fully verified."
-                : `${STEPS.length - completedSteps} step${
-                    STEPS.length - completedSteps === 1 ? "" : "s"
-                  } remaining to unlock all features.`}
-            </AppText>
-          </View>
-          <View style={{ alignItems: "flex-end" }}>
-            <AppText
-              variant="bodyMedium"
-              color="primary"
-              style={{ fontWeight: "700", fontSize: ms(18) }}
-            >
-              {progressPct}%
-            </AppText>
-            <AppText variant="caption" color="textMuted">
-              {completedSteps}/{STEPS.length}
-            </AppText>
-          </View>
-        </View>
+    <SettingsScreen title="KYC Verification" menuId="kyc">
+      <KycSummary stages={stages} />
 
-        {/* Progress bar */}
-        <View style={{ gap: spacing.xs }}>
-          <View
-            style={{
-              height: ms(8),
-              backgroundColor: colors.border,
-              borderRadius: radii.pill,
-              overflow: "hidden",
-            }}
-          >
-            <View
-              style={{
-                width: `${progressPct}%`,
-                height: "100%",
-                backgroundColor: colors.primary,
-                borderRadius: radii.pill,
-              }}
-            />
-          </View>
-          <View
-            style={{ flexDirection: "row", justifyContent: "space-between" }}
-          >
-            <AppText variant="caption" color="textMuted">
-              Verification progress
-            </AppText>
-            <AppText
-              variant="caption"
-              color="primary"
-              style={{ fontWeight: "600" }}
-            >
-              {completedSteps} verified
-            </AppText>
-          </View>
-        </View>
-      </View>
-
-      {/* Step forms */}
-      {STEPS?.map((step) => {
-        const status = getStepStatus(step.key);
-        const done = status === "Done";
-
+      {STEPS.map((step, index) => {
+        const stage = stages[index] ?? "todo";
+        const open = visibleStep === step.key;
         return (
-          <View key={step.key} style={{ marginTop: spacing.md }}>
-            <View
-              style={{
-                borderRadius: radii.xl,
-                backgroundColor: colors.card,
-                borderWidth: 1,
-                borderColor: colors.cardBorder,
-                overflow: "hidden",
-              }}
-            >
-              {/* Section header */}
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: spacing.md,
-                  padding: spacing.md,
-                  borderBottomWidth: 1,
-                  borderBottomColor: colors.border,
-                  backgroundColor: isDark
-                    ? (done ? colors.success : step.iconBg) + "10"
-                    : (done ? colors.success : step.iconBg) + "08",
-                }}
-              >
-                <View
-                  style={{
-                    width: ms(40),
-                    height: ms(40),
-                    borderRadius: radii.md,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    backgroundColor:
-                      (done ? colors.success : step.iconBg) + "22",
-                  }}
-                >
-                  <Ionicons
-                    name={done ? "checkmark-circle" : step.icon}
-                    size={ms(20)}
-                    color={done ? colors.success : step.iconBg}
-                  />
-                </View>
-
-                <View style={{ flex: 1, gap: 1 }}>
-                  <AppText variant="bodyMedium" style={{ fontWeight: "700" }}>
-                    {step.label}
-                  </AppText>
-                  <AppText variant="caption" color="textMuted">
-                    {step.tag}
-                  </AppText>
-                </View>
-
-                <StatusPill status={status} />
-              </View>
-
-              {/* Section body */}
-              <View style={{ padding: spacing.md }}>
-                {getStepContent(step.key)}
-              </View>
-            </View>
-          </View>
+          <KycStepCard
+            key={step.key}
+            icon={step.icon}
+            title={step.label}
+            description={step.description}
+            stage={stage}
+            open={open}
+            onToggle={() => setOpenStep(open ? null : step.key)}
+          >
+            {renderStep(step.key, stage)}
+          </KycStepCard>
         );
       })}
 
-      {/* Security footer */}
       <View
         style={{
           flexDirection: "row",
-          alignItems: "flex-start",
           gap: spacing.sm,
-          padding: spacing.md,
-          marginTop: spacing.md,
-          marginBottom: spacing.xl,
-          borderRadius: radii.lg,
-          backgroundColor: colors.surface,
-          borderWidth: 1,
-          borderColor: colors.border,
+          paddingHorizontal: spacing.sm,
+          paddingTop: spacing.sm,
         }}
       >
         <Ionicons
           name="lock-closed-outline"
-          size={ms(18)}
+          size={ms(16)}
           color={colors.textMuted}
-          style={{ marginTop: 1 }}
         />
-        <View style={{ flex: 1, gap: 3 }}>
-          <AppText variant="bodyMedium" style={{ fontWeight: "600" }}>
-            Your information is secure
-          </AppText>
-          <AppText
-            variant="caption"
-            color="textMuted"
-            style={{ lineHeight: ms(16) }}
-          >
-            Upload identity documents only through authorized verification.
-            Never share document numbers or images with anyone.
-          </AppText>
-        </View>
+        <AppText variant="caption" color="textMuted" style={{ flex: 1 }}>
+          Only upload your documents here. Never share them, or their numbers,
+          with other members in chat.
+        </AppText>
       </View>
     </SettingsScreen>
   );

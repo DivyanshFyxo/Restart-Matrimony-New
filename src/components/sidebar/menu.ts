@@ -1,5 +1,6 @@
 import type { Href } from "expo-router";
 
+import type { AppIconName } from "@/components/ui/AppIcon";
 import type { IconName } from "@/components/ui/IconButton";
 
 export type SidebarMenuId =
@@ -16,13 +17,16 @@ export type SidebarMenuId =
   | "help"
   | "saved"
   | "liked"
-  | "interest";
+  | "interest"
+  | "meter";
 
 export type SidebarMenuItemConfig = {
   id: SidebarMenuId;
   label: string;
   description?: string;
   icon: IconName;
+  /** Drawn icon used in the drawer. */
+  art: AppIconName;
   href: Href;
   badge?: string;
   badgeTone?: "primary" | "danger";
@@ -33,6 +37,34 @@ export type SidebarMenuGroup = {
   title: string;
   items: SidebarMenuItemConfig[];
 };
+
+/** Lists people open most, shown as tiles at the top of the drawer. */
+export const SIDEBAR_SHORTCUTS: SidebarMenuItemConfig[] = [
+  {
+    id: "saved",
+    label: "Saved",
+    description: "Profiles you have bookmarked",
+    icon: "bookmark-outline",
+    art: "bookmark",
+    href: "/screen/saved-profiles" as Href,
+  },
+  {
+    id: "liked",
+    label: "Liked",
+    description: "Profiles you've liked",
+    icon: "heart-outline",
+    art: "heart",
+    href: "/screen/liked-profiles" as Href,
+  },
+  {
+    id: "interest",
+    label: "Interests",
+    description: "Profiles who've shown interest in you",
+    icon: "people-outline",
+    art: "letter",
+    href: "/screen/interests-profile" as Href,
+  },
+];
 
 export const SIDEBAR_MENU_GROUPS: SidebarMenuGroup[] = [
   {
@@ -51,30 +83,16 @@ export const SIDEBAR_MENU_GROUPS: SidebarMenuGroup[] = [
         label: "KYC Verification",
         description: "Get your verified badge",
         icon: "id-card-outline",
+        art: "id-card",
         href: "/settings/kyc",
-        badge: "Pending",
-        badgeTone: "danger",
       },
       {
-        id: "saved",
-        label: "Saved Profiles",
-        description: "Profiles you have bookmarked",
-        icon: "bookmark-outline",
-        href: "/screen/saved-profiles" as Href,
-      },
-      {
-        id: "liked",
-        label: "Liked Profiles",
-        description: "Profiles you've liked",
-        icon: "heart-outline",
-        href: "/screen/liked-profiles" as Href,
-      },
-      {
-        id: "interest",
-        label: "Interested Profiles",
-        description: "Profiles who've shown interest in you",
-        icon: "people-outline",
-        href: "/screen/interests-profile" as Href,
+        id: "meter",
+        label: "Restart Meter",
+        description: "How ready you are for a new start",
+        icon: "speedometer-outline",
+        art: "meter",
+        href: "/screen/restart-meter",
       },
       // {
       //   id: 'security',
@@ -122,6 +140,7 @@ export const SIDEBAR_MENU_GROUPS: SidebarMenuGroup[] = [
         label: "Help & Support",
         description: "FAQs & contact us",
         icon: "document-text-outline",
+        art: "support",
         href: "/settings/help",
       },
       // {
@@ -136,6 +155,7 @@ export const SIDEBAR_MENU_GROUPS: SidebarMenuGroup[] = [
         label: "Rate us",
         description: "Tell us how we did",
         icon: "star-outline",
+        art: "star",
         href: "/settings/rate",
       },
     ],
@@ -143,7 +163,7 @@ export const SIDEBAR_MENU_GROUPS: SidebarMenuGroup[] = [
 ];
 
 export const SIDEBAR_ITEMS: SidebarMenuItemConfig[] =
-  SIDEBAR_MENU_GROUPS.flatMap((group) => group.items);
+  [...SIDEBAR_SHORTCUTS, ...SIDEBAR_MENU_GROUPS.flatMap((group) => group.items)];
 
 export function sidebarItemFor(
   id: string | null,

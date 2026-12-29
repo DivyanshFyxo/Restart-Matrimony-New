@@ -1,7 +1,6 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { type ComponentProps, useCallback, useEffect, useRef } from "react";
+import { memo, useCallback } from "react";
 import { StyleSheet, View, useWindowDimensions } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
@@ -10,12 +9,15 @@ import Animated, {
   interpolate,
   runOnJS,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   withSpring,
   withTiming,
+  type SharedValue,
 } from "react-native-reanimated";
 
 import type { MatchProfile } from "@/components/matches/match.types";
+import { AppIcon, type AppIconName } from "@/components/ui/AppIcon";
 import { AppText } from "@/components/ui/AppText";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { profileImageSource } from "@/utils/image";
@@ -23,12 +25,6 @@ import { lightImpactHaptic } from "@/utils/haptic";
 import { MatchRing } from "./MatchRing";
 
 export type SwipeDirection = "left" | "right";
-
-export type SwipeRequest = {
-  cardId: string;
-  direction: SwipeDirection;
-  token: number;
-};
 
 const SWIPE_THRESHOLD = 100;
 const VELOCITY_THRESHOLD = 800;
@@ -38,16 +34,24 @@ const RETURN_SPRING = { damping: 20, stiffness: 260, mass: 0.7 } as const;
 /** How far each waiting card peeks out above the one in front of it. */
 export const CARD_PEEK = 10;
 
-type IconName = ComponentProps<typeof Ionicons>["name"];
-
 type SwipeCardProps = {
   profile: MatchProfile;
+  /** For the avatar, when the profile has no photo and no gender. */
+  fallbackGender?: string;
+  /** 0 is the front card, 1 the one behind it. */
   depth: number;
+  /** Place in the whole pile, which stays the same while cards leave. */
+  order: number;
+  /** Place of the front card. Moves with the swipe, ahead of React. */
+  front: SharedValue<number>;
   isTop: boolean;
-  request: SwipeRequest | null;
-  onRequestSwipe: (direction: SwipeDirection) => void;
-  onSwiped: (direction: SwipeDirection) => void;
-  onProfilePress: () => void;
+  /** Decided and on its way out, above the other cards. */
+  leaving: boolean;
+  /** The moment the card is let go or a button is pressed. */
+  onSwipe: (profile: MatchProfile, direction: SwipeDirection) => void;
+  /** The card is off the screen. */
+  onGone: (profile: MatchProfile, direction: SwipeDirection) => void;
+  onProfilePress: (profile: MatchProfile) => void;
 };
 
 /**
@@ -65,7 +69,7 @@ function CardAction({
   onPress,
 }: {
   label: string;
-  icon: IconName;
+  icon: AppIconName;
   size: number;
   iconSize: number;
   background: string;
@@ -134,17 +138,17 @@ function CardAction({
             {text}
           </AppText>
         ) : null}
-        <Ionicons name={icon} size={iconSize} color={foreground} />
+        <AppIcon name={icon} size={iconSize} color={foreground} />
       </Animated.View>
     </GestureDetector>
   );
 }
 
-function DetailRow({ icon, text }: { icon: IconName; text: string }) {
+function DetailRow({ icon, text }: { icon: AppIconName; text: string }) {
   const { ms } = useAppTheme();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: ms(7) }}>
-      <Ionicons name={icon} size={ms(15)} color="rgba(255,255,255,0.8)" />
+      <AppIcon name={icon} size={ms(18)} color="#FFFFFF" />
       <AppText
         numberOfLines={1}
         style={{
@@ -161,51 +165,71 @@ function DetailRow({ icon, text }: { icon: IconName; text: string }) {
 }
 
 /** One draggable profile card. Swipe right to like, left to pass. */
-export function SwipeCard({
+export const SwipeCard = memo(function SwipeCard({
   profile,
+  fallbackGender,
   depth,
+  order,
+  front,
   isTop,
-  request,
-  onRequestSwipe,
-  onSwiped,
+  leaving,
+  onSwipe,
+  onGone,
   onProfilePress,
 }: SwipeCardProps) {
   const { colors, spacing, radii, ms, isDark } = useAppTheme();
   const { width: screenWidth } = useWindowDimensions();
   const translateX = useSharedValue(0);
   const translateY = useSharedValue(0);
-  const lastToken = useRef(-1);
+  const decided = useSharedValue(false);
 
-  const animateOut = useCallback(
-    (direction: SwipeDirection) => {
-      const distance = screenWidth + 180;
+  // Runs on the UI thread, so the card leaves at the speed of the finger
+  // without waiting for React or the server.
+  const flyOut = useCallback(
+    (direction: SwipeDirection, velocity: number) => {
+      "worklet";
+      if (decided.get()) return;
+      decided.set(true);
+      const target = (direction === "right" ? 1 : -1) * (screenWidth + 180);
+      const distance = Math.abs(target - translateX.get());
+      const duration = Math.min(
+        300,
+        Math.max(170, (2000 * distance) / Math.max(Math.abs(velocity), 1)),
+      );
+      runOnJS(onSwipe)(profile, direction);
       translateX.set(
         withTiming(
-          direction === "right" ? distance : -distance,
-          { duration: 230, easing: Easing.out(Easing.quad) },
+          target,
+          { duration, easing: Easing.out(Easing.quad) },
           (finished) => {
-            if (finished) runOnJS(onSwiped)(direction);
+            if (finished) runOnJS(onGone)(profile, direction);
           },
         ),
       );
-      translateY.set(withTiming(translateY.get() - 70, { duration: 230 }));
+      translateY.set(withTiming(translateY.get() - 50, { duration }));
+      // The next card comes forward in the same frame.
+      front.set(
+        withTiming(order + 1, {
+          duration: 280,
+          easing: Easing.out(Easing.cubic),
+        }),
+      );
     },
-    [onSwiped, screenWidth, translateX, translateY],
+    [
+      decided,
+      front,
+      onGone,
+      onSwipe,
+      order,
+      profile,
+      screenWidth,
+      translateX,
+      translateY,
+    ],
   );
 
-  // Both button taps and drags go through the same exit animation.
-  useEffect(() => {
-    if (!isTop || !request || request.cardId !== profile.id) return;
-    if (lastToken.current === request.token) return;
-    lastToken.current = request.token;
-    animateOut(request.direction);
-  }, [animateOut, isTop, profile.id, request]);
-
   // Waiting cards glide forward as the one in front leaves.
-  const stack = useSharedValue(depth);
-  useEffect(() => {
-    stack.set(withSpring(depth, { damping: 22, stiffness: 220 }));
-  }, [depth, stack]);
+  const stack = useDerivedValue(() => Math.max(0, order - front.get()));
 
   const stackStyle = useAnimatedStyle(() => ({
     transform: [
@@ -216,7 +240,7 @@ export function SwipeCard({
 
   // A shade, not transparency: see-through cards would show each other's text.
   const shadeStyle = useAnimatedStyle(() => ({
-    opacity: Math.min(0.7, Math.max(0, stack.get() * 0.35)),
+    opacity: Math.min(0.7, stack.get() * 0.35),
   }));
 
   const panGesture = Gesture.Pan()
@@ -224,14 +248,19 @@ export function SwipeCard({
     .activeOffsetX([-8, 8])
     .failOffsetY([-90, 90])
     .onUpdate((event) => {
+      if (decided.get()) return;
       translateX.set(event.translationX);
       translateY.set(event.translationY * 0.18);
     })
     .onEnd((event) => {
+      if (decided.get()) return;
       const dx = event.translationX;
       const vx = event.velocityX;
       if (Math.abs(dx) > SWIPE_THRESHOLD || Math.abs(vx) > VELOCITY_THRESHOLD) {
-        runOnJS(onRequestSwipe)(dx > 0 ? "right" : "left");
+        // A flick to the side counts even when the finger has moved only a little.
+        const right =
+          Math.abs(dx) > SWIPE_THRESHOLD ? dx > 0 : vx > 0;
+        flyOut(right ? "right" : "left", vx);
       } else {
         translateX.set(withSpring(0, RETURN_SPRING));
         translateY.set(withSpring(0, RETURN_SPRING));
@@ -240,9 +269,7 @@ export function SwipeCard({
 
   const tapGesture = Gesture.Tap().onEnd(() => {
     "worklet";
-    if (isTop && request?.cardId !== profile.id) {
-      runOnJS(onProfilePress)();
-    }
+    if (isTop && !decided.get()) runOnJS(onProfilePress)(profile);
   });
 
   const combinedGesture = Gesture.Race(panGesture, tapGesture);
@@ -314,7 +341,7 @@ export function SwipeCard({
       pointerEvents={isTop ? "auto" : "none"}
       accessibilityElementsHidden={!isTop}
       importantForAccessibility={isTop ? "auto" : "no-hide-descendants"}
-      style={[styles.stackSlot, { zIndex: 10 - depth }, stackStyle]}
+      style={[styles.stackSlot, { zIndex: leaving ? 20 : 10 - depth }, stackStyle]}
     >
       <GestureDetector gesture={combinedGesture}>
         <Animated.View
@@ -331,7 +358,10 @@ export function SwipeCard({
           <View style={[styles.clip, { borderRadius: radii.xxl }]}>
             {/* Photo: anchored high so tall crops keep the face */}
             <Image
-              source={profileImageSource(profile.photo, profile.gender)}
+              source={profileImageSource(
+                profile.photo,
+                profile.gender ?? fallbackGender,
+              )}
               contentFit="cover"
               contentPosition="top center"
               transition={220}
@@ -399,10 +429,11 @@ export function SwipeCard({
                     backgroundColor: "rgba(19,15,26,0.6)",
                   }}
                 >
-                  <Ionicons
-                    name="shield-checkmark"
-                    size={ms(14)}
-                    color="#34D399"
+                  <AppIcon
+                    name="verified"
+                    size={ms(16)}
+                    color="#FFFFFF"
+                    accent="#2FA66F"
                   />
                   <AppText
                     style={{
@@ -431,7 +462,7 @@ export function SwipeCard({
                   likeStampStyle,
                 ]}
               >
-                <Ionicons name="heart" size={ms(46)} color={colors.primary} />
+                <AppIcon name="heart-filled" size={ms(50)} color={colors.primary} />
               </Animated.View>
               <Animated.View
                 style={[
@@ -445,7 +476,7 @@ export function SwipeCard({
                   passStampStyle,
                 ]}
               >
-                <Ionicons name="close" size={ms(52)} color="#130F1A" />
+                <AppIcon name="close" size={ms(60)} color="#130F1A" />
               </Animated.View>
             </View>
 
@@ -485,7 +516,7 @@ export function SwipeCard({
 
               <View style={{ gap: ms(2), marginTop: ms(2) }}>
                 {profile.profession ? (
-                  <DetailRow icon="briefcase" text={profile.profession} />
+                  <DetailRow icon="work" text={profile.profession} />
                 ) : null}
                 {location ? (
                   <DetailRow icon="location" text={location} />
@@ -554,29 +585,29 @@ export function SwipeCard({
                   label={`Pass on ${profile.name}`}
                   icon="close"
                   size={ms(58)}
-                  iconSize={ms(30)}
+                  iconSize={ms(34)}
                   background="#FFFFFF"
                   foreground="#130F1A"
-                  onPress={() => onRequestSwipe("left")}
+                  onPress={() => flyOut("left", 0)}
                 />
                 <CardAction
                   label={`View ${profile.name}'s profile`}
                   text="View profile"
-                  icon="chevron-forward"
+                  icon="chevron"
                   size={ms(48)}
-                  iconSize={ms(16)}
+                  iconSize={ms(20)}
                   background="rgba(255,255,255,0.18)"
                   foreground="#FFFFFF"
-                  onPress={onProfilePress}
+                  onPress={() => onProfilePress(profile)}
                 />
                 <CardAction
                   label={`Like ${profile.name}`}
-                  icon="heart"
+                  icon="heart-filled"
                   size={ms(58)}
                   iconSize={ms(29)}
                   background={colors.primary}
                   foreground="#FFFFFF"
-                  onPress={() => onRequestSwipe("right")}
+                  onPress={() => flyOut("right", 0)}
                 />
               </View>
             </View>
@@ -594,7 +625,7 @@ export function SwipeCard({
       </GestureDetector>
     </Animated.View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   stackSlot: {

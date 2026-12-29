@@ -12,11 +12,12 @@ import {
   useFonts,
 } from '@expo-google-fonts/poppins';
 import { isRunningInExpoGo } from 'expo';
-import { Stack, usePathname } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { LogoutCurtain } from '@/components/auth/LogoutCurtain';
 import { Sidebar } from '@/components/sidebar';
 import { AnimatedSplash } from '@/components/splash/AnimatedSplash';
 import { PhotoErrorSheet } from '@/components/ui/PhotoErrorSheet';
@@ -25,6 +26,7 @@ import { selectIsLoggedIn, useAuthStore } from '@/store/authStore';
 import { useOnboardingStore } from '@/store/onboardingStore';
 import { useChatbotStore } from '@/store/chatbotStore';
 import { useBadgeSync, useNewMessageNotifications, usePushNotifications } from '@/hooks/usePushNotifications';
+import { useAppTheme } from '@/theme/useAppTheme';
 import { setActiveScreen } from '@/utils/logger';
 
 // Native splash (plain background) stays up until the animated splash has laid out.
@@ -47,6 +49,12 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const pathname = usePathname();
+  const { colors, isDark } = useAppTheme();
+  // The navigator's own background shows at the edges while a page slides.
+  const navigationTheme = useMemo(() => {
+    const base = isDark ? DarkTheme : DefaultTheme;
+    return { ...base, colors: { ...base.colors, background: colors.background } };
+  }, [isDark, colors.background]);
 
   const authReady = useAuthStore((s) => s.isReady);
   const isLoggedIn = useAuthStore(selectIsLoggedIn);
@@ -58,6 +66,7 @@ function RootNavigator() {
 
   const chatbotHydrated = useChatbotStore((s) => s.isHydrated);
   const hydrateChatbot = useChatbotStore((s) => s.hydrate);
+  const opensRestartAi = useChatbotStore((s) => s.opensAfterSignIn);
 
   const [fontsLoaded, fontError] = useFonts({
     Poppins_400Regular,
@@ -90,14 +99,22 @@ function RootNavigator() {
   useBadgeSync();
 
   return (
-    <>
+    <ThemeProvider value={navigationTheme}>
       {isReady ? (
-        <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            animation: 'fade',
+            // Without it, dark mode flashes white between screens.
+            contentStyle: { backgroundColor: colors.background },
+          }}
+        >
           <Stack.Protected guard={isLoggedIn} redirectTo={hasOnboarded ? '(auth)' : '(onboarding)'}>
 
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="chat/[id]" options={{ headerShown: false }} />
             <Stack.Screen name="screen/profile/[id]" options={{ headerShown: false, animation: 'slide_from_right' }} />
+            <Stack.Screen name="screen/article/[id]" options={{ headerShown: false, animation: 'slide_from_right' }} />
             <Stack.Screen name="screen/home/recent-activity" options={{ headerShown: false, animation: 'slide_from_right' }} />
             <Stack.Screen name="screen/update-profile/basicInfo" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
             <Stack.Screen name="screen/update-profile/LocationInfo" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
@@ -115,6 +132,7 @@ function RootNavigator() {
             <Stack.Screen name="screen/saved-profiles" options={{ headerShown: false, animation: 'slide_from_right' }} />
             <Stack.Screen name="screen/liked-profiles" options={{ headerShown: false, animation: 'slide_from_right' }} />
             <Stack.Screen name="screen/favorites" options={{ headerShown: false, animation: 'slide_from_right' }} />
+            <Stack.Screen name="screen/match-filters" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
             <Stack.Screen name="settings" />
           </Stack.Protected>
 
@@ -123,7 +141,7 @@ function RootNavigator() {
             <Stack.Screen name="(onboarding)" />
           </Stack.Protected>
 
-          <Stack.Protected guard={!isLoggedIn && hasOnboarded} redirectTo={isLoggedIn ? '(tabs)' : '(onboarding)'}>
+          <Stack.Protected guard={!isLoggedIn && hasOnboarded} redirectTo={isLoggedIn ? (opensRestartAi ? 'screen/ai-chatbot' : '(tabs)') : '(onboarding)'}>
 
             <Stack.Screen name="(auth)" />
           </Stack.Protected>
@@ -132,9 +150,10 @@ function RootNavigator() {
 
       {isReady ? <Sidebar /> : null}
       {isReady ? <PhotoErrorSheet /> : null}
+      <LogoutCurtain />
 
       {/* Navigator mounts underneath while the splash plays, then the splash fades out over it. */}
       {splashDone ? null : <AnimatedSplash ready={isReady} onFinish={handleSplashFinish} />}
-    </>
+    </ThemeProvider>
   );
 }

@@ -81,7 +81,7 @@ export function useAiChat(): UseAiChatReturn {
         setIsComplete(true);
         addMsg(
           'ai',
-          "Amazing! 🎉 Your profile assessment is complete. I'm putting together your personalised experience now — tap Continue to explore Restart Matrimony!",
+          "That was the last question. Tap Continue when you are ready.",
         );
         return;
       }

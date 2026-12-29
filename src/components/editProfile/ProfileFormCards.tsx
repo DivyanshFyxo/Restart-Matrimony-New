@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { ActivityIndicator } from "react-native";
 
 import {
   useDropdownGroup,
@@ -8,7 +8,6 @@ import {
 } from "@/api/dropdown/useDropdown";
 import { DateField } from "@/components/auth/DateField";
 import { CustomInput } from "@/components/ui/CustomInput";
-import { FieldLabel } from "@/components/ui/FieldMessage";
 import { SelectField } from "@/components/ui/SelectField";
 import { TextArea } from "@/components/ui/TextArea";
 import { PINCODE_LENGTH, usePincodeField } from "@/hooks/usePincodeField";
@@ -60,18 +59,16 @@ function AboutCard({ state }: FieldsProps) {
         icon="person-outline"
         autoCapitalize="words"
       />
-      <View>
-        <FieldLabel label="Date of birth" required />
-        <DateField
-          value={form.dateOfBirth}
-          onChange={(dateOfBirth) => change({ dateOfBirth })}
-          error={errors.dateOfBirth}
-        />
-      </View>
+      <DateField
+        required
+        value={form.dateOfBirth}
+        onChange={(dateOfBirth) => change({ dateOfBirth })}
+        error={errors.dateOfBirth}
+      />
       <ChipSelect
         label="Gender"
         required
-        options={dropdowns.gender}
+        options={dropdowns.gender.filter(({ label }) => !/^others?$/i.test(label))}
         {...bind(state, "gender")}
       />
       <ChipSelect

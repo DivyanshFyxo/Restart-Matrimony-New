@@ -1,4 +1,3 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect } from "react";
 import { View } from "react-native";
 import Animated, {
@@ -10,6 +9,7 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Circle, Line, Polygon } from "react-native-svg";
 
+import { AppIcon, type AppIconName } from "@/components/ui/AppIcon";
 import { AppText } from "@/components/ui/AppText";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { useMeterColors } from "./palette";
@@ -17,7 +17,7 @@ import { useMeterColors } from "./palette";
 export type RadarAxis = {
   key: string;
   label: string;
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: AppIconName;
 };
 
 export type RadarSeries = {
@@ -102,8 +102,8 @@ export function MeterRadar({
             <Polygon
               key={ring}
               points={ringPoints(ring)}
-              fill={ring === 1 ? C.insetBg : "none"}
-              stroke={C.border}
+              fill="none"
+              stroke={C.track}
               strokeWidth={1}
             />
           ))}
@@ -116,7 +116,7 @@ export function MeterRadar({
                 y1={center}
                 x2={p.x}
                 y2={p.y}
-                stroke={C.border}
+                stroke={C.track}
                 strokeWidth={1}
               />
             );
@@ -139,7 +139,7 @@ export function MeterRadar({
                   key={`${s.name}-shape`}
                   points={points.map((p) => `${p.x},${p.y}`).join(" ")}
                   fill={s.color}
-                  fillOpacity={series.length > 1 ? 0.2 : 0.28}
+                  fillOpacity={0.14}
                   stroke={s.color}
                   strokeWidth={2}
                   strokeLinejoin="round"
@@ -169,15 +169,11 @@ export function MeterRadar({
                 top: p.y - chip / 2,
                 width: chip,
                 height: chip,
-                borderRadius: chip / 2,
                 alignItems: "center",
                 justifyContent: "center",
-                backgroundColor: C.glassStrong,
-                borderWidth: 1,
-                borderColor: C.border,
               }}
             >
-              <Ionicons name={axis.icon} size={t.ms(16)} color={C.accentSoft} />
+              <AppIcon name={axis.icon} size={t.ms(24)} />
             </View>
           );
         })}

@@ -1,4 +1,4 @@
-import { View } from "react-native";
+import { Alert, View } from "react-native";
 import { PressableOpacity } from "@/components/ui/PressableOpacity";
 
 import { useAuthStore } from "@/store/authStore";
@@ -137,7 +137,20 @@ export default function AccountScreen() {
           label="Log out"
           description="Sign out of this device"
           danger
-          onPress={() => void logout()}
+          onPress={() =>
+            Alert.alert(
+              "Log out?",
+              "You will need to sign in again to continue.",
+              [
+                { text: "Cancel", style: "cancel" },
+                {
+                  text: "Log out",
+                  style: "destructive",
+                  onPress: () => void logout(),
+                },
+              ],
+            )
+          }
         />
       </SettingsSection>
     </SettingsScreen>

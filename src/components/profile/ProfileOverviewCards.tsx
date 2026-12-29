@@ -1,17 +1,20 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { LinearGradient } from "expo-linear-gradient";
-import { memo, useEffect, useMemo, useState, type ReactNode } from "react";
+import { memo, useEffect, useMemo, type ReactNode } from "react";
 import {
   Animated,
   Easing,
   View,
-  type LayoutChangeEvent,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
 import { PressableOpacity } from "@/components/ui/PressableOpacity";
 
 import { ProgressRing } from "@/components/home/ProgressRing";
+import {
+  HeartPieces,
+  MeterJourney,
+  readinessOf,
+} from "@/components/restart-meter";
 import { AppText } from "@/components/ui/AppText";
 import type { IconName } from "@/components/ui/IconButton";
 import { useAssessmentProgress } from "@/api/profile/hooks/useProfile";
@@ -131,102 +134,6 @@ const PulseBlock = memo(function PulseBlock({
         opacity,
       }}
     />
-  );
-});
-
-/**
- * Progress bar that fills smoothly. The fill is moved with `translateX`
- * (not by changing its width), so it stays on the native thread.
- */
-const AnimatedBar = memo(function AnimatedBar({
-  progress,
-  height,
-  trackColor,
-  fillColors,
-  thumbColor,
-}: {
-  /** 0–100 */
-  progress: number;
-  height: number;
-  trackColor: string;
-  fillColors: [string, string];
-  /** Shows a round marker at the end of the fill when set. */
-  thumbColor?: string;
-}) {
-  const [width, setWidth] = useState(0);
-  const value = useMemo(() => new Animated.Value(0), []);
-  const thumb = height + 8;
-
-  useEffect(() => {
-    Animated.timing(value, {
-      toValue: clamp(progress, 0, 100) / 100,
-      duration: 800,
-      delay: 150,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    }).start();
-  }, [progress, value]);
-
-  const fillX = useMemo(
-    () => value.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] }),
-    [value, width],
-  );
-  const thumbX = useMemo(
-    () =>
-      value.interpolate({
-        inputRange: [0, 1],
-        outputRange: [0, Math.max(width - thumb, 0)],
-      }),
-    [value, width, thumb],
-  );
-
-  const onLayout = (e: LayoutChangeEvent) =>
-    setWidth(e.nativeEvent.layout.width);
-
-  return (
-    <View
-      onLayout={onLayout}
-      style={{ height: thumbColor ? thumb : height, justifyContent: "center" }}
-      accessibilityRole="progressbar"
-      accessibilityValue={{ min: 0, max: 100, now: Math.round(progress) }}
-    >
-      <View
-        style={{
-          height,
-          borderRadius: height,
-          backgroundColor: trackColor,
-          overflow: "hidden",
-        }}
-      >
-        {width > 0 && (
-          <Animated.View
-            style={{ width, height, transform: [{ translateX: fillX }] }}
-          >
-            <LinearGradient
-              colors={fillColors}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={{ flex: 1 }}
-            />
-          </Animated.View>
-        )}
-      </View>
-      {thumbColor && width > 0 && (
-        <Animated.View
-          pointerEvents="none"
-          style={{
-            position: "absolute",
-            width: thumb,
-            height: thumb,
-            borderRadius: thumb / 2,
-            backgroundColor: "#fff",
-            borderWidth: 3,
-            borderColor: thumbColor,
-            transform: [{ translateX: thumbX }],
-          }}
-        />
-      )}
-    </View>
   );
 });
 
@@ -545,37 +452,6 @@ type ProfileRestartMeterProps = {
   onPress: () => void;
 };
 
-function levelInfo(level: string | undefined, isDark: boolean) {
-  // Slightly deeper tones in light mode so the small pill text stays readable
-  // on the lavender banner.
-  const tone = isDark
-    ? { low: LEVEL.low, medium: LEVEL.medium, high: LEVEL.high }
-    : { low: "#DC2626", medium: "#B45309", high: "#047857" };
-
-  switch (level) {
-    case "high":
-      return {
-        label: "High readiness",
-        color: tone.high,
-        tip: "You seem ready to open your heart again. Take it at your own pace.",
-      };
-    case "medium":
-      return {
-        label: "Medium readiness",
-        color: tone.medium,
-        tip: "You are getting there. Retake the assessment anytime to see how you grow.",
-      };
-    case "low":
-      return {
-        label: "Low readiness",
-        color: tone.low,
-        tip: "Take your time. Healing is not a race, and you can retake this whenever you like.",
-      };
-    default:
-      return null;
-  }
-}
-
 /** Restart Meter: readiness score when assessed, invitation otherwise. */
 export const ProfileRestartMeter = memo(function ProfileRestartMeter({
   score,
@@ -583,295 +459,101 @@ export const ProfileRestartMeter = memo(function ProfileRestartMeter({
   assessed,
   onPress,
 }: ProfileRestartMeterProps) {
-  const t = useAppTheme();
-  const info = levelInfo(level, t.isDark);
+  const { spacing, radii, ms, isDark } = useAppTheme();
   const safeScore = clamp(Math.round(score ?? 0), 0, 100);
-
-  // Anyone who has answered at least one question is "retaking" (or
-  // continuing) the assessment, even while the meter itself is still locked.
+  const readiness = readinessOf(safeScore, level);
   const progressQuery = useAssessmentProgress();
   const answered = progressQuery.data?.answered ?? 0;
-  const totalQuestions = progressQuery.data?.total ?? 0;
-  const hasProgress = answered > 0;
+  const total = progressQuery.data?.total ?? 0;
 
-  const accent = info?.color ?? (t.isDark ? "#A78BFA" : t.colors.accent);
-
-  // The banner is a deep plum gradient in dark mode and a soft lavender one in
-  // light mode, so every foreground colour has to be picked per theme.
-  const ink = t.isDark ? "#FFFFFF" : t.colors.text;
-  const inkMuted = t.isDark ? "rgba(255,255,255,0.58)" : t.colors.textMuted;
-  const inkSoft = t.isDark ? "rgba(255,255,255,0.72)" : "#5C5470";
-  const ctaBg = t.isDark ? "#FFFFFF" : t.colors.accent;
-  const ctaInk = t.isDark ? "#3B1F6E" : "#FFFFFF";
-  const trackColor = t.isDark
-    ? "rgba(255,255,255,0.14)"
-    : "rgba(137,68,255,0.16)";
-  const gradient: [string, string, string] = t.isDark
-    ? ["#150D26", "#241341", "#3B1F6E"]
-    : ["#F8F4FF", "#F0E8FF", "#E5D8FF"];
-
-  const styles = useThemedStyles((th) => ({
-    shadow: {
-      borderRadius: th.radii.xl,
-      backgroundColor: gradient[0],
-      ...th.shadows.md,
-    },
-    card: { borderRadius: th.radii.xl, overflow: "hidden" },
-    inner: {
-      padding: th.spacing.lg,
-      gap: th.spacing.md + 2,
-      borderWidth: 1,
-      borderColor: th.isDark
-        ? "rgba(255,255,255,0.10)"
-        : "rgba(137,68,255,0.16)",
-      borderRadius: th.radii.xl,
-    },
-    glowA: {
-      position: "absolute",
-      width: th.ms(170),
-      height: th.ms(170),
-      borderRadius: th.ms(85),
-      top: -th.ms(70),
-      right: -th.ms(50),
-      backgroundColor: "rgba(137,68,255,0.22)",
-    },
-    glowB: {
-      position: "absolute",
-      width: th.ms(120),
-      height: th.ms(120),
-      borderRadius: th.ms(60),
-      bottom: -th.ms(50),
-      left: -th.ms(30),
-      backgroundColor: "rgba(253,89,92,0.12)",
-    },
-    top: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-    },
-    topLeft: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: th.spacing.sm + 2,
-      flexShrink: 1,
-    },
-    iconRing: {
-      width: th.ms(40),
-      height: th.ms(40),
-      borderRadius: th.ms(20),
-      backgroundColor: th.isDark
-        ? "rgba(137,68,255,0.28)"
-        : "rgba(137,68,255,0.12)",
-      borderWidth: 1,
-      borderColor: th.isDark
-        ? "rgba(174,134,255,0.5)"
-        : "rgba(137,68,255,0.28)",
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    title: {
-      fontFamily: "Poppins_600SemiBold",
-      fontSize: th.fs(15),
-      color: ink,
-    },
-    subtitle: {
-      fontFamily: "Poppins_400Regular",
-      fontSize: th.fs(10.5),
-      color: inkMuted,
-    },
-    aiPill: {
-      backgroundColor: th.isDark
-        ? "rgba(255,255,255,0.12)"
-        : "rgba(137,68,255,0.10)",
-      borderRadius: th.radii.pill,
-      paddingHorizontal: th.spacing.sm,
-      paddingVertical: 3,
-      borderWidth: 1,
-      borderColor: th.isDark
-        ? "rgba(255,255,255,0.18)"
-        : "rgba(137,68,255,0.18)",
-    },
-    aiText: {
-      fontFamily: "Poppins_600SemiBold",
-      fontSize: th.fs(9.5),
-      letterSpacing: 0.6,
-      color: th.isDark ? "rgba(255,255,255,0.85)" : th.colors.accent,
-    },
-    scoreRow: {
-      flexDirection: "row",
-      alignItems: "flex-end",
-      flexWrap: "wrap",
-      gap: th.spacing.sm,
-    },
-    score: {
-      fontFamily: "Poppins_700Bold",
-      fontSize: th.fs(42),
-      lineHeight: Math.round(th.fs(42) * 1.1),
-      color: ink,
-      fontVariant: ["tabular-nums"],
-    },
-    outOf: {
-      fontFamily: "Poppins_400Regular",
-      fontSize: th.fs(12),
-      color: inkMuted,
-      marginBottom: th.ms(8),
-    },
-    levelPill: {
-      marginBottom: th.ms(7),
-      borderRadius: th.radii.pill,
-      borderWidth: 1,
-      paddingHorizontal: th.spacing.sm,
-      paddingVertical: 3,
-    },
-    levelText: { fontFamily: "Poppins_600SemiBold", fontSize: th.fs(10.5) },
-    tip: {
-      fontFamily: "Poppins_400Regular",
-      fontSize: th.fs(12),
-      lineHeight: Math.round(th.fs(12) * 1.5),
-      color: inkSoft,
-    },
-    scale: { flexDirection: "row", justifyContent: "space-between" },
-    scaleText: {
-      fontFamily: "Poppins_400Regular",
-      fontSize: th.fs(10),
-      color: th.isDark ? "rgba(255,255,255,0.45)" : th.colors.textMuted,
-    },
-    cta: {
-      alignSelf: "flex-start",
-      minHeight: th.minTouchTarget - 4,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: th.spacing.xs + 2,
-      backgroundColor: ctaBg,
-      borderRadius: th.radii.pill,
-      paddingHorizontal: th.spacing.lg,
-    },
-    ctaText: {
-      fontFamily: "Poppins_600SemiBold",
-      fontSize: th.fs(12.5),
-      color: ctaInk,
-    },
-  }));
+  const line = assessed
+    ? readiness.desc
+    : answered > 0
+      ? `${answered}${total ? ` of ${total}` : ""} questions answered. Pick up where you left off.`
+      : "A few questions about how ready you are for a new chapter.";
 
   return (
-    <FadeIn delay={160} style={styles.shadow}>
-      <PressableOpacity
-        onPress={onPress}
-        accessibilityRole="button"
-        pressedOpacity={0.92}
-        style={styles.card}
-        accessibilityLabel={
-          assessed
-            ? `Restart Meter score ${safeScore} out of 100. Retake assessment.`
-            : hasProgress
-              ? "Restart Meter. Continue or retake your assessment."
-              : "Restart Meter. Start readiness assessment."
-        }
+    <PressableOpacity
+      onPress={onPress}
+      accessibilityRole="button"
+      pressedOpacity={0.85}
+      accessibilityLabel={
+        assessed
+          ? `Restart Meter. ${readiness.title}, ${safeScore}%. See your strengths.`
+          : `Restart Meter. ${line}`
+      }
+      style={{
+        gap: spacing.md,
+        padding: spacing.lg,
+        borderRadius: radii.xl,
+        backgroundColor: isDark ? "#5A2BC0" : "#6D2FE0",
+      }}
+    >
+      <View
+        style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}
       >
-        <LinearGradient
-          colors={gradient}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.inner}
+        <View style={{ flex: 1, gap: spacing.xs }}>
+          <AppText variant="label" style={{ color: "#E4D6FF" }}>
+            Restart Meter
+          </AppText>
+          <AppText variant="h2" color="textInverse">
+            {assessed ? readiness.title : "Are you ready to start again?"}
+          </AppText>
+          <AppText variant="caption" color="textInverse">
+            {line}
+          </AppText>
+        </View>
+        <View
+          style={{
+            width: ms(104),
+            height: ms(104),
+            alignItems: "center",
+            justifyContent: "center",
+            paddingTop: ms(5),
+            borderRadius: ms(52),
+            backgroundColor: "#fff",
+          }}
         >
-          {/* <View style={styles.glowA} pointerEvents="none" />
-          <View style={styles.glowB} pointerEvents="none" /> */}
+          <HeartPieces
+            score={assessed ? safeScore : total ? (answered / total) * 100 : 0}
+            width={ms(72)}
+            emptyColor="#F0E8FF"
+          />
+        </View>
+      </View>
 
-          <View style={styles.top}>
-            <View style={styles.topLeft}>
-              <View style={styles.iconRing}>
-                <Ionicons
-                  name="flash"
-                  size={t.iconSizes.md - 4}
-                  color={t.isDark ? "#C4A5FF" : t.colors.accent}
-                />
-              </View>
-              <View>
-                <AppText
-                  style={styles.title}
-                  maxFontSizeMultiplier={t.maxFontScale}
-                >
-                  Restart Meter
-                </AppText>
-                <AppText style={styles.subtitle}>
-                  AI readiness assessment
-                </AppText>
-              </View>
-            </View>
-            <View style={styles.aiPill}>
-              <AppText style={styles.aiText}>AI</AppText>
-            </View>
-          </View>
+      {assessed ? (
+        <MeterJourney
+          compact
+          score={safeScore}
+          level={readiness.id}
+          colors={{
+            fill: "#FD595C",
+            track: "rgba(255,255,255,0.25)",
+            bubble: "#fff",
+            bubbleText: "#5A22C8",
+            text: "#fff",
+            textMuted: "#E4D6FF",
+          }}
+        />
+      ) : null}
 
-          {assessed ? (
-            <>
-              <View style={styles.scoreRow}>
-                <AppText style={styles.score} maxFontSizeMultiplier={1.15}>
-                  {safeScore}
-                </AppText>
-                <AppText style={styles.outOf}>/ 100</AppText>
-                {info && (
-                  <View
-                    style={[
-                      styles.levelPill,
-                      {
-                        backgroundColor: info.color + "22",
-                        borderColor: info.color + "66",
-                      },
-                    ]}
-                  >
-                    <AppText style={[styles.levelText, { color: info.color }]}>
-                      {info.label}
-                    </AppText>
-                  </View>
-                )}
-              </View>
-
-              <View>
-                <AnimatedBar
-                  progress={safeScore}
-                  height={t.ms(7)}
-                  trackColor={trackColor}
-                  fillColors={["#8944FF", accent]}
-                  thumbColor={accent}
-                />
-                <View style={styles.scale}>
-                  <AppText style={styles.scaleText}>0</AppText>
-                  <AppText style={styles.scaleText}>100</AppText>
-                </View>
-              </View>
-
-              {info && <AppText style={styles.tip}>{info.tip}</AppText>}
-            </>
-          ) : (
-            <AppText style={styles.tip}>
-              {hasProgress
-                ? `You've answered ${answered}${totalQuestions ? ` of ${totalQuestions}` : ""} questions. Finish the assessment to see your readiness score.`
-                : "A short questionnaire that helps us understand how ready you are for a new chapter."}
-            </AppText>
-          )}
-
-          {/* CTA button: hidden when the assessment is fully complete. */}
-
-          {!assessed && (
-            <View style={styles.cta}>
-              <Ionicons
-                name={hasProgress ? "play-circle-outline" : "sparkles-outline"}
-                size={t.iconSizes.xs + 1}
-                color={ctaInk}
-              />
-              <AppText style={styles.ctaText}>
-                {hasProgress ? "Continue assessment" : "Start assessment"}
-              </AppText>
-              <Ionicons
-                name="arrow-forward"
-                size={t.iconSizes.xs + 1}
-                color={ctaInk}
-              />
-            </View>
-          )}
-        </LinearGradient>
-      </PressableOpacity>
-    </FadeIn>
+      <View
+        style={{
+          alignItems: "center",
+          paddingVertical: spacing.md,
+          borderRadius: radii.pill,
+          backgroundColor: "#fff",
+        }}
+      >
+        <AppText variant="label" style={{ color: "#1A1A1A" }}>
+          {assessed
+            ? "What are my strengths?"
+            : answered > 0
+              ? "Continue"
+              : "Start"}
+        </AppText>
+      </View>
+    </PressableOpacity>
   );
 });

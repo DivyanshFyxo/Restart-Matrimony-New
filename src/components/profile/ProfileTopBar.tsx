@@ -1,4 +1,3 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import { memo, useEffect } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -17,6 +16,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { AppIcon, type AppIconName } from "@/components/ui/AppIcon";
 import { AppText } from "@/components/ui/AppText";
 import { GlassSurface } from "@/components/ui/GlassSurface";
 import { HEADER_BUTTON_SIZE } from "@/components/ui/IconButton";
@@ -42,7 +42,7 @@ type ProfileTopBarProps = {
 };
 
 type ActionButtonProps = {
-  icon: React.ComponentProps<typeof Ionicons>["name"];
+  icon: AppIconName;
   label: string;
   progress: SharedValue<number>;
   /** True while the button is still over the photo. */
@@ -51,7 +51,6 @@ type ActionButtonProps = {
 };
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-const AnimatedIcon = Animated.createAnimatedComponent(Ionicons);
 
 const BUTTON_SIZE = HEADER_BUTTON_SIZE;
 const SMOOTH = Easing.bezier(0.22, 1, 0.36, 1);
@@ -119,9 +118,11 @@ const ActionButton = memo(function ActionButton({
   }));
 
   const iconStyle = useAnimatedStyle(() => ({
-    color: interpolateColor(progress.value, [0, 1], ["#FFFFFF", colors.text]),
     transform: [{ scale: interpolate(pressed.value, [0, 1], [1, 0.9]) }],
   }));
+  // White over the photo, then the text color once the bar is solid.
+  const overPhotoStyle = useAnimatedStyle(() => ({ opacity: 1 - progress.value }));
+  const onBarStyle = useAnimatedStyle(() => ({ opacity: progress.value }));
 
   return (
     <AnimatedPressable
@@ -145,7 +146,14 @@ const ActionButton = memo(function ActionButton({
       ]}
     >
       <GlassSurface radius={ms(BUTTON_SIZE / 2)} onPhoto={onPhoto} />
-      <AnimatedIcon name={icon} size={ms(BUTTON_SIZE / 2)} style={iconStyle} />
+      <Animated.View style={iconStyle}>
+        <Animated.View style={overPhotoStyle}>
+          <AppIcon name={icon} size={ms(26)} color="#FFFFFF" />
+        </Animated.View>
+        <Animated.View style={[StyleSheet.absoluteFill, onBarStyle]}>
+          <AppIcon name={icon} size={ms(26)} color={colors.text} />
+        </Animated.View>
+      </Animated.View>
     </AnimatedPressable>
   );
 });

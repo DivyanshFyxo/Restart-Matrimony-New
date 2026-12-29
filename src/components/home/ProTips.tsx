@@ -55,7 +55,7 @@ export function ProTips({ tips, onPress }: ProTipsProps) {
             transition={250}
           />
           <LinearGradient
-            colors={['transparent', colors.overlay]}
+            colors={['transparent', 'rgba(12, 8, 20, 0.82)']}
             locations={[0.35, 1]}
             style={{ position: 'absolute', inset: 0 }}
           />

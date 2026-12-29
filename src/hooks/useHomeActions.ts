@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useMemo, useRef } from 'react';
-import { Share } from 'react-native';
+import { Linking, Share } from 'react-native';
 
 import { useSideNavStore } from '@/store/sideNavStore';
 import { successNotificationHaptic } from '@/utils/haptic';
@@ -11,7 +11,8 @@ import { interestsApi } from '@/api/interests';
 import { hasHttpStatus } from '@/api/client/errorHandler';
 import { queryKeys } from '@/hooks/queries/queryKeys';
 import { interestCardState } from '@/utils/interest';
-import { comingSoon, notify } from '@/utils/notify';
+import { openDiscover } from '@/utils/navigation';
+import { notify } from '@/utils/notify';
 
 const APP_SHARE_MESSAGE =
   'I’m using Restart Matrimony to find meaningful second chances. Join me: https://restartmatrimony.app';
@@ -38,16 +39,19 @@ export function useHomeActions() {
 
   return useMemo(
     () => ({
+      openDiscover,
       openMenu: () => useSideNavStore.getState().openSideNav(),
       openNotifications: () => router.push('/notifications'),
       openLikedProfiles: () => router.push('/screen/liked-profiles'),
+      openSavedProfiles: () => router.push('/screen/saved-profiles'),
+      openInterests: () => router.push('/screen/interests-profile'),
+      openMyProfile: () => router.push('/profile'),
+      openRestartMeter: () => router.push('/screen/restart-meter'),
       openRecentActivity: () => router.push('/screen/home/recent-activity'),
-      editProfile: () => router.push('/edit-profile'),
-      completeKyc: () => router.push('/settings/kyc'),
-      upgradePlan: () => router.push('/settings/payments'),
+      upgradePlan: () => router.push('/settings/premium'),
       uploadMedia: () => router.push('/edit-profile/photos'),
       openProfile: (profile: ProfileSummary) => router.push({ pathname: '/screen/profile/[id]', params: { id: profile.id } }),
-      openTip: (tip: ProTip) => comingSoon(tip.title),
+      openTip: (tip: ProTip) => router.push({ pathname: '/screen/article/[id]', params: { id: tip.id } }),
       /** Resolves true when the profile is now in "interest sent" state. */
       sendInterest: async (profile: ProfileSummary): Promise<boolean> => {
         const state = interestCardState(profile.interestStatus);
@@ -91,17 +95,26 @@ export function useHomeActions() {
           case 'chat':
             router.push('/messages');
             return;
+          case 'match':
+            openDiscover();
+            return;
           case 'upgrade':
-            comingSoon('Premium plans');
+            router.push('/settings/premium');
             return;
           case 'verify':
-            comingSoon('KYC verification');
+            router.push('/settings/kyc');
             return;
           case 'none':
             return;
         }
       },
       shareApp: () => void share(APP_SHARE_MESSAGE),
+      /** Opens WhatsApp (or its web page) with the invite ready to send. */
+      shareOnWhatsApp: () => {
+        Linking.openURL(`https://wa.me/?text=${encodeURIComponent(APP_SHARE_MESSAGE)}`).catch(
+          () => void share(APP_SHARE_MESSAGE),
+        );
+      },
       shareProfile: (name: string) => void share(`Check out ${name}’s profile on Restart Matrimony: https://restartmatrimony.app`),
     }),
     [queryClient],

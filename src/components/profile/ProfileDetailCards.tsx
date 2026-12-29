@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { PressableOpacity } from "@/components/ui/PressableOpacity";
 
+import { AppIcon, type AppIconName } from "@/components/ui/AppIcon";
 import { AppText } from "@/components/ui/AppText";
 import type { IconName } from "@/components/ui/IconButton";
 import { useAppTheme, useThemedStyles } from "@/theme/useAppTheme";
@@ -49,7 +50,7 @@ export const EditLink = memo(function EditLink({
           borderColor: colors.cardBorder,
         }}
       >
-        <Ionicons name="pencil" size={ms(14)} color={colors.primary} />
+        <AppIcon name="edit" size={ms(18)} />
       </View>
     </PressableOpacity>
   );
@@ -79,7 +80,7 @@ const SoftButton = memo(function SoftButton({
   onPress,
 }: {
   label: string;
-  icon: IconName;
+  icon: AppIconName;
   onPress: () => void;
 }) {
   const t = useAppTheme();
@@ -102,9 +103,9 @@ const SoftButton = memo(function SoftButton({
         borderColor: t.colors.primary + "33",
       }}
     >
-      <Ionicons
+      <AppIcon
         name={icon}
-        size={t.iconSizes.xs + 2}
+        size={t.ms(20)}
         color={t.colors.primary}
       />
       <AppText
@@ -173,8 +174,7 @@ export const ProfileBioCard = memo(function ProfileBioCard({
   return (
     <ProfileSection
       title="About me"
-      icon="person-outline"
-      tone={t.colors.primary}
+      icon="about"
       action={onEdit ? <EditLink onPress={onEdit} /> : undefined}
     >
       {text.length === 0 ? (
@@ -186,7 +186,7 @@ export const ProfileBioCard = memo(function ProfileBioCard({
           {onEdit && (
             <SoftButton
               label="Write something"
-              icon="create-outline"
+              icon="edit"
               onPress={onEdit}
             />
           )}
@@ -212,11 +212,11 @@ export const ProfileBioCard = memo(function ProfileBioCard({
               <AppText style={styles.moreText}>
                 {expanded ? "Show less" : "Read more"}
               </AppText>
-              <Ionicons
-                name={expanded ? "chevron-up" : "chevron-down"}
-                size={t.iconSizes.xs + 1}
-                color={t.colors.primary}
-              />
+              <View
+                style={{ transform: [{ rotate: expanded ? "-90deg" : "90deg" }] }}
+              >
+                <AppIcon name="chevron" size={t.ms(18)} color={t.colors.primary} />
+              </View>
             </Pressable>
           )}
         </>
@@ -230,7 +230,7 @@ export const ProfileBioCard = memo(function ProfileBioCard({
  * ──────────────────────────────────────────────────────────────────────────── */
 
 export type ProfileDetailItem = {
-  icon: IconName;
+  icon: AppIconName;
   label: string;
   value: string;
   /** Full-width row for long values such as "About family". */
@@ -256,10 +256,8 @@ const DetailCell = memo(function DetailCell({
       alignItems: "flex-start",
     },
     iconBox: {
-      width: th.ms(32),
+      width: th.ms(26),
       height: th.ms(32),
-      borderRadius: th.radii.sm + 1,
-      backgroundColor: th.colors.primarySoft,
       alignItems: "center",
       justifyContent: "center",
     },
@@ -284,11 +282,7 @@ const DetailCell = memo(function DetailCell({
       accessibilityLabel={`${item.label}: ${item.value}`}
     >
       <View style={styles.iconBox}>
-        <Ionicons
-          name={item.icon}
-          size={t.iconSizes.xs + 2}
-          color={t.colors.primary}
-        />
+        <AppIcon name={item.icon} size={t.ms(24)} />
       </View>
       <View style={styles.texts}>
         <AppText
@@ -312,7 +306,7 @@ const DetailCell = memo(function DetailCell({
 
 type ProfileDetailsCardProps = {
   title: string;
-  icon: IconName;
+  icon: AppIconName;
   /** Shown when nothing in this section is filled in. */
   emptyText: string;
   items: ProfileDetailItem[];
@@ -327,7 +321,6 @@ export const ProfileDetailsCard = memo(function ProfileDetailsCard({
   items,
   onEdit,
 }: ProfileDetailsCardProps) {
-  const { colors } = useAppTheme();
   // Wide items get their own row; everything else fills a two-column grid.
   const rows: ProfileDetailItem[][] = [];
   for (const item of items) {
@@ -357,7 +350,6 @@ export const ProfileDetailsCard = memo(function ProfileDetailsCard({
     <ProfileSection
       title={title}
       icon={icon}
-      tone={colors.primary}
       action={onEdit ? <EditLink onPress={onEdit} title={title} /> : undefined}
     >
       {items.length === 0 ? (
@@ -388,7 +380,7 @@ export const ProfileDetailsCard = memo(function ProfileDetailsCard({
  * ──────────────────────────────────────────────────────────────────────────── */
 
 export type ProfileLifestyleItem = {
-  icon: IconName;
+  icon: AppIconName;
   label: string;
 };
 
@@ -400,7 +392,6 @@ export const ProfileLifestyleCard = memo(function ProfileLifestyleCard({
   onEdit?: () => void;
 }) {
   const t = useAppTheme();
-  const tone = t.colors.accent;
   const styles = useThemedStyles((th) => ({
     wrap: { flexDirection: "row", flexWrap: "wrap", gap: th.spacing.sm },
     pill: {
@@ -419,7 +410,7 @@ export const ProfileLifestyleCard = memo(function ProfileLifestyleCard({
       width: th.ms(24),
       height: th.ms(24),
       borderRadius: th.ms(12),
-      backgroundColor: th.colors.accentSoft,
+      backgroundColor: th.colors.primarySoft,
       alignItems: "center",
       justifyContent: "center",
     },
@@ -438,8 +429,7 @@ export const ProfileLifestyleCard = memo(function ProfileLifestyleCard({
   return (
     <ProfileSection
       title="Lifestyle"
-      icon="leaf-outline"
-      tone={tone}
+      icon="lifestyle"
       action={onEdit ? <EditLink onPress={onEdit} /> : undefined}
     >
       {items.length === 0 ? (
@@ -451,7 +441,7 @@ export const ProfileLifestyleCard = memo(function ProfileLifestyleCard({
           {items.map((item, index) => (
             <View key={`${item.label}-${index}`} style={styles.pill}>
               <View style={styles.dot}>
-                <Ionicons name={item.icon} size={t.iconSizes.xs} color={tone} />
+                <AppIcon name={item.icon} size={t.ms(18)} />
               </View>
               <AppText
                 style={styles.text}
@@ -472,7 +462,7 @@ export const ProfileLifestyleCard = memo(function ProfileLifestyleCard({
  * ──────────────────────────────────────────────────────────────────────────── */
 
 export type ProfileInterestItem = {
-  icon: IconName;
+  icon: AppIconName;
   label: string;
 };
 
@@ -493,18 +483,22 @@ export const ProfileInterestsCard = memo(function ProfileInterestsCard({
       alignItems: "center",
       gap: th.spacing.xs + 2,
       borderWidth: 1,
+      borderColor: th.colors.border,
       paddingHorizontal: th.spacing.md,
       paddingVertical: th.spacing.xs + 3,
       borderRadius: th.radii.pill,
     },
-    text: { fontFamily: "Poppins_500Medium", fontSize: th.fs(12.5) },
+    text: {
+      fontFamily: "Poppins_500Medium",
+      fontSize: th.fs(12.5),
+      color: th.colors.text,
+    },
   }));
 
   return (
     <ProfileSection
       title="Interests"
-      icon="heart-outline"
-      tone={t.colors.accent}
+      icon="interests"
       action={
         onEdit ? (
           <EditLink onPress={onEdit} />
@@ -514,30 +508,17 @@ export const ProfileInterestsCard = memo(function ProfileInterestsCard({
       }
     >
       <View style={styles.wrap}>
-        {items.map((item, index) => {
-          const color = index % 2 === 0 ? t.colors.primary : t.colors.accent;
-          return (
-            <View
-              key={`${item.label}-${index}`}
-              style={[
-                styles.chip,
-                { backgroundColor: color + "12", borderColor: color + "33" },
-              ]}
+        {items.map((item, index) => (
+          <View key={`${item.label}-${index}`} style={styles.chip}>
+            <AppIcon name={item.icon} size={t.ms(19)} />
+            <AppText
+              style={styles.text}
+              maxFontSizeMultiplier={t.maxFontScale}
             >
-              <Ionicons
-                name={item.icon}
-                size={t.iconSizes.xs + 1}
-                color={color}
-              />
-              <AppText
-                style={[styles.text, { color }]}
-                maxFontSizeMultiplier={t.maxFontScale}
-              >
-                {item.label}
-              </AppText>
-            </View>
-          );
-        })}
+              {item.label}
+            </AppText>
+          </View>
+        ))}
       </View>
     </ProfileSection>
   );
@@ -787,7 +768,7 @@ export const ProfileAccountCard = memo(function ProfileAccountCard({
   }, [confirmLogout, onLogout]);
 
   return (
-    <ProfileSection title="Account" icon="settings-outline" tone="#6B7280">
+    <ProfileSection title="Account" icon="settings">
       <View style={styles.list}>
         {ACCOUNT_ROWS.map((row, index) => (
           <AccountRow

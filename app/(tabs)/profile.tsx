@@ -1,4 +1,3 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useMemo, useState } from "react";
@@ -27,8 +26,8 @@ import {
   type ProfileInterestItem,
   type ProfileLifestyleItem,
 } from "@/components/profile";
+import { AppIcon, type AppIconName } from "@/components/ui/AppIcon";
 import { AppText } from "@/components/ui/AppText";
-import type { IconName } from "@/components/ui/IconButton";
 import { Reveal } from "@/components/ui/Reveal";
 import { Skeleton } from "@/components/ui/Skeleton";
 import {
@@ -54,24 +53,24 @@ import {
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const INTEREST_ICONS: Record<string, IconName> = {
-  Photography: "camera-outline",
-  Shopping: "bag-handle-outline",
-  Karaoke: "musical-notes-outline",
-  Yoga: "body-outline",
-  Tennis: "basketball-outline",
-  Cooking: "restaurant-outline",
-  Run: "walk-outline",
-  Swimming: "water-outline",
-  Traveling: "airplane-outline",
-  Extreme: "flash-outline",
-  Music: "musical-notes-outline",
-  "Video games": "game-controller-outline",
-  Art: "brush-outline",
-  Reading: "book-outline",
-  Fitness: "barbell-outline",
-  Dance: "musical-note-outline",
-  Dancing: "musical-note-outline",
+const INTEREST_ICONS: Record<string, AppIconName> = {
+  Photography: "camera",
+  Shopping: "bag",
+  Karaoke: "music",
+  Yoga: "yoga",
+  Tennis: "ball",
+  Cooking: "diet",
+  Run: "stopwatch",
+  Swimming: "waves",
+  Traveling: "signpost",
+  Extreme: "flame",
+  Music: "music",
+  "Video games": "game",
+  Art: "brush",
+  Reading: "book",
+  Fitness: "weight",
+  Dance: "music",
+  Dancing: "music",
 };
 
 const MONTHS = [
@@ -95,7 +94,7 @@ type UpdateScreen =
 
 type DetailSection = {
   title: string;
-  icon: IconName;
+  icon: AppIconName;
   /** Update screen its pencil opens. */
   screen: UpdateScreen;
   emptyText: string;
@@ -151,7 +150,7 @@ export default function ProfileScreen() {
 
   const interests: ProfileInterestItem[] = server?.interests?.length
     ? server.interests.map((label) => ({
-        icon: INTEREST_ICONS[label] ?? "heart-outline",
+        icon: INTEREST_ICONS[label] ?? "heart",
         label,
       }))
     : [];
@@ -189,22 +188,22 @@ export default function ProfileScreen() {
   const detailSections: DetailSection[] = [
     {
       title: "Basic info",
-      icon: "person-outline",
+      icon: "id-card",
       screen: "basicInfo",
       emptyText: "Add your date of birth and marital status.",
       items: [
         {
-          icon: "calendar-outline",
+          icon: "calendar",
           label: "Date of birth",
           value: formatDob(server?.dateOfBirth),
         },
         {
-          icon: "diamond-outline",
+          icon: "rings",
           label: "Marital status",
           value: humanize(maritalStatus) ?? "",
         },
         {
-          icon: "person-add-outline",
+          icon: "person",
           label: "Profile created by",
           value: humanize(server?.profileCreatedBy) ?? "",
         },
@@ -212,15 +211,15 @@ export default function ProfileScreen() {
     },
     {
       title: "Location",
-      icon: "location-outline",
+      icon: "location",
       screen: "LocationInfo",
       emptyText: "Add your pincode, state and city.",
       items: [
-        { icon: "business-outline", label: "City", value: city ?? "" },
-        { icon: "map-outline", label: "State", value: state ?? "" },
-        { icon: "pin-outline", label: "Pincode", value: server?.pincode ?? "" },
+        { icon: "city", label: "City", value: city ?? "" },
+        { icon: "map", label: "State", value: state ?? "" },
+        { icon: "location", label: "Pincode", value: server?.pincode ?? "" },
         {
-          icon: "home-outline",
+          icon: "home",
           label: "Native place",
           value: server?.nativePlace ?? "",
         },
@@ -228,19 +227,19 @@ export default function ProfileScreen() {
     },
     {
       title: "Physical details",
-      icon: "body-outline",
+      icon: "height",
       screen: "physicalInfo",
       emptyText: "Add your height, weight and blood group.",
       items: [
-        { icon: "resize-outline", label: "Height", value: heightText ?? "" },
-        { icon: "barbell-outline", label: "Weight", value: weightText },
+        { icon: "height", label: "Height", value: heightText ?? "" },
+        { icon: "weight", label: "Weight", value: weightText },
         {
-          icon: "water-outline",
+          icon: "blood",
           label: "Blood group",
           value: formatBloodGroup(server?.bloodGroup) ?? "",
         },
         {
-          icon: "medkit-outline",
+          icon: "health",
           label: "Health information",
           value: server?.healthInfo ?? "",
         },
@@ -248,33 +247,33 @@ export default function ProfileScreen() {
     },
     {
       title: "Religion & community",
-      icon: "sparkles-outline",
+      icon: "faith",
       screen: "ReligionInfo",
       emptyText: "Add your religion, caste and zodiac sign.",
       items: [
         {
-          icon: "sparkles-outline",
+          icon: "faith",
           label: "Religion",
           value: server?.religion ?? "",
         },
-        { icon: "people-outline", label: "Caste", value: server?.caste ?? "" },
+        { icon: "people", label: "Caste", value: server?.caste ?? "" },
         {
-          icon: "people-circle-outline",
+          icon: "branch",
           label: "Sub caste",
           value: server?.subCaste ?? "",
         },
         {
-          icon: "flower-outline",
+          icon: "sprout",
           label: "Gothra",
           value: server?.gothra ?? "",
         },
         {
-          icon: "star-outline",
+          icon: "star",
           label: "Zodiac",
           value: server?.zodiac ?? server?.starSign ?? "",
         },
         {
-          icon: "language-outline",
+          icon: "language",
           label: "Mother tongue",
           value: server?.motherTongue ?? "",
         },
@@ -282,37 +281,37 @@ export default function ProfileScreen() {
     },
     {
       title: "Education & career",
-      icon: "school-outline",
+      icon: "education",
       screen: "careerLocationInfo",
       emptyText: "Add what you studied and what you do.",
       items: [
         {
-          icon: "school-outline",
+          icon: "education",
           label: "Highest education",
           value: education ?? "",
         },
         {
-          icon: "library-outline",
+          icon: "college",
           label: "College",
           value: server?.college ?? "",
         },
         {
-          icon: "business-outline",
+          icon: "work",
           label: "Employed in",
           value: formatEmployedIn(server?.employedIn) ?? "",
         },
         {
-          icon: "briefcase-outline",
+          icon: "id-card",
           label: "Occupation",
           value: occupation ?? "",
         },
         {
-          icon: "business-outline",
+          icon: "city",
           label: "Organization",
           value: server?.organization ?? "",
         },
         {
-          icon: "cash-outline",
+          icon: "income",
           label: "Annual income",
           value: server?.annualIncome != null ? String(server.annualIncome) : "",
         },
@@ -320,33 +319,33 @@ export default function ProfileScreen() {
     },
     {
       title: "Family",
-      icon: "home-outline",
+      icon: "family",
       screen: "FamilyInfo",
       emptyText: "Add your family type, parents and siblings.",
       items: [
         {
-          icon: "home-outline",
+          icon: "home",
           label: "Family type",
           value: humanize(server?.familyType) ?? "",
         },
         {
-          icon: "ribbon-outline",
+          icon: "award",
           label: "Family status",
           value: humanize(server?.familyStatus) ?? "",
         },
         {
-          icon: "person-outline",
+          icon: "person",
           label: "Father's name",
           value: server?.fatherName ?? "",
         },
         {
-          icon: "briefcase-outline",
+          icon: "work",
           label: "Mother's occupation",
           value: server?.motherOccupation ?? "",
         },
-        { icon: "people-outline", label: "Siblings", value: siblingsText },
+        { icon: "people", label: "Siblings", value: siblingsText },
         {
-          icon: "document-text-outline",
+          icon: "about",
           label: "About family",
           value: aboutFamilyText,
           wide: true,
@@ -357,11 +356,11 @@ export default function ProfileScreen() {
 
   const lifestyleItems: ProfileLifestyleItem[] = [
     server?.diet
-      ? { icon: "restaurant-outline" as IconName, label: `${server.diet} diet` }
+      ? { icon: "diet" as AppIconName, label: `${server.diet} diet` }
       : null,
     server?.smoke
       ? {
-          icon: "ban-outline" as IconName,
+          icon: "smoke" as AppIconName,
           label: /^(never|no|none|non)/i.test(server.smoke)
             ? "Non-smoker"
             : `${server.smoke.replace(/ly$/i, "")} smoker`,
@@ -369,14 +368,14 @@ export default function ProfileScreen() {
       : null,
     server?.drink
       ? {
-          icon: "wine-outline" as IconName,
+          icon: "drink" as AppIconName,
           label: /^(never|no|none|non)/i.test(server.drink)
             ? "Non-drinker"
             : `${server.drink.replace(/ly$/i, "")} drinker`,
         }
       : null,
     server?.pets
-      ? { icon: "paw-outline" as IconName, label: server.pets }
+      ? { icon: "paw" as AppIconName, label: server.pets }
       : null,
   ].filter((item): item is ProfileLifestyleItem => Boolean(item));
 
@@ -666,7 +665,7 @@ export default function ProfileScreen() {
                   opacity: pressed ? 0.7 : 1,
                 })}
               >
-                <Ionicons name="create-outline" size={ms(14)} color={colors.primary} />
+                <AppIcon name="edit" size={ms(18)} />
                 <AppText
                   style={{
                     fontFamily: "Poppins_600SemiBold",
@@ -694,10 +693,11 @@ export default function ProfileScreen() {
                 backgroundColor: colors.danger + "10",
               }}
             >
-              <Ionicons
-                name="cloud-offline-outline"
-                size={ms(16)}
+              <AppIcon
+                name="offline"
+                size={ms(22)}
                 color={colors.danger}
+                accent={colors.danger}
               />
               <AppText
                 style={{

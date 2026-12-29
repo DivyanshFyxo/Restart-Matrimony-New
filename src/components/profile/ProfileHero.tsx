@@ -1,7 +1,6 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   StyleSheet,
   TouchableOpacity,
@@ -11,7 +10,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/ui/AppText";
-import type { IconName } from "@/components/ui/IconButton";
+import { AppIcon, type AppIconName } from "@/components/ui/AppIcon";
 import { PressableOpacity } from "@/components/ui/PressableOpacity";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { getHeroHeight } from "@/utils/profileView";
@@ -29,7 +28,7 @@ export type ProfileHeroProps = {
   /** One line under the name, e.g. "Chartered Accountant · Mumbai, Maharashtra". */
   headline?: string;
   /** Short chips such as marital status, height and religion. */
-  pills?: { icon: IconName; label: string }[];
+  pills?: { icon: AppIconName; label: string }[];
   /** 0–100 profile completion, shown as a pill. */
   completion: number;
   kycVerified: boolean;
@@ -41,6 +40,9 @@ export type ProfileHeroProps = {
   onEditBasicInfo?: () => void;
 };
 
+/** Coral light enough to read on a dark photo. */
+const ON_PHOTO = "#FF9A9C";
+
 const initialsOf = (name: string): string =>
   name
     .split(/\s+/)
@@ -49,7 +51,7 @@ const initialsOf = (name: string): string =>
     .map((part) => part[0]?.toUpperCase() ?? "")
     .join("") || "RM";
 
-function HeroPill({ icon, label }: { icon: IconName; label: string }) {
+function HeroPill({ icon, label }: { icon: AppIconName; label: string }) {
   const { ms } = useAppTheme();
 
   return (
@@ -66,7 +68,7 @@ function HeroPill({ icon, label }: { icon: IconName; label: string }) {
         borderRadius: ms(99),
       }}
     >
-      <Ionicons name={icon} size={ms(11)} color="rgba(255,255,255,0.92)" />
+      <AppIcon name={icon} size={ms(16)} color="#FFFFFF" accent={ON_PHOTO} />
       <AppText
         style={{
           fontFamily: "Poppins_500Medium",
@@ -87,7 +89,7 @@ function ContactItem({
   text,
   verified,
 }: {
-  icon: IconName;
+  icon: AppIconName;
   text: string;
   verified?: boolean;
 }) {
@@ -102,7 +104,7 @@ function ContactItem({
         flexShrink: 1,
       }}
     >
-      <Ionicons name={icon} size={ms(12)} color="rgba(255,255,255,0.75)" />
+      <AppIcon name={icon} size={ms(17)} color="#FFFFFF" accent={ON_PHOTO} />
       <AppText
         numberOfLines={1}
         style={{
@@ -116,7 +118,7 @@ function ContactItem({
         {text}
       </AppText>
       {verified ? (
-        <Ionicons name="checkmark-circle" size={ms(13)} color="#34D399" />
+        <AppIcon name="verified" size={ms(16)} color="#FFFFFF" accent="#12B76A" />
       ) : null}
     </View>
   );
@@ -151,6 +153,14 @@ export function ProfileHero({
   const [activeIdx, setActiveIdx] = useState(0);
   const safeIdx = Math.min(activeIdx, Math.max(photos.length - 1, 0));
   const hasPhotos = photos.length > 0;
+
+  // The first photo is the profile photo. Jump back to it whenever the main
+  // photo changes so the new selection is visible right away.
+  const mainPhoto = photos[0];
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset carousel when the main photo changes
+    setActiveIdx(0);
+  }, [mainPhoto]);
 
   const [viewerOpen, setViewerOpen] = useState(false);
 
@@ -355,10 +365,11 @@ export function ProfileHero({
                   : "rgba(59,130,246,0.5)",
               }}
             >
-              <Ionicons
+              <AppIcon
                 name={isFemale ? "female" : "male"}
-                size={ms(14)}
-                color={isFemale ? "#F9A8D4" : "#93C5FD"}
+                size={ms(18)}
+                color="#FFFFFF"
+                accent={isFemale ? "#F9A8D4" : "#93C5FD"}
               />
             </View>
           ) : null}
@@ -397,7 +408,7 @@ export function ProfileHero({
                 borderColor: "rgba(255,255,255,0.3)",
               }}
             >
-              <Ionicons name="pencil" size={ms(14)} color="#fff" />
+              <AppIcon name="edit" size={ms(18)} color="#FFFFFF" accent={ON_PHOTO} />
             </View>
           </PressableOpacity>
 
@@ -415,7 +426,7 @@ export function ProfileHero({
                 borderColor: "rgba(255,255,255,0.7)",
               }}
             >
-              <Ionicons name="checkmark" size={ms(13)} color="#fff" />
+              <AppIcon name="check" size={ms(15)} color="#FFFFFF" />
             </View>
           )}
         </View>
@@ -449,14 +460,14 @@ export function ProfileHero({
           >
             {phone ? (
               <ContactItem
-                icon="call-outline"
+                icon="phone"
                 text={phone}
                 verified={phoneVerified}
               />
             ) : null}
             {email ? (
               <ContactItem
-                icon="mail-outline"
+                icon="mail"
                 text={email}
                 verified={emailVerified}
               />
@@ -479,7 +490,7 @@ export function ProfileHero({
             ))}
             {completion > 0 ? (
               <HeroPill
-                icon="ribbon-outline"
+                icon="award"
                 label={`${completion}% complete`}
               />
             ) : null}

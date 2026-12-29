@@ -27,7 +27,12 @@ export function useProfilePhotos({
   onProfilePhotoChange,
 }: UseProfilePhotosOptions) {
   const [busy, setBusy] = useState(false);
-  const remaining = Math.max(0, MAX_GALLERY_PHOTOS - photos.length);
+  // A profile photo returned outside the gallery list still counts toward the limit.
+  const separateMainPhoto = Boolean(profilePhoto && !photos.includes(profilePhoto));
+  const remaining = Math.max(
+    0,
+    MAX_GALLERY_PHOTOS - photos.length - (separateMainPhoto ? 1 : 0),
+  );
 
   const requestPermission = useCallback(async (kind: 'camera' | 'library') => {
     if (Platform.OS === 'web') return true;
@@ -59,8 +64,9 @@ export function useProfilePhotos({
     async (assets: ImagePicker.ImagePickerAsset[]) => {
       const next = [...photos];
       const rejected: ImageValidationError[] = [];
+      const maxGalleryPhotos = MAX_GALLERY_PHOTOS - (separateMainPhoto ? 1 : 0);
       for (const asset of assets) {
-        if (next.length >= MAX_GALLERY_PHOTOS) break;
+        if (next.length >= maxGalleryPhotos) break;
         const invalid = validateImage(asset);
         if (invalid) {
           rejected.push(invalid);
@@ -88,9 +94,11 @@ export function useProfilePhotos({
       }
       onPhotosChange(next);
       const cover = next.find((uri) => Boolean(uri));
-      if (cover && (!profilePhoto || !next.includes(profilePhoto))) onProfilePhotoChange(cover);
+      // Only choose a default profile photo when one is not set yet. Adding
+      // gallery photos must never replace the user's current main photo.
+      if (cover && !profilePhoto) onProfilePhotoChange(cover);
     },
-    [onPhotosChange, onProfilePhotoChange, photos, profilePhoto],
+    [onPhotosChange, onProfilePhotoChange, photos, profilePhoto, separateMainPhoto],
   );
 
   const pickFromGallery = useCallback(async () => {

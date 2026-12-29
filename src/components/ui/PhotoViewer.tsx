@@ -27,6 +27,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/ui/AppText";
+import { AppIcon } from "@/components/ui/AppIcon";
 import { IconButton } from "@/components/ui/IconButton";
 import { ZoomablePhoto } from "@/components/ui/ZoomablePhoto";
 import { profileImageSource } from "@/utils/image";
@@ -164,7 +165,9 @@ function ViewerModal({
               </AppText>
             ) : null}
             <View style={styles.side}>
-              <IconButton icon="close" tone="photo" size={40} accessibilityLabel="Close photo" onPress={onClose} />
+              <IconButton tone="photo" size={40} accessibilityLabel="Close photo" onPress={onClose}>
+                <AppIcon name="close" size={22} color="#FFFFFF" />
+              </IconButton>
             </View>
           </Animated.View>
         ) : null}

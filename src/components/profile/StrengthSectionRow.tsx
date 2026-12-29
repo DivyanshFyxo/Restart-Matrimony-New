@@ -1,6 +1,6 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { View } from "react-native";
 
+import { AppIcon } from "@/components/ui/AppIcon";
 import { AppText } from "@/components/ui/AppText";
 import { PressableOpacity } from "@/components/ui/PressableOpacity";
 import { useAppTheme } from "@/theme/useAppTheme";
@@ -33,19 +33,11 @@ export function StrengthSectionRow({ section, onPress }: StrengthSectionRowProps
     >
       <View
         style={{
-          width: ms(42),
-          height: ms(42),
-          borderRadius: radii.md,
+          width: ms(34),
           alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: tint + "16",
         }}
       >
-        <Ionicons
-          name={complete ? "checkmark" : icon}
-          size={ms(20)}
-          color={tint}
-        />
+        <AppIcon name={icon} size={ms(30)} accent={tint} />
       </View>
 
       <View style={{ flex: 1, gap: spacing.xxs }}>
@@ -88,7 +80,7 @@ export function StrengthSectionRow({ section, onPress }: StrengthSectionRowProps
         )}
       </View>
 
-      <Ionicons name="chevron-forward" size={ms(18)} color={colors.textMuted} />
+      <AppIcon name="chevron" size={ms(22)} color={colors.textMuted} />
     </PressableOpacity>
   );
 }

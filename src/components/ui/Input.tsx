@@ -25,6 +25,8 @@ export type InputProps = Omit<TextInputProps, 'editable' | 'secureTextEntry'> & 
   left?: ReactNode;
   right?: ReactNode;
   size?: Size;
+  /** Fully rounded, like the large buttons of the login and signup screens. */
+  pill?: boolean;
   containerClassName?: string;
 };
 
@@ -42,6 +44,7 @@ export function Input({
   left,
   right,
   size = 'lg',
+  pill = false,
   containerClassName = '',
   onFocus,
   onBlur,
@@ -77,8 +80,8 @@ export function Input({
           {
             height: HEIGHT[size],
             borderWidth: 1.5,
-            borderRadius: 12,
-            paddingHorizontal: 16,
+            borderRadius: pill ? HEIGHT[size] / 2 : 12,
+            paddingHorizontal: pill ? 22 : 16,
             flexDirection: 'row',
             alignItems: 'center',
             backgroundColor: disabled ? field.disabledBackground : field.background,
@@ -106,7 +109,7 @@ export function Input({
             focus.set(withTiming(0, { duration: 160 }));
             onBlur?.(e);
           }}
-          className={`h-full flex-1 font-poppins outline-none text-[14px] ${disabled ? 'text-ink-muted dark:text-night-muted' : 'text-ink dark:text-night-text'}`}
+          className={`h-full flex-1 font-poppins outline-none ${pill ? 'text-[15px]' : 'text-[14px]'} ${disabled ? 'text-ink-muted dark:text-night-muted' : 'text-ink dark:text-night-text'}`}
           {...inputProps}
         />
         {secure ? (

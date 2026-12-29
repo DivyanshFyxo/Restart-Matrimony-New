@@ -1,13 +1,13 @@
 import { router } from 'expo-router';
 
-import { SIDEBAR_MENU_GROUPS } from '@/components/sidebar';
+import { SIDEBAR_MENU_GROUPS, SIDEBAR_SHORTCUTS } from '@/components/sidebar';
 import { SettingsRow, SettingsScreen, SettingsSection } from '@/components/sidebar/screens';
 
 /** Landing screen reached from "Settings" links; mirrors the drawer structure. */
 export default function SettingsHomeScreen() {
   return (
     <SettingsScreen title="Settings" subtitle="Everything in one place">
-      {SIDEBAR_MENU_GROUPS.map((group) => (
+      {[...SIDEBAR_MENU_GROUPS, { id: 'lists', title: 'Your lists', items: SIDEBAR_SHORTCUTS }].map((group) => (
         <SettingsSection key={group.id} title={group.title}>
           {group.items.map((item) => (
             <SettingsRow

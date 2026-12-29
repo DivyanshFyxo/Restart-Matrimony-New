@@ -1,7 +1,7 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image, type ImageSource } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { View, type ListRenderItem, Pressable } from "react-native";
+import { View, type ListRenderItem } from "react-native";
 import Animated, {
   Extrapolation,
   interpolate,
@@ -9,13 +9,13 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withSpring,
   type SharedValue,
 } from "react-native-reanimated";
 
 import { PaginationDots } from "@/components/onboarding/PaginationDots";
 import { AppText } from "@/components/ui/AppText";
-import { Button } from "@/components/ui/Button";
+import { Doodle } from "@/components/ui/Doodle";
+import { PressableOpacity } from "@/components/ui/PressableOpacity";
 import type { Banner } from "@/schemas/home";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { toImageSource } from "@/utils/image";
@@ -81,12 +81,13 @@ const TAG_BY_ACTION: Record<string, string> = {
 
 const FALLBACK_ORDER: ArtKey[] = ["rings", "search", "interest", "horoscope"];
 
-function pickArt(banner: Banner, index: number): ImageSource {
-  if (banner.illustration !== undefined)
-    return toImageSource(banner.illustration);
+function pickArt(banner: Banner, index: number): ImageSource | number {
+  const custom = toImageSource(banner.illustration);
+  if (custom !== undefined) return custom;
   const key =
     ART_BY_ACTION[String(banner.action)] ??
-    FALLBACK_ORDER[index % FALLBACK_ORDER.length];
+    FALLBACK_ORDER[index % FALLBACK_ORDER.length] ??
+    "rings";
   return ART[key];
 }
 
@@ -105,16 +106,116 @@ const DEFAULT_BANNERS: Banner[] = [
     description:
       "Connect with verified members and take the next step with confidence.",
     ctaLabel: "Explore Matches",
-    action: "chat",
+    action: "match",
   },
   {
     id: "default-upgrade",
     title: "Unlock Premium",
-    description: "See who likes you, get more visibility and connect faster.",
+    description: "Unlimited swipes, chats and Matchmaker AI, with no ads.",
     ctaLabel: "Upgrade Now",
     action: "upgrade",
   },
 ];
+
+/** The logo's purple and coral, as in the sidebar. Same in light and dark mode. */
+const BANNER = {
+  background: "#6D2FE0",
+  heart: "#FD595C",
+  tag: "#FFD0C4",
+  title: "#FFFFFF",
+  body: "#EBE1FF",
+  buttonText: "#5A22C4",
+  dot: "rgba(255,255,255,0.4)",
+} as const;
+
+/** Portrait in a white frame, tilted like a photo on a table. */
+function Portrait({
+  name,
+  width,
+  tilt,
+}: {
+  name: "portrait-woman" | "portrait-man";
+  width: number;
+  tilt: number;
+}) {
+  return (
+    <View
+      style={{
+        padding: 5,
+        borderRadius: 18,
+        backgroundColor: "#fff",
+        transform: [{ rotate: `${tilt}deg` }],
+      }}
+    >
+      <View style={{ borderRadius: 13, overflow: "hidden" }}>
+        <Doodle name={name} width={width} />
+      </View>
+    </View>
+  );
+}
+
+/** Drawn scene for the app's own banners; other banners keep their picture. */
+function BannerScene({
+  banner,
+  index,
+  size,
+}: {
+  banner: Banner;
+  index: number;
+  size: number;
+}) {
+  const art = ART_BY_ACTION[String(banner.action)];
+  if (banner.illustration === undefined && art === "verify") {
+    return (
+      <View>
+        <Portrait name="portrait-woman" width={size * 0.66} tilt={5} />
+        <View
+          style={{
+            position: "absolute",
+            left: -size * 0.16,
+            bottom: -size * 0.06,
+          }}
+        >
+          <Doodle name="badge" width={size * 0.4} />
+        </View>
+      </View>
+    );
+  }
+  if (
+    banner.illustration === undefined &&
+    (art === "chat" || art === "rings")
+  ) {
+    return (
+      <View style={{ width: size, height: size }}>
+        <View style={{ position: "absolute", left: 0, top: size * 0.24 }}>
+          <Portrait name="portrait-woman" width={size * 0.44} tilt={-7} />
+        </View>
+        <View style={{ position: "absolute", right: 0, top: size * 0.34 }}>
+          <Portrait name="portrait-man" width={size * 0.44} tilt={7} />
+        </View>
+        <View style={{ position: "absolute", left: size * 0.34, top: 0 }}>
+          <Doodle name="chat" width={size * 0.36} />
+        </View>
+      </View>
+    );
+  }
+  if (banner.illustration === undefined && art === "premium") {
+    return (
+      <View style={{ transform: [{ rotate: "6deg" }] }}>
+        <Doodle name="crown" width={size} />
+      </View>
+    );
+  }
+  return (
+    <Image
+      source={pickArt(banner, index)}
+      style={{ width: size, height: size }}
+      contentFit="contain"
+      transition={200}
+      accessibilityIgnoresInvertColors
+    />
+  );
+}
 
 type SlideProps = {
   item: Banner;
@@ -127,7 +228,7 @@ type SlideProps = {
   onAction: (banner: Banner) => void;
 };
 
-/** One banner. The picture slides a little slower than the card, which gives a soft depth effect. */
+/** One banner. The picture slides a little slower than the page, which gives a soft depth effect. */
 const BannerSlide = memo(function BannerSlide({
   item,
   index,
@@ -138,7 +239,7 @@ const BannerSlide = memo(function BannerSlide({
   reduceMotion,
   onAction,
 }: SlideProps) {
-  const { colors, spacing, radii, ms } = useAppTheme();
+  const { spacing, radii, ms } = useAppTheme();
   const tag = TAG_BY_ACTION[String(item.action)];
 
   const artStyle = useAnimatedStyle(() => {
@@ -152,207 +253,81 @@ const BannerSlide = memo(function BannerSlide({
     return { transform: [{ translateX: shift }] };
   });
 
-  // Subtle scale effect on the active card
-  const contentStyle = useAnimatedStyle(() => {
-    if (reduceMotion) return {};
-    const scale = interpolate(
-      scrollX.get(),
-      [(index - 1) * width, index * width, (index + 1) * width],
-      [0.96, 1, 0.96],
-      Extrapolation.CLAMP,
-    );
-    return { transform: [{ scale }] };
-  });
-
-  const buttonPressScale = useSharedValue(1);
-  const buttonStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: buttonPressScale.get() }],
-  }));
-
   return (
     <View
       style={{
         width,
         height,
-        backgroundColor: colors.accent,
         overflow: "hidden",
-        paddingHorizontal: spacing.lg,
         flexDirection: "row",
         alignItems: "center",
+        paddingHorizontal: spacing.lg,
+        paddingBottom: spacing.lg,
+        backgroundColor: BANNER.background,
       }}
     >
-      {/* Rich gradient overlay for depth */}
-      <LinearGradient
-        pointerEvents="none"
-        colors={[
-          "rgba(255,255,255,0.16)",
-          "rgba(255,255,255,0.02)",
-          "rgba(0,0,0,0.22)",
-        ]}
-        locations={[0, 0.5, 1]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
-      />
-
-      {/* Decorative circles */}
+      {/* Coral heart behind the picture, running off the edge */}
       <View
         pointerEvents="none"
         style={{
           position: "absolute",
-          top: -ms(70),
-          left: -ms(50),
-          width: ms(180),
-          height: ms(180),
-          borderRadius: ms(90),
-          backgroundColor: "rgba(255,255,255,0.08)",
+          right: -height * 0.2,
+          top: height * 0.03,
         }}
-      />
-      <View
-        pointerEvents="none"
-        style={{
-          position: "absolute",
-          bottom: -ms(90),
-          right: ms(60),
-          width: ms(200),
-          height: ms(200),
-          borderRadius: ms(100),
-          backgroundColor: "rgba(255,255,255,0.06)",
-        }}
-      />
-      <View
-        pointerEvents="none"
-        style={{
-          position: "absolute",
-          top: ms(40),
-          right: ms(20),
-          width: ms(60),
-          height: ms(60),
-          borderRadius: ms(30),
-          backgroundColor: "rgba(255,255,255,0.05)",
-        }}
-      />
-
-      <Animated.View
-        style={[
-          { flex: 1, paddingRight: spacing.sm, gap: spacing.xs },
-          contentStyle,
-        ]}
       >
-        {tag ? (
-          <View
-            style={{
-              alignSelf: "flex-start",
-              backgroundColor: "rgba(255,255,255,0.20)",
-              borderRadius: radii.pill,
-              paddingHorizontal: spacing.sm,
-              paddingVertical: ms(4),
-              borderWidth: 1,
-              borderColor: "rgba(255,255,255,0.15)",
-            }}
-          >
-            <AppText
-              variant="caption"
-              color="textInverse"
-              style={{
-                fontSize: ms(10),
-                lineHeight: ms(14),
-                letterSpacing: 0.5,
-                textTransform: "uppercase",
-              }}
-            >
-              {tag}
-            </AppText>
-          </View>
-        ) : null}
+        <Ionicons
+          name="heart"
+          size={height * 0.88}
+          color={BANNER.heart}
+        />
+      </View>
 
-        <AppText
-          variant="h2"
-          color="textInverse"
-          numberOfLines={2}
-          style={{ letterSpacing: -0.3 }}
-        >
+      <View style={{ flex: 1, paddingRight: spacing.md, gap: spacing.xs }}>
+        {tag ? (
+          <AppText
+            variant="label"
+            style={{ color: BANNER.tag }}
+          >
+            {tag}
+          </AppText>
+        ) : null}
+        <AppText variant="h2" numberOfLines={3} style={{ color: BANNER.title }}>
           {item.title}
         </AppText>
         <AppText
           variant="caption"
-          color="textInverse"
           numberOfLines={3}
-          style={{ opacity: 0.88, lineHeight: ms(18) }}
+          style={{ color: BANNER.body }}
         >
           {item.description}
         </AppText>
+        <PressableOpacity
+          onPress={() => onAction(item)}
+          accessibilityRole="button"
+          accessibilityLabel={`${item.ctaLabel}: ${item.title}`}
+          style={{
+            alignSelf: "flex-start",
+            marginTop: spacing.sm,
+            minHeight: ms(38),
+            justifyContent: "center",
+            paddingHorizontal: spacing.lg,
+            borderRadius: radii.pill,
+            backgroundColor: "#FFFFFF",
+          }}
+        >
+          <AppText variant="label" style={{ color: BANNER.buttonText }}>
+            {item.ctaLabel}
+          </AppText>
+        </PressableOpacity>
+      </View>
 
-        <Animated.View style={[{ marginTop: spacing.sm }, buttonStyle]}>
-          <Pressable
-            onPressIn={() => {
-              buttonPressScale.set(withSpring(0.95, { damping: 15 }));
-            }}
-            onPressOut={() => {
-              buttonPressScale.set(withSpring(1, { damping: 15 }));
-            }}
-            onPress={() => onAction(item)}
-            accessibilityRole="button"
-            accessibilityLabel={`${item.ctaLabel}: ${item.title}`}
-          >
-            <Button
-              title={item.ctaLabel}
-              variant="inverse"
-              size="xs"
-              shape="pill"
-              fullWidth={false}
-              textClassName="font-poppins-medium"
-              onPress={() => onAction(item)}
-            />
-          </Pressable>
-        </Animated.View>
-      </Animated.View>
-
-      {/* Picture sits on a cream circle so the warm colors stand out on purple */}
       <Animated.View
         style={[
-          {
-            width: artSize,
-            height: artSize,
-            alignItems: "center",
-            justifyContent: "center",
-          },
+          { width: artSize, alignItems: "center", justifyContent: "center" },
           artStyle,
         ]}
       >
-        {/* Soft glow behind the circle */}
-        <View
-          pointerEvents="none"
-          style={{
-            position: "absolute",
-            width: artSize * 1.05,
-            height: artSize * 1.05,
-            borderRadius: artSize * 0.525,
-            backgroundColor: "rgba(253,246,237,0.12)",
-          }}
-        />
-        <View
-          style={{
-            position: "absolute",
-            width: artSize * 0.9,
-            height: artSize * 0.9,
-            borderRadius: artSize * 0.45,
-            backgroundColor: "#FDF6ED",
-            opacity: 0.96,
-            shadowColor: "#000",
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.15,
-            shadowRadius: 12,
-            elevation: 6,
-          }}
-        />
-        <Image
-          source={pickArt(item, index)}
-          style={{ width: artSize, height: artSize }}
-          contentFit="contain"
-          transition={200}
-          accessibilityIgnoresInvertColors
-        />
+        <BannerScene banner={item} index={index} size={artSize} />
       </Animated.View>
     </View>
   );
@@ -363,18 +338,18 @@ type PromoCarouselProps = {
   onAction: (banner: Banner) => void;
 };
 
-/** Full-bleed promo banners: swipeable, auto-advancing, with matching artwork and animated dots. */
+/** Full-width promo banners: swipeable, auto-advancing, with matching artwork and animated dots. */
 export function PromoCarousel({ banners, onAction }: PromoCarouselProps) {
   const items = banners.length > 0 ? banners : DEFAULT_BANNERS;
-  const { width, colors, scale, ms } = useAppTheme();
+  const { width, scale, spacing } = useAppTheme();
   const reduceMotion = useReducedMotion();
   const listRef = useRef<Animated.FlatList<Banner>>(null);
   const scrollX = useSharedValue(0);
   const [index, setIndex] = useState(0);
   const [interacting, setInteracting] = useState(false);
 
-  const height = scale(204);
-  const artSize = scale(158);
+  const height = scale(252);
+  const artSize = scale(142);
 
   const onScroll = useAnimatedScrollHandler((e) => {
     scrollX.set(e.contentOffset.x);
@@ -440,13 +415,16 @@ export function PromoCarousel({ banners, onAction }: PromoCarouselProps) {
           text: `Banner ${index + 1} of ${items.length}`,
         }}
       />
-      <View style={{ paddingVertical: ms(10) }}>
+      <View
+        pointerEvents="none"
+        style={{ position: "absolute", left: 0, right: 0, bottom: spacing.md }}
+      >
         <PaginationDots
           count={items.length}
           pageWidth={width}
           scrollX={scrollX}
-          activeColor={colors.dotActive}
-          inactiveColor={colors.dotInactive}
+          activeColor={BANNER.title}
+          inactiveColor={BANNER.dot}
         />
       </View>
     </View>

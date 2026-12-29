@@ -1,6 +1,6 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { View } from 'react-native';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
 import { useAppTheme } from '@/theme/useAppTheme';
 import { selectionHaptic } from '@/utils/haptic';
@@ -32,7 +32,7 @@ export function SidebarMenuItem({ item, active, onPress }: Props) {
         flexDirection: 'row',
         alignItems: 'center',
         gap: spacing.md,
-        minHeight: ms(52),
+        minHeight: ms(60),
         paddingHorizontal: spacing.md,
         paddingVertical: spacing.sm,
         borderRadius: radii.md,
@@ -43,18 +43,19 @@ export function SidebarMenuItem({ item, active, onPress }: Props) {
       {/* Icon tile */}
       <View
         style={{
-          width: ms(36),
-          height: ms(36),
+          width: ms(42),
+          height: ms(42),
           borderRadius: radii.md,
           alignItems: 'center',
           justifyContent: 'center',
           backgroundColor: active ? colors.primary : colors.primarySoft,
         }}
       >
-        <Ionicons
-          name={item.icon}
-          size={ms(18)}
-          color={active ? '#FFFFFF' : colors.primary}
+        <AppIcon
+          name={item.art}
+          size={ms(24)}
+          color={active ? '#FFFFFF' : undefined}
+          accent={active ? '#FFFFFF' : undefined}
         />
       </View>
 
@@ -66,6 +67,11 @@ export function SidebarMenuItem({ item, active, onPress }: Props) {
         >
           {item.label}
         </AppText>
+        {item.description ? (
+          <AppText variant="caption" color="textMuted" numberOfLines={1}>
+            {item.description}
+          </AppText>
+        ) : null}
       </View>
 
       {/* Badge */}
@@ -88,11 +94,7 @@ export function SidebarMenuItem({ item, active, onPress }: Props) {
         </View>
       ) : null}
 
-      <Ionicons
-        name="chevron-forward"
-        size={ms(16)}
-        color={active ? colors.primary : colors.textMuted}
-      />
+      <AppIcon name="chevron" size={ms(18)} color={active ? colors.primary : colors.textMuted} />
     </SidebarPressable>
   );
 }

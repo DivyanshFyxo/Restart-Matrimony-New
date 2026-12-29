@@ -1,22 +1,19 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
+import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
-import type { IconName } from '@/components/ui/IconButton';
 import { useAppTheme } from '@/theme/useAppTheme';
 
 type ProfileSectionProps = {
   title: string;
-  icon: IconName;
-  /** Accent colour used for the icon tile. */
-  tone: string;
+  icon: AppIconName;
   action?: ReactNode;
   children: ReactNode;
 };
 
-/** Card shell shared by every profile section: tinted icon, title, optional action. */
-export function ProfileSection({ title, icon, tone, action, children }: ProfileSectionProps) {
+/** Card shell shared by every profile section: icon, title, optional action. */
+export function ProfileSection({ title, icon, action, children }: ProfileSectionProps) {
   const { colors, spacing, radii, ms, shadows } = useAppTheme();
 
   return (
@@ -41,22 +38,11 @@ export function ProfileSection({ title, icon, tone, action, children }: ProfileS
           gap: spacing.sm,
         }}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: ms(8), flex: 1 }}>
-          <View
-            style={{
-              width: ms(30),
-              height: ms(30),
-              borderRadius: ms(10),
-              backgroundColor: tone + '18',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Ionicons name={icon} size={ms(15)} color={tone} />
-          </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: ms(10), flex: 1 }}>
+          <AppIcon name={icon} size={ms(26)} />
           <AppText
             accessibilityRole="header"
-            style={{ fontFamily: 'Poppins_600SemiBold', fontSize: ms(14.5), color: colors.text }}
+            style={{ fontFamily: 'Poppins_600SemiBold', fontSize: ms(16), color: colors.text }}
           >
             {title}
           </AppText>

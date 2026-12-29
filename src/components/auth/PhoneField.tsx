@@ -1,43 +1,44 @@
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
-import { useEffect, useState, type Ref } from 'react';
+import { useEffect, type Ref } from 'react';
 import {
-  Platform,
-  Pressable,
   Text,
   TextInput,
   View,
   type TextInputInstance,
   type TextInputProps,
 } from 'react-native';
-import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withTiming, ZoomIn } from 'react-native-reanimated';
 
-import { COUNTRIES, DEFAULT_COUNTRY, normalizeNationalNumber, type CountryIso } from '@/constants/countries';
+import { COUNTRIES, DEFAULT_COUNTRY, normalizeNationalNumber } from '@/constants/countries';
 import { useThemeColors } from '@/hooks/useThemeColors';
 
+import { FieldMessage } from '@/components/ui/FieldMessage';
 import { useFieldColors } from '@/components/ui/fieldColors';
-import { CountryPicker } from './CountryPicker';
+import IndiaFlag from '@assets/icons/india.svg';
+
+const HEIGHT = 56;
+/** Only Indian numbers for now, so there is no country to choose. */
+const COUNTRY = COUNTRIES[DEFAULT_COUNTRY];
 
 type PhoneFieldProps = {
-  countryIso?: CountryIso;
-  onCountryChange?: (iso: CountryIso) => void;
   value: string;
   onChangeText: (digits: string) => void;
   onBlur?: () => void;
   error?: string;
   label?: string;
+  helperText?: string;
   inputRef?: Ref<TextInputInstance>;
   returnKeyType?: TextInputProps['returnKeyType'];
   onSubmitEditing?: () => void;
 };
 
+/** Mobile number in a pill as tall and round as AuthButton, with a fixed Indian flag. */
 export function PhoneField({
-  countryIso,
-  onCountryChange,
   value,
   onChangeText,
   onBlur,
   label,
+  helperText,
   error,
   inputRef,
   returnKeyType = 'done',
@@ -45,10 +46,8 @@ export function PhoneField({
 }: PhoneFieldProps) {
   const colors = useThemeColors();
   const field = useFieldColors();
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const country = COUNTRIES[countryIso ?? DEFAULT_COUNTRY];
   const isInvalid = Boolean(error);
+  const isComplete = COUNTRY.pattern.test(value);
 
   const focus = useSharedValue(0);
   const errorProgress = useSharedValue(isInvalid ? 1 : 0);
@@ -77,50 +76,37 @@ export function PhoneField({
       <Animated.View
         style={[
           {
-            minHeight: 56,
+            height: HEIGHT,
             borderWidth: 1.5,
-            borderRadius: 14,
+            borderRadius: HEIGHT / 2,
+            paddingLeft: 14,
             flexDirection: 'row',
             alignItems: 'center',
             backgroundColor: field.background,
             shadowColor: field.focus,
             shadowOffset: { width: 0, height: 4 },
             shadowRadius: 10,
-            overflow: 'hidden',
           },
           frameStyle,
         ]}
       >
-        <Pressable
-          onPress={() => setPickerOpen(true)}
-          accessibilityRole="button"
-          accessibilityLabel={`Country ${country.name}, ${country.dialCode}. Change country`}
-          className="h-[56px] flex-row items-center gap-2 px-2 active:opacity-70"
-          style={{ borderRightWidth: 1, borderRightColor: focused ? colors.primarySoft : colors.cardBorder }}
-        >
-          <Text className="text-[16px]">{country.flag}</Text>
-          <Text className="font-poppins-medium text-[14px] text-ink dark:text-night-text">
-            {country.dialCode}
-          </Text>
-          <Ionicons name="chevron-down" size={12} color={colors.textMuted} />
-        </Pressable>
+        <View accessible accessibilityRole="image" accessibilityLabel="India">
+          <IndiaFlag width={28} height={28} />
+        </View>
 
         <View className="flex-1 px-3">
           <TextInput
             ref={inputRef}
             value={value}
-            onChangeText={(text) => onChangeText(normalizeNationalNumber(countryIso ?? DEFAULT_COUNTRY, text))}
-            maxLength={value.length === 0 ? undefined : country.maxLength}
+            onChangeText={(text) => onChangeText(normalizeNationalNumber(COUNTRY.iso, text))}
             onBlur={() => {
-              setFocused(false);
               focus.set(withTiming(0, { duration: 160 }));
               onBlur?.();
             }}
             onFocus={() => {
-              setFocused(true);
               focus.set(withTiming(1, { duration: 160 }));
             }}
-            placeholder="Enter phone number"
+            placeholder="10-digit mobile number"
             placeholderTextColor={colors.textMuted}
             keyboardType="phone-pad"
             textContentType="telephoneNumber"
@@ -132,24 +118,14 @@ export function PhoneField({
             style={{ paddingVertical: 0 }}
           />
         </View>
+        {isComplete ? (
+          <Animated.View entering={ZoomIn.duration(180)} style={{ paddingRight: 18 }}>
+            <Ionicons name="checkmark-circle" size={20} color={colors.success} />
+          </Animated.View>
+        ) : null}
       </Animated.View>
 
-      {/* <FieldMessage
-        error={error}
-        helperText={!error ? `We'll send a one-time code to ${country.dialCode} ${value || 'your number'}.` : undefined}
-      /> */}
-
-      <CountryPicker
-        visible={pickerOpen}
-        selected={countryIso ?? DEFAULT_COUNTRY}
-        onClose={() => setPickerOpen(false)}
-        onSelect={(iso) => {
-          if (Platform.OS !== 'web') void Haptics.selectionAsync();
-          onCountryChange?.(iso);
-          onChangeText(normalizeNationalNumber(iso, value));
-          setPickerOpen(false);
-        }}
-      />
+      <FieldMessage error={error} helperText={helperText} />
     </View>
   );
 }

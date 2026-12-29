@@ -9,7 +9,7 @@ import {
   MessagesSectionHeader,
   MessagesTabs,
 } from "@/components/messages";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { EmptyScene } from "@/components/ui/EmptyScene";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useChatUnreadCount, useConversations, useSearchChatProfiles } from "@/api/chat/hooks/useChat";
 import { useConversationPresence } from "@/api/chat/hooks/usePresence";
@@ -27,7 +27,7 @@ import { useAuthStore } from "@/store/authStore";
 type ConversationSection = { title: string; data: MessageItem[] };
 
 export default function MessagesScreen() {
-  const { colors, spacing, isTablet } = useAppTheme();
+  const { colors, spacing, isTablet, ms } = useAppTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<MessageTabType>("all");
@@ -293,32 +293,37 @@ export default function MessagesScreen() {
   );
 
   const emptyState = isSearching ? (
-    <EmptyState
-      icon="search-outline"
-      title="No matches found"
-      message={`Nothing matches “${query.trim()}”. Try another name or message.`}
-      actionLabel="Clear search"
-      onAction={() => setQuery("")}
+    <EmptyScene
+      bottomInset={ms(64)}
+      art="search"
+      title="Nothing found"
+      message={`No chat or person matches “${query.trim()}”. Check the spelling or try a shorter name.`}
+      action={{ label: "Clear search", onPress: () => setQuery("") }}
     />
   ) : activeTab === "unread" ? (
-    <EmptyState
-      icon="mail-unread-outline"
-      title="All caught up"
-      message="You don't have any unread messages right now."
+    <EmptyScene
+      bottomInset={ms(64)}
+      art="mailbox"
+      title="You've read them all"
+      message="No new messages are waiting for you."
     />
   ) : activeTab === "calls" ? (
-    <EmptyState
-      icon="call-outline"
+    <EmptyScene
+      bottomInset={ms(64)}
+      art="phone"
       title="No calls yet"
-      message="Calls with your matches will appear here."
+      message="When you and a match are ready to talk, your calls will be listed here."
     />
   ) : (
-    <EmptyState
-      icon="chatbubbles-outline"
-      title="No conversations yet"
-      message="When you connect with someone, your chats will show up here. Start by exploring matches."
-      actionLabel="Find matches"
-      onAction={() => router.push("/matches")}
+    <EmptyScene
+      bottomInset={ms(64)}
+      art="messages"
+      title="Say the first hello"
+      message="Once someone accepts your interest, you can start talking here."
+      action={{
+        label: "Find someone to talk to",
+        onPress: () => router.push("/matches"),
+      }}
     />
   );
 
@@ -371,23 +376,17 @@ export default function MessagesScreen() {
           }}
           ListEmptyComponent={
             conversationsQuery.isError ? (
-              <View
-                style={{
-                  flex: 1,
-                  minHeight: 420,
-                  justifyContent: "center",
-                  alignItems: "center",
-                  paddingHorizontal: spacing.lg,
+              <EmptyScene
+                bottomInset={ms(64)}
+                art="offline"
+                title="We lost the connection"
+                message="Your chats could not be loaded. Check your internet and try again."
+                action={{
+                  label: "Try again",
+                  onPress: () => void conversationsQuery.refetch(),
+                  loading: conversationsQuery.isFetching,
                 }}
-              >
-                <EmptyState
-                  icon="cloud-offline-outline"
-                  title="Could not load conversations"
-                  message="Check your connection and try again."
-                  actionLabel="Try again"
-                  onAction={() => void conversationsQuery.refetch()}
-                />
-              </View>
+              />
             ) : conversationsQuery.isPending ? (
               <View
                 style={{
@@ -427,17 +426,7 @@ export default function MessagesScreen() {
                 ))}
               </View>
             ) : (
-              <View
-                style={{
-                  flex: 1,
-                  minHeight: 420,
-                  justifyContent: "center",
-                  alignItems: "center",
-                  paddingHorizontal: spacing.lg,
-                }}
-              >
-                {emptyState}
-              </View>
+              emptyState
             )
           }
         />

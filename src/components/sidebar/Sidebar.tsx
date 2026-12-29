@@ -1,5 +1,3 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import Constants from "expo-constants";
 import { router, usePathname, type Href } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -13,18 +11,25 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
+import { useMyProfile } from "@/api/profile/hooks/useProfile";
+import { AppIcon } from "@/components/ui/AppIcon";
 import { AppText } from "@/components/ui/AppText";
+import { Doodle } from "@/components/ui/Doodle";
 import { useAuthStore } from "@/store/authStore";
 import { useSideNavStore } from "@/store/sideNavStore";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { selectionHaptic } from "@/utils/haptic";
-import { comingSoon } from "@/utils/notify";
 
 import { SidebarMenuItem } from "./SidebarMenuItem";
 import { SidebarPressable } from "./SidebarPressable";
 import { SidebarAppearance } from "./SidebarAppearance";
 import { SidebarProfileCard } from "./SidebarProfileCard";
-import { SIDEBAR_MENU_GROUPS, type SidebarMenuId } from "./menu";
+import {
+  SIDEBAR_MENU_GROUPS,
+  SIDEBAR_SHORTCUTS,
+  type SidebarMenuId,
+  type SidebarMenuItemConfig,
+} from "./menu";
 
 const DRAWER_WIDTH_RATIO = 1;
 const OPEN_MS = 260;
@@ -39,6 +44,17 @@ const SECTION_PATHS: Partial<Record<SidebarMenuId, string[]>> = {
   kyc: ["/settings/kyc"],
   help: ["/settings/help", "/settings/helpAndSupport"],
   rate: ["/settings/rate"],
+};
+
+/** What the KYC row says, from the real status of the profile. */
+const KYC_BADGE: Record<
+  string,
+  Pick<SidebarMenuItemConfig, "badge" | "badgeTone">
+> = {
+  pending: { badge: "To do", badgeTone: "danger" },
+  in_review: { badge: "In review", badgeTone: "primary" },
+  rejected: { badge: "Try again", badgeTone: "danger" },
+  verified: { badge: "Verified", badgeTone: "primary" },
 };
 
 /** Slide-in drawer rendered once in the root layout and opened from any header. */
@@ -56,6 +72,11 @@ export function Sidebar() {
   const returnPath = useSideNavStore((state) => state.returnPath);
   const setActiveMenu = useSideNavStore((state) => state.setActiveMenu);
   const logout = useAuthStore((state) => state.logout);
+
+  const { data: profile } = useMyProfile({ enabled: open });
+  const kycBadge = profile?.kycStatus
+    ? KYC_BADGE[profile.kycStatus]
+    : undefined;
 
   const pathname = usePathname();
 
@@ -215,88 +236,91 @@ export function Sidebar() {
             onPress={() => navigate("/profile")}
           />
 
+          {/* Lists as tiles, overlapping the colored header */}
+          <View
+            style={{
+              flexDirection: "row",
+              marginTop: -ms(34),
+              marginHorizontal: spacing.lg,
+              paddingVertical: spacing.sm,
+              borderRadius: radii.xl,
+              borderWidth: 1,
+              borderColor: colors.cardBorder,
+              backgroundColor: colors.card,
+            }}
+          >
+            {SIDEBAR_SHORTCUTS.map((item) => (
+              <View key={item.id} style={{ flex: 1 }}>
+                <SidebarPressable
+                  accessibilityRole="button"
+                  accessibilityLabel={item.label}
+                  accessibilityHint={item.description}
+                  onPress={() => navigate(item.href, item.id)}
+                  style={{
+                    alignItems: "center",
+                    gap: spacing.xs,
+                    paddingVertical: spacing.sm,
+                  }}
+                  pressedStyle={{ opacity: 0.6 }}
+                >
+                  <AppIcon name={item.art} size={ms(30)} />
+                  <AppText variant="label" numberOfLines={1}>
+                    {item.label}
+                  </AppText>
+                </SidebarPressable>
+              </View>
+            ))}
+          </View>
+
           <ScrollView
             style={{ flex: 1 }}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{
-              paddingTop: spacing.md,
               paddingBottom: spacing.lg,
             }}
           >
-            {/* Premium banner */}
-            <SidebarPressable
-              accessibilityRole="button"
-              accessibilityLabel="Upgrade your plan"
-              onPress={() => {
-                selectionHaptic();
-                comingSoon("Upgrade your plan");
-              }}
-              style={{
-                marginHorizontal: spacing.lg,
-                borderRadius: radii.lg,
-                overflow: "hidden",
-              }}
-              pressedStyle={{ opacity: 0.9 }}
-            >
-              <View
+            {/* Premium */}
+            {profile?.plan !== "premium" ? (
+              <SidebarPressable
+                accessibilityRole="button"
+                accessibilityLabel="Go premium"
+                onPress={() => navigate("/settings/premium")}
                 style={{
-                  backgroundColor: colors.primary,
                   flexDirection: "row",
                   alignItems: "center",
                   gap: spacing.md,
-                  padding: spacing.md,
+                  marginTop: spacing.md,
+                  marginHorizontal: spacing.lg,
+                  padding: spacing.lg,
+                  borderRadius: radii.xl,
+                  backgroundColor: colors.primarySoft,
                 }}
+                pressedStyle={{ opacity: 0.8 }}
               >
-                <View
-                  style={{
-                    width: ms(44),
-                    height: ms(44),
-                    borderRadius: ms(22),
-                    backgroundColor: "#FFFFFF",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <MaterialCommunityIcons
-                    name="crown"
-                    size={ms(24)}
-                    color="#F5A524"
-                  />
-                </View>
-
-                <View style={{ flex: 1, gap: 2 }}>
-                  <AppText variant="bodyMedium" style={{ color: "#FFFFFF" }}>
-                    Upgrade your plan
-                  </AppText>
+                <Doodle name="crown" width={ms(54)} />
+                <View style={{ flex: 1 }}>
+                  <AppText variant="h3">Go premium</AppText>
                   <AppText
                     variant="caption"
-                    style={{ color: "rgba(255,255,255,0.9)" }}
+                    color="textMuted"
                     numberOfLines={2}
                   >
-                    See who likes you and get more matches.
+                    Unlimited swipes and chats, with no ads.
                   </AppText>
                 </View>
-
-                <Ionicons
-                  name="chevron-forward"
-                  size={ms(18)}
-                  color="#FFFFFF"
-                />
-              </View>
-            </SidebarPressable>
+                <AppIcon name="chevron" size={ms(20)} />
+              </SidebarPressable>
+            ) : null}
 
             {/* Menu groups */}
             {SIDEBAR_MENU_GROUPS.map((group) => (
               <View key={group.id} style={{ marginTop: spacing.lg }}>
                 <AppText
-                  variant="caption"
-                  color="textMuted"
+                  variant="h3"
                   accessibilityRole="header"
                   style={{
                     paddingHorizontal: spacing.lg + spacing.xs,
-                    paddingBottom: spacing.xs,
-                    textTransform: "uppercase",
-                    letterSpacing: 0.8,
+                    paddingBottom: spacing.sm,
                   }}
                 >
                   {group.title}
@@ -316,7 +340,9 @@ export function Sidebar() {
                   {group.items.map((item) => (
                     <SidebarMenuItem
                       key={item.id}
-                      item={item}
+                      item={
+                        item.id === "kyc" ? { ...item, ...kycBadge } : item
+                      }
                       active={activeMenuId === item.id}
                       onPress={() => navigate(item.href, item.id)}
                     />
@@ -328,14 +354,11 @@ export function Sidebar() {
             {/* Appearance */}
             <View style={{ marginTop: spacing.lg }}>
               <AppText
-                variant="caption"
-                color="textMuted"
+                variant="h3"
                 accessibilityRole="header"
                 style={{
                   paddingHorizontal: spacing.lg + spacing.xs,
-                  paddingBottom: spacing.xs,
-                  textTransform: "uppercase",
-                  letterSpacing: 0.8,
+                  paddingBottom: spacing.sm,
                 }}
               >
                 Appearance
@@ -372,12 +395,8 @@ export function Sidebar() {
               }}
               pressedStyle={{ opacity: 0.7 }}
             >
-              <Ionicons
-                name="log-out-outline"
-                size={ms(20)}
-                color={colors.primary}
-              />
-              <AppText variant="bodyMedium" color="primary">
+              <AppIcon name="logout" size={ms(22)} />
+              <AppText variant="bodyMedium">
                 Log out
               </AppText>
             </SidebarPressable>

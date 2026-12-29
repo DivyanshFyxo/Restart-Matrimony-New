@@ -1,19 +1,19 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useState } from "react";
+import { Pressable, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
   interpolateColor,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
-} from 'react-native-reanimated';
+} from "react-native-reanimated";
 
-import { Logo } from '@/components/brand/Logo';
-import { AppText } from '@/components/ui/AppText';
-import { IconButton } from '@/components/ui/IconButton';
-import { fonts } from '@/theme/tokens';
-import { useAppTheme } from '@/theme/useAppTheme';
+import { Logo } from "@/components/brand/Logo";
+import { AppIcon } from "@/components/ui/AppIcon";
+import { AppText } from "@/components/ui/AppText";
+import { IconButton } from "@/components/ui/IconButton";
+import { fonts } from "@/theme/tokens";
+import { useAppTheme } from "@/theme/useAppTheme";
 
 type NotificationHeaderProps = {
   query?: string;
@@ -23,7 +23,7 @@ type NotificationHeaderProps = {
 };
 
 export function NotificationHeader({
-  query = '',
+  query = "",
   onQueryChange,
   unreadCount = 0,
   onMarkAllRead,
@@ -48,51 +48,59 @@ export function NotificationHeader({
   };
 
   return (
-    <View style={{ backgroundColor: colors.background, paddingTop: insets.top }}>
+    <View
+      style={{ backgroundColor: colors.background, paddingTop: insets.top }}
+    >
       {/* Title + mark-all-read */}
       <View
         style={{
           height: ms(60),
-          flexDirection: 'row',
-          alignItems: 'center',
+          flexDirection: "row",
+          alignItems: "center",
           paddingHorizontal: spacing.lg,
         }}
       >
         <Logo size={ms(34)} />
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <AppText variant="h2" style={{ fontFamily: 'Poppins_700Bold' }}>
+        <View
+          style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
+        >
+          <AppText variant="h2" style={{ fontFamily: "Poppins_700Bold" }}>
             Notifications
           </AppText>
           {unreadCount > 0 && (
             <AppText
               variant="caption"
               color="primary"
-              style={{ fontSize: ms(10), marginTop: ms(1), fontWeight: '500' }}
+              style={{ fontSize: ms(10), marginTop: ms(1), fontWeight: "500" }}
             >
-              {unreadCount} new {unreadCount === 1 ? 'alert' : 'alerts'}
+              {unreadCount} new {unreadCount === 1 ? "alert" : "alerts"}
             </AppText>
           )}
         </View>
         <IconButton
-          icon="checkmark-done-outline"
-          iconColor={colors.primary}
           accessibilityLabel="Mark all notifications as read"
           disabled={unreadCount === 0}
           onPress={() => onMarkAllRead?.()}
-        />
+        >
+          <View style={{ opacity: unreadCount === 0 ? 0.4 : 1 }}>
+            <AppIcon name="checks" size={ms(24)} color={colors.primary} />
+          </View>
+        </IconButton>
       </View>
 
       {/* Live search */}
-      <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }}>
+      <View
+        style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }}
+      >
         <Animated.View
           style={[
             {
               height: ms(44),
-              flexDirection: 'row',
-              alignItems: 'center',
+              flexDirection: "row",
+              alignItems: "center",
               gap: spacing.sm,
               backgroundColor: colors.card,
-              borderRadius: radii.lg,
+              borderRadius: radii.pill,
               borderWidth: 1,
               paddingHorizontal: spacing.md,
               shadowColor: colors.primary,
@@ -102,9 +110,9 @@ export function NotificationHeader({
             frameStyle,
           ]}
         >
-          <Ionicons
-            name="search-outline"
-            size={ms(18)}
+          <AppIcon
+            name="search"
+            size={ms(20)}
             color={focused ? colors.primary : colors.textMuted}
           />
           <TextInput
@@ -130,10 +138,10 @@ export function NotificationHeader({
               hitSlop={8}
               accessibilityRole="button"
               accessibilityLabel="Clear search"
-              onPress={() => onQueryChange?.('')}
+              onPress={() => onQueryChange?.("")}
               style={{ opacity: 0.8 }}
             >
-              <Ionicons name="close-circle" size={ms(18)} color={colors.textMuted} />
+              <AppIcon name="close" size={ms(20)} color={colors.textMuted} />
             </Pressable>
           )}
         </Animated.View>

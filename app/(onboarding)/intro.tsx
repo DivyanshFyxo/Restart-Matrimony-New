@@ -1,8 +1,7 @@
-import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, Platform, Pressable, StyleSheet, Text, useColorScheme, useWindowDimensions, View } from 'react-native';
+import { BackHandler, Pressable, StyleSheet, Text, useColorScheme, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Extrapolation,
   FadeInDown,
@@ -51,7 +50,6 @@ export default function OnboardingScreen() {
 
   const handlePageChange = useCallback((next: number) => {
     setIndex(next);
-    if (Platform.OS !== 'web') void Haptics.selectionAsync();
   }, []);
 
   useAnimatedReaction(
@@ -73,7 +71,6 @@ export default function OnboardingScreen() {
   const finish = useCallback(() => {
     if (finishing.current) return;
     finishing.current = true;
-    if (Platform.OS !== 'web') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     // The root guard swaps (onboarding) for (auth) as soon as the flag flips.
     void completeOnboarding();
   }, [completeOnboarding]);

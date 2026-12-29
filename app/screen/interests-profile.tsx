@@ -1,382 +1,382 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { FlatList, LayoutChangeEvent, Pressable, RefreshControl, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withTiming,
-} from "react-native-reanimated";
-
 import { router } from "expo-router";
+import { useCallback, useState } from "react";
+import { FlatList, Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { FavoriteCard, FAVORITE_CARD_RATIO } from "@/components/profile/FavoriteCard";
+import type {
+  InterestItem,
+  InterestStatus,
+  ProfileSummary,
+} from "@/api/profile/api/profile.type";
+import {
+  useReceivedInterests,
+  useRespondToInterest,
+  useSentInterests,
+} from "@/api/profile/hooks/useProfile";
+import {
+  PeopleHeader,
+  PeopleMessage,
+  PersonRow,
+  PersonRowsSkeleton,
+} from "@/components/people";
 import { AppText } from "@/components/ui/AppText";
-import { IconButton } from "@/components/ui/IconButton";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { Button } from "@/components/ui/Button";
 import { useAppTheme } from "@/theme/useAppTheme";
-import { selectionHaptic } from "@/utils/haptic";
-import { navigateBack } from "@/utils/navigation";
+import { selectionHaptic, successNotificationHaptic } from "@/utils/haptic";
+import { openDiscover } from "@/utils/navigation";
+import { notify } from "@/utils/notify";
 
-import type { InterestItem, InterestStatus, ProfileSummary } from "@/api/profile/api/profile.type";
-import { useSentInterests, useReceivedInterests } from "@/api/profile/hooks/useProfile";
-
-const NUM_COLUMNS = 2;
-
-type MainTab = "sent" | "received";
+type Tab = "received" | "sent";
 type StatusFilter = "all" | InterestStatus;
 
-const MAIN_TABS: { key: MainTab; label: string }[] = [
+const TABS: { key: Tab; label: string }[] = [
   { key: "sent", label: "Sent" },
   { key: "received", label: "Received" },
 ];
 
-const STATUS_FILTERS: { key: StatusFilter; label: string }[] = [
+const FILTERS: { key: StatusFilter; label: string }[] = [
   { key: "all", label: "All" },
-  { key: "pending", label: "Pending" },
+  { key: "pending", label: "Waiting" },
   { key: "accepted", label: "Accepted" },
-  { key: "rejected", label: "Rejected" },
+  { key: "rejected", label: "Declined" },
   { key: "withdrawn", label: "Withdrawn" },
 ];
 
+const EMPTY: Record<Tab, { title: string; message: string }> = {
+  sent: {
+    title: "You haven't sent an interest",
+    message:
+      "Send one from a profile you like. Their answer will show up here.",
+  },
+  received: {
+    title: "No interests yet",
+    message:
+      "When someone would like to know you better, you can answer them here.",
+  },
+};
+
+const MONTHS = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+/** "Today", "Yesterday" or "12 Dec". Empty when the API sends no date. */
+function dayLabel(iso?: string): string {
+  const date = iso ? new Date(iso) : null;
+  if (!date || Number.isNaN(date.getTime())) return "";
+  const midnight = (d: Date) =>
+    new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((midnight(new Date()) - midnight(date)) / 86_400_000);
+  if (days === 0) return "Today";
+  if (days === 1) return "Yesterday";
+  return `${date.getDate()} ${MONTHS[date.getMonth()]}`;
+}
+
+/** Letters you sent and received, with the answer or the buttons to give one. */
 export default function InterestsProfileScreen() {
-  const { colors, spacing, width } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
   const insets = useSafeAreaInsets();
+  const [tab, setTab] = useState<Tab>("sent");
+  const [filter, setFilter] = useState<StatusFilter>("all");
 
-  const [mainTab, setMainTab] = useState<MainTab>("sent");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-
-  const gap = spacing.md;
-  const cardWidth = (width - spacing.lg * 2 - gap) / NUM_COLUMNS;
-
-  const statusParam = statusFilter === "all" ? undefined : statusFilter.toUpperCase();
-
-  const sentQuery = useSentInterests(1, statusParam);
-  const receivedQuery = useReceivedInterests(1, true, false, statusParam);
-
-  const query = mainTab === "sent" ? sentQuery : receivedQuery;
+  const status = filter === "all" ? undefined : filter.toUpperCase();
+  const sentQuery = useSentInterests(1, status);
+  const receivedQuery = useReceivedInterests(1, true, false, status);
+  const query = tab === "sent" ? sentQuery : receivedQuery;
   const interests = query.data?.items ?? [];
+
+  const { mutate: respond, isPending, variables } = useRespondToInterest();
+
+  // Spinner only for a pull, not for quiet background updates.
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async () => {
+    setRefreshing(true);
+    await query.refetch();
+    setRefreshing(false);
+  };
 
   const openProfile = useCallback((profile: ProfileSummary) => {
     selectionHaptic();
-    router.push({ pathname: "/screen/profile/[id]", params: { id: profile.id } });
+    router.push({
+      pathname: "/screen/profile/[id]",
+      params: { id: profile.id },
+    });
   }, []);
 
-  const renderItem = useCallback(
-    ({ item }: { item: InterestItem }) => {
-      const profile = mainTab === "sent" ? item.receiver : item.sender;
-      return (
-        <FavoriteCard
-          profile={profile}
-          width={cardWidth}
-          onPress={openProfile}
-        />
-      );
-    },
-    [cardWidth, mainTab, openProfile],
-  );
+  const answer = (interestId: string, action: "accept" | "reject") => {
+    if (isPending) return;
+    respond(
+      { interestId, action },
+      {
+        onSuccess: () => successNotificationHaptic(),
+        onError: () => notify("Couldn't send your answer", "Please try again."),
+      },
+    );
+  };
+
+  const renderItem = ({ item }: { item: InterestItem }) => {
+    // The API may send the status in capitals.
+    const state = String(item.status ?? "pending").toLowerCase();
+    const canAnswer = tab === "received" && state === "pending";
+    const answering = isPending && variables?.interestId === item.id;
+
+    return (
+      <PersonRow
+        profile={tab === "sent" ? item.receiver : item.sender}
+        onPress={openProfile}
+      >
+        {canAnswer ? (
+          <View
+            style={{
+              flexDirection: "row",
+              gap: spacing.sm,
+              marginTop: spacing.md,
+            }}
+          >
+            <Button
+              title="Accept"
+              size="sm"
+              shape="pill"
+              fullWidth={false}
+              disabled={isPending}
+              loading={answering && variables?.action === "accept"}
+              onPress={() => answer(item.id, "accept")}
+            />
+            <Button
+              title="Decline"
+              variant="surface"
+              size="sm"
+              shape="pill"
+              fullWidth={false}
+              disabled={isPending}
+              loading={answering && variables?.action === "reject"}
+              onPress={() => answer(item.id, "reject")}
+            />
+          </View>
+        ) : (
+          <StatusLine tab={tab} state={state} date={dayLabel(item.createdAt)} />
+        )}
+      </PersonRow>
+    );
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <ScreenHeader
-        title="Interests"
-        subtitle={
-          interests.length > 0
-            ? `${interests.length} ${interests.length === 1 ? "interest" : "interests"}`
-            : undefined
-        }
-        onBack={() => navigateBack(router)}
-      />
+      <PeopleHeader title="Interests" />
+      <UnderlineTabs active={tab} onChange={setTab} />
 
-      <MainTabBar activeTab={mainTab} onTabChange={setMainTab} />
-
-      <StatusFilterBar
-        activeFilter={statusFilter}
-        onFilterChange={setStatusFilter}
-      />
-
-      {query.isPending ? (
-        <View
-          style={{
-            flexDirection: "row",
-            flexWrap: "wrap",
-            gap,
-            padding: spacing.lg,
+      <View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{
+            gap: spacing.sm,
+            paddingHorizontal: spacing.lg,
+            paddingVertical: spacing.md,
           }}
         >
-          {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton
-              key={i}
-              width={cardWidth}
-              height={cardWidth * FAVORITE_CARD_RATIO}
-              radius={16}
+          {FILTERS.map(({ key, label }) => (
+            <FilterChip
+              key={key}
+              label={label}
+              selected={filter === key}
+              onPress={() => setFilter(key)}
             />
           ))}
-        </View>
+        </ScrollView>
+      </View>
+
+      {query.isPending ? (
+        <PersonRowsSkeleton />
       ) : query.isError && interests.length === 0 ? (
-        <EmptyState
-          icon="cloud-offline-outline"
-          title="Couldn't load interests"
+        <PeopleMessage
+          art="letter"
+          title="Couldn't load your interests"
           message="Check your connection and try again."
           actionLabel="Try again"
           onAction={() => void query.refetch()}
         />
+      ) : interests.length === 0 && filter !== "all" ? (
+        <PeopleMessage
+          art="letter"
+          title="Nothing here"
+          message="None of your interests have this status right now."
+          actionLabel="Show all"
+          onAction={() => setFilter("all")}
+        />
       ) : interests.length === 0 ? (
-        <EmptyState
-          icon="heart-outline"
-          title={mainTab === "sent" ? "No sent interests" : "No received interests"}
-          message={
-            mainTab === "sent"
-              ? "Interests you've sent will appear here."
-              : "Interests you've received will appear here."
-          }
-          actionLabel="Discover matches"
-          onAction={() => router.replace("/(tabs)/home")}
+        <PeopleMessage
+          art="invite"
+          title={EMPTY[tab].title}
+          message={EMPTY[tab].message}
+          actionLabel="Browse profiles"
+          onAction={openDiscover}
         />
       ) : (
         <FlatList
+          key={tab}
           data={interests}
           keyExtractor={(item) => item.id}
-          numColumns={NUM_COLUMNS}
-          columnWrapperStyle={{ gap }}
-          contentContainerStyle={{
-            paddingHorizontal: spacing.lg,
-            paddingTop: spacing.md,
-            paddingBottom: insets.bottom + 96,
-            gap,
-          }}
+          renderItem={renderItem}
           refreshControl={
             <RefreshControl
-              refreshing={query.isRefetching}
-              onRefresh={() => void query.refetch()}
+              refreshing={refreshing}
+              onRefresh={() => void refresh()}
               tintColor={colors.primary}
               colors={[colors.primary]}
             />
           }
           showsVerticalScrollIndicator={false}
-          initialNumToRender={8}
-          windowSize={7}
-          removeClippedSubviews
-          renderItem={renderItem}
+          contentContainerStyle={{
+            paddingHorizontal: spacing.lg,
+            paddingBottom: insets.bottom + spacing.xl,
+          }}
         />
       )}
     </View>
   );
 }
 
-function ScreenHeader({
-  title,
-  subtitle,
-  onBack,
+/** Where an interest stands, as a colored dot and a few words. */
+function StatusLine({
+  tab,
+  state,
+  date,
 }: {
-  title: string;
-  subtitle?: string;
-  onBack: () => void;
+  tab: Tab;
+  state: string;
+  date: string;
 }) {
   const { colors, spacing, ms } = useAppTheme();
-  const insets = useSafeAreaInsets();
+  const [label, dot] =
+    state === "accepted"
+      ? ["Accepted", colors.success]
+      : state === "rejected"
+        ? [tab === "sent" ? "Declined" : "You declined", colors.textMuted]
+        : state === "withdrawn"
+          ? ["Withdrawn", colors.textMuted]
+          : ["Waiting for a reply", "#F5A524"];
 
   return (
     <View
       style={{
-        paddingTop: insets.top + spacing.xs,
-        paddingBottom: spacing.sm,
-        paddingHorizontal: spacing.md,
-        backgroundColor: colors.background,
-        borderBottomWidth: 1,
-        borderBottomColor: colors.cardBorder,
         flexDirection: "row",
         alignItems: "center",
-        gap: spacing.sm,
+        gap: ms(7),
+        marginTop: spacing.sm,
       }}
     >
-      <IconButton icon="chevron-back" accessibilityLabel="Go back" onPress={onBack} />
-
-      <View style={{ flex: 1 }}>
-        <AppText
-          accessibilityRole="header"
-          numberOfLines={1}
-          style={{
-            fontFamily: "Poppins_700Bold",
-            fontSize: ms(18),
-            color: colors.text,
-          }}
-        >
-          {title}
-        </AppText>
-        {subtitle ? (
-          <AppText
-            numberOfLines={1}
-            style={{ fontSize: ms(12), color: colors.textMuted, marginTop: -2 }}
-          >
-            {subtitle}
-          </AppText>
-        ) : null}
-      </View>
-    </View>
-  );
-}
-
-function MainTabBar({
-  activeTab,
-  onTabChange,
-}: {
-  activeTab: MainTab;
-  onTabChange: (tab: MainTab) => void;
-}) {
-  const { colors, spacing, radii, ms } = useAppTheme();
-  const boundsRef = useRef<Partial<Record<MainTab, { x: number; width: number }>>>({});
-  const indicatorX = useSharedValue(0);
-  const indicatorWidth = useSharedValue(0);
-
-  const handleLayout = useCallback(
-    (key: MainTab, event: LayoutChangeEvent) => {
-      const next = {
-        x: event.nativeEvent.layout.x,
-        width: event.nativeEvent.layout.width,
-      };
-      boundsRef.current[key] = next;
-      if (key === activeTab) {
-        indicatorX.set(next.x);
-        indicatorWidth.set(next.width);
-      }
-    },
-    [activeTab, indicatorX, indicatorWidth],
-  );
-
-  useEffect(() => {
-    const target = boundsRef.current[activeTab];
-    if (target) {
-      indicatorX.set(withTiming(target.x, { duration: 220 }));
-      indicatorWidth.set(withTiming(target.width, { duration: 220 }));
-    }
-  }, [activeTab, indicatorX, indicatorWidth]);
-
-  const indicatorStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: indicatorX.get() }],
-    width: indicatorWidth.get(),
-    opacity: indicatorWidth.get() > 0 ? 1 : 0,
-  }));
-
-  return (
-    <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }}>
       <View
         style={{
-          flexDirection: "row",
-          backgroundColor: colors.card,
-          borderWidth: 1,
-          borderColor: colors.cardBorder,
-          borderRadius: radii.pill,
-          padding: ms(4),
+          width: ms(7),
+          height: ms(7),
+          borderRadius: ms(4),
+          backgroundColor: dot,
         }}
-      >
-        <Animated.View
-          style={[
-            {
-              position: "absolute",
-              top: ms(4),
-              bottom: ms(4),
-              left: 0,
-              borderRadius: radii.pill,
-              backgroundColor: colors.primarySoft,
-              pointerEvents: "none",
-            },
-            indicatorStyle,
-          ]}
-        />
-        {MAIN_TABS.map((tab) => {
-          const isActive = activeTab === tab.key;
-          return (
-            <Pressable
-              key={tab.key}
-              onLayout={(event) => handleLayout(tab.key, event)}
-              onPress={() => {
-                if (tab.key !== activeTab) {
-                  selectionHaptic();
-                  onTabChange(tab.key);
-                }
-              }}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: isActive }}
-              style={{
-                flex: 1,
-                minWidth: 0,
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: spacing.xs,
-                paddingVertical: spacing.sm,
-                borderRadius: radii.pill,
-              }}
-            >
-              <AppText
-                variant="captionMedium"
-                numberOfLines={1}
-                style={{
-                  color: isActive ? colors.primary : colors.textMuted,
-                  fontSize: ms(12.5),
-                  fontWeight: isActive ? "600" : "500",
-                }}
-              >
-                {tab.label}
-              </AppText>
-            </Pressable>
-          );
-        })}
-      </View>
+      />
+      <AppText variant="captionMedium" numberOfLines={1} style={{ flex: 1 }}>
+        {label}
+        {date ? (
+          <AppText variant="caption" color="textMuted">
+            {`  ${date}`}
+          </AppText>
+        ) : null}
+      </AppText>
     </View>
   );
 }
 
-function StatusFilterBar({
-  activeFilter,
-  onFilterChange,
+function UnderlineTabs({
+  active,
+  onChange,
 }: {
-  activeFilter: StatusFilter;
-  onFilterChange: (filter: StatusFilter) => void;
+  active: Tab;
+  onChange: (tab: Tab) => void;
 }) {
-  const { colors, spacing, radii } = useAppTheme();
+  const { colors, spacing, ms } = useAppTheme();
 
   return (
-    <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }}>
-      <FlatList
-        data={STATUS_FILTERS}
-        keyExtractor={(item) => item.key}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: spacing.xs }}
-        renderItem={({ item }) => {
-          const isActive = activeFilter === item.key;
-          return (
-            <Pressable
-              onPress={() => {
-                if (item.key !== activeFilter) {
-                  selectionHaptic();
-                  onFilterChange(item.key);
-                }
-              }}
-              style={{
-                paddingVertical: spacing.xs,
-                paddingHorizontal: spacing.md,
-                borderRadius: radii.pill,
-                backgroundColor: isActive ? colors.primary : colors.card,
-                borderWidth: 1,
-                borderColor: isActive ? colors.primary : colors.cardBorder,
-              }}
+    <View
+      accessibilityRole="tablist"
+      style={{
+        flexDirection: "row",
+        paddingHorizontal: spacing.lg,
+        borderBottomWidth: 1,
+        borderBottomColor: colors.border,
+      }}
+    >
+      {TABS.map(({ key, label }) => {
+        const selected = key === active;
+        return (
+          <Pressable
+            key={key}
+            onPress={() => {
+              if (selected) return;
+              selectionHaptic();
+              onChange(key);
+            }}
+            accessibilityRole="tab"
+            accessibilityState={{ selected }}
+            style={{
+              flex: 1,
+              height: ms(46),
+              alignItems: "center",
+              justifyContent: "center",
+              marginBottom: -1,
+              borderBottomWidth: 2.5,
+              borderBottomColor: selected ? colors.primary : "transparent",
+            }}
+          >
+            <AppText
+              variant="bodyMedium"
+              color={selected ? "text" : "textMuted"}
             >
-              <AppText
-                variant="captionMedium"
-                style={{
-                  color: isActive ? colors.textInverse : colors.text,
-                  fontWeight: isActive ? "600" : "500",
-                }}
-              >
-                {item.label}
-              </AppText>
-            </Pressable>
-          );
-        }}
-      />
+              {label}
+            </AppText>
+          </Pressable>
+        );
+      })}
     </View>
+  );
+}
+
+function FilterChip({
+  label,
+  selected,
+  onPress,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const { colors, spacing, radii, ms } = useAppTheme();
+
+  return (
+    <Pressable
+      onPress={() => {
+        if (selected) return;
+        selectionHaptic();
+        onPress();
+      }}
+      hitSlop={{ top: 6, bottom: 6 }}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      style={{
+        height: ms(34),
+        justifyContent: "center",
+        paddingHorizontal: spacing.lg,
+        borderRadius: radii.pill,
+        borderWidth: 1,
+        borderColor: selected ? colors.text : colors.border,
+        backgroundColor: selected ? colors.text : "transparent",
+      }}
+    >
+      <AppText
+        variant="captionMedium"
+        style={{ color: selected ? colors.background : colors.text }}
+      >
+        {label}
+      </AppText>
+    </Pressable>
   );
 }

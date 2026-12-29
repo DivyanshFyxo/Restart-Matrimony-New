@@ -21,9 +21,10 @@ export function EditStepScreen({ section }: { section: FormSectionId }) {
   const { source } = useLocalSearchParams<{ source?: string }>();
   const state = useProfileForm();
 
-  // Replace, so Back always returns to where editing was opened from.
+  // Push, so Back (button, swipe or hardware) returns to the previous step and
+  // finally to where editing was opened from.
   const open = (target: ProfileSectionId) =>
-    router.replace(`/edit-profile/${target}`);
+    router.push(`/edit-profile/${target}`);
 
   const selectSection = async (target: ProfileSectionId) => {
     // Keep edits when jumping between steps.

@@ -3,22 +3,30 @@ import { z } from 'zod';
 import { COUNTRIES, COUNTRY_ISOS } from '@/constants/countries';
 import { ageOn, MAX_AGE, MIN_AGE, parseDob } from '@/utils/date';
 
+/** Letters of any script with their vowel signs, plus the marks used inside names. */
+const NAME_PATTERN = /^\p{L}[\p{L}\p{M}\u200c\u200d .'’-]*$/u;
+
 // ---- Forms ----
 
 export const OTP_LENGTH = 6;
 
 const phoneShape = {
   countryIso: z.enum(COUNTRY_ISOS),
-  phone: z.string().trim().min(1, 'Phone number is required'),
+  phone: z.string().trim().min(1, 'Enter your mobile number'),
 };
 
 type PhoneShape = { countryIso: (typeof COUNTRY_ISOS)[number]; phone: string };
 
 function checkPhone(value: PhoneShape, ctx: z.RefinementCtx): void {
   const country = COUNTRIES[value.countryIso];
-  if (value.phone.length > 0 && !country.pattern.test(value.phone)) {
-    ctx.addIssue({ code: 'custom', path: ['phone'], message: `Enter a valid ${country.name} phone number` });
-  }
+  if (value.phone.length === 0 || country.pattern.test(value.phone)) return;
+  const message =
+    value.phone.length < country.maxLength
+      ? `Enter all ${country.maxLength} digits`
+      : value.countryIso === 'IN'
+        ? 'Indian mobile numbers start with 6, 7, 8 or 9'
+        : 'Enter a valid mobile number';
+  ctx.addIssue({ code: 'custom', path: ['phone'], message });
 }
 
 export const phoneLoginSchema = z.object(phoneShape).superRefine(checkPhone);
@@ -35,9 +43,10 @@ export const signupSchema = z
     fullName: z
       .string()
       .trim()
-      .min(2, 'Enter the full name')
+      .min(1, 'Full name is required')
       .max(60, 'Name is too long')
-      .regex(/^[\p{L} .'-]+$/u, 'Use letters only'),
+      .regex(NAME_PATTERN, 'Use letters only')
+      .refine((name) => (name.match(/\p{L}/gu)?.length ?? 0) >= 2, 'Enter the full name'),
     dob: z
       .string()
       .min(1, 'Date of birth is required')
@@ -45,6 +54,10 @@ export const signupSchema = z
         const date = parseDob(value);
         if (!date) {
           ctx.addIssue({ code: 'custom', message: 'Enter a valid date (DD/MM/YYYY)' });
+          return;
+        }
+        if (date > new Date()) {
+          ctx.addIssue({ code: 'custom', message: 'Date of birth cannot be in the future' });
           return;
         }
         const age = ageOn(date);

@@ -4,6 +4,7 @@ export { SidebarProfileCard } from './SidebarProfileCard';
 export {
   SIDEBAR_ITEMS,
   SIDEBAR_MENU_GROUPS,
+  SIDEBAR_SHORTCUTS,
   sidebarItemFor,
   type SidebarMenuGroup,
   type SidebarMenuItemConfig,

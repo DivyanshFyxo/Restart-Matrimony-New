@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { StyleSheet, View } from 'react-native';
 import { PressableOpacity } from '@/components/ui/PressableOpacity';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { getInitials, type MatchProfile } from '@/components/matches/match.types';
@@ -73,7 +73,7 @@ export function MatchOverlay({
             elevation: 12,
           }}
         >
-          <Ionicons name="heart" size={ms(36)} color={colors.textInverse} />
+          <AppIcon name="heart-filled" size={ms(40)} color="#FFFFFF" />
         </View>
 
         <AppText variant="h1" style={{ fontWeight: '800', color: colors.primary, letterSpacing: -0.5 }}>
@@ -96,7 +96,7 @@ export function MatchOverlay({
               backgroundColor: colors.primarySoft,
             }}
           >
-            <Ionicons name="pulse" size={ms(14)} color={colors.primary} />
+            <AppIcon name="meter" size={ms(18)} color={colors.primary} />
             <AppText variant="captionMedium" style={{ fontSize: ms(12), fontWeight: '700', color: colors.primary }}>
               {compatibilityPercent}% Compatible
             </AppText>

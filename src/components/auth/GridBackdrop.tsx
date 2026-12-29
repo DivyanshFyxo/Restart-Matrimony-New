@@ -1,5 +1,4 @@
-import { StyleSheet, useColorScheme, useWindowDimensions } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import { StyleSheet, useColorScheme, useWindowDimensions, View } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 
 const COLS = 6;
@@ -28,7 +27,7 @@ export function GridBackdrop() {
   }
 
   return (
-    <Animated.View entering={FadeIn.duration(600)} pointerEvents="none" style={StyleSheet.absoluteFill}>
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Svg width={width} height={cell * ROWS}>
         {tiles.map((t) => (
           <Rect
@@ -45,6 +44,6 @@ export function GridBackdrop() {
           />
         ))}
       </Svg>
-    </Animated.View>
+    </View>
   );
 }

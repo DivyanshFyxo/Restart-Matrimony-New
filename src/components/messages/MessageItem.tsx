@@ -1,6 +1,5 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
@@ -10,6 +9,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 
+import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
 import {
   getDayLabel,
@@ -20,8 +20,6 @@ import {
 import { useAppTheme } from '@/theme/useAppTheme';
 import { lightImpactHaptic } from '@/utils/haptic';
 import { profileImageSource } from '@/utils/image';
-
-type IconName = ComponentProps<typeof Ionicons>['name'];
 
 /* ------------------------------------------------------------------ */
 /* Avatar colors                                                       */
@@ -70,7 +68,7 @@ export function getInitials(name: string) {
 /* ------------------------------------------------------------------ */
 
 type CallPresentation = {
-  icon: IconName;
+  icon: AppIconName;
   color: string;
   label: string;
   labelColor: 'danger' | 'success' | 'textMuted';
@@ -78,18 +76,18 @@ type CallPresentation = {
 
 function getCallPresentation(type: CallType | undefined, duration?: string): CallPresentation {
   if (type === 'missed') {
-    return { icon: 'call', color: '#EF4444', label: 'Missed call', labelColor: 'danger' };
+    return { icon: 'call-missed', color: '#EF4444', label: 'Missed call', labelColor: 'danger' };
   }
   if (type === 'incoming') {
     return {
-      icon: 'arrow-down-outline',
+      icon: 'call-in',
       color: '#12B76A',
       label: `Incoming · ${duration ?? ''}`.trim(),
       labelColor: 'success',
     };
   }
   return {
-    icon: 'arrow-up-outline',
+    icon: 'call-out',
     color: '#8944FF',
     label: `Outgoing · ${duration ?? ''}`.trim(),
     labelColor: 'textMuted',
@@ -100,11 +98,11 @@ function getStatusIcon(
   status: MessageItem['messageStatus'],
   primary: string,
   muted: string,
-): { icon: IconName; color: string } | undefined {
+): { icon: AppIconName; color: string } | undefined {
   if (!status) return undefined;
-  if (status === 'sent') return { icon: 'checkmark-outline', color: muted };
-  if (status === 'delivered') return { icon: 'checkmark-done-outline', color: muted };
-  return { icon: 'checkmark-done', color: primary };
+  if (status === 'sent') return { icon: 'check', color: muted };
+  if (status === 'delivered') return { icon: 'checks', color: muted };
+  return { icon: 'checks', color: primary };
 }
 
 /* ------------------------------------------------------------------ */
@@ -188,7 +186,7 @@ function Avatar({
             justifyContent: 'center',
           }}
         >
-          <Ionicons name={call.icon} size={ms(11)} color={colors.textInverse} />
+          <AppIcon name={call.icon} size={ms(13)} color="#FFFFFF" />
         </View>
       ) : item.isOnline ? (
         <View
@@ -359,7 +357,7 @@ function ChatItem({ item, index = 0, onPress }: MessageItemProps) {
         {/* Line 2 */}
         <View style={[staticStyles.lineRow, { gap: ms(6) }]}>
           {!hasUnread && status ? (
-            <Ionicons name={status.icon} size={ms(15)} color={status.color} />
+            <AppIcon name={status.icon} size={ms(17)} color={status.color} />
           ) : null}
 
           <AppText
@@ -437,7 +435,7 @@ function CallBackButton({ name, onPress }: { name: string; onPress?: () => void 
           transform: [{ scale: pressed ? 0.94 : 1 }],
         }}
       >
-        <Ionicons name="call-outline" size={ms(17)} color={colors.primary} />
+        <AppIcon name="phone" size={ms(20)} color={colors.primary} />
       </View>
     </Pressable>
   );

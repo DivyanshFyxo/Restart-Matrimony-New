@@ -1,4 +1,3 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -27,14 +26,11 @@ import {
   useInterestStatus,
 } from "@/api/profile/hooks/useProfile";
 import { PhotoDots } from "@/components/profile/PhotoDots";
+import { AppIcon, type AppIconName } from "@/components/ui/AppIcon";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
-import {
-  HEADER_BUTTON_SIZE,
-  IconButton,
-  type IconName,
-} from "@/components/ui/IconButton";
+import { HEADER_BUTTON_SIZE, IconButton } from "@/components/ui/IconButton";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { getDisplayName, formatValue } from "@/utils/format";
@@ -50,28 +46,28 @@ import { PhotoViewer } from "@/components/ui/PhotoViewer";
 import { profileImageSource } from "@/utils/image";
 
 type DetailRow = [string, string];
-type Fact = { icon: IconName; text: string };
+type Fact = { icon: AppIconName; text: string };
 
 /* ───────────────────────── Small building blocks ───────────────────────── */
 
-function SectionHeader({ title, icon }: { title: string; icon?: IconName }) {
+function SectionHeader({ title, icon }: { title: string; icon?: AppIconName }) {
   const { colors, spacing, ms } = useAppTheme();
   return (
     <View
-      style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}
+      style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}
     >
       {icon ? (
         <View
           style={{
-            width: ms(30),
-            height: ms(30),
-            borderRadius: ms(15),
+            width: ms(36),
+            height: ms(36),
+            borderRadius: ms(18),
             backgroundColor: colors.primarySoft,
             alignItems: "center",
             justifyContent: "center",
           }}
         >
-          <Ionicons name={icon} size={ms(16)} color={colors.primary} />
+          <AppIcon name={icon} size={ms(22)} />
         </View>
       ) : null}
       <AppText
@@ -94,7 +90,7 @@ function DetailCard({
   rows,
 }: {
   title: string;
-  icon: IconName;
+  icon: AppIconName;
   rows: DetailRow[];
 }) {
   const { colors, spacing, radii, ms } = useAppTheme();
@@ -164,7 +160,7 @@ function ChipGroup({
   tone,
 }: {
   title: string;
-  icon: IconName;
+  icon: AppIconName;
   items: string[];
   tone: "soft" | "outline";
 }) {
@@ -403,6 +399,8 @@ export default function MemberProfileScreen() {
     if (next !== headerOnPhoto) setHeaderOnPhoto(next);
   };
 
+  const headerIconColor = headerOnPhoto ? "#FFFFFF" : colors.text;
+
   const renderHeader = () => (
     <View
       pointerEvents="box-none"
@@ -419,19 +417,25 @@ export default function MemberProfileScreen() {
         }}
       >
         <IconButton
-          icon="chevron-back"
           tone={headerOnPhoto ? "photo" : "surface"}
           accessibilityLabel="Go back"
           onPress={goBack}
-        />
+        >
+          <AppIcon name="back" size={ms(24)} color={headerIconColor} />
+        </IconButton>
         <View style={{ flex: 1 }} />
         {profile ? (
           <IconButton
-            icon={isSaved ? "bookmark" : "bookmark-outline"}
             tone={headerOnPhoto ? "photo" : "surface"}
             accessibilityLabel={isSaved ? "Remove from saved" : "Save profile"}
             onPress={handleToggleSave}
-          />
+          >
+            <AppIcon
+              name={isSaved ? "bookmark-filled" : "bookmark"}
+              size={ms(24)}
+              color={headerIconColor}
+            />
+          </IconButton>
         ) : null}
       </View>
     </View>
@@ -476,9 +480,7 @@ export default function MemberProfileScreen() {
           style={{ flex: 1, justifyContent: "center", padding: spacing.lg }}
         >
           <EmptyState
-            icon={
-              profileQuery.isError ? "cloud-offline-outline" : "person-outline"
-            }
+            appIcon={profileQuery.isError ? "offline" : "people"}
             title={
               profileQuery.isError
                 ? "Could not load profile"
@@ -563,13 +565,13 @@ export default function MemberProfileScreen() {
   const facts: Fact[] = (
     [
       {
-        icon: "calendar-outline",
+        icon: "calendar",
         text: profile.age ? `${profile.age} yrs` : "",
       },
-      { icon: "resize-outline", text: formatValue(profile.height) },
-      { icon: "heart-outline", text: formatValue(profile.maritalStatus) },
-      { icon: "sparkles-outline", text: formatValue(profile.religion) },
-      { icon: "school-outline", text: formatValue(profile.education) },
+      { icon: "height", text: formatValue(profile.height) },
+      { icon: "rings", text: formatValue(profile.maritalStatus) },
+      { icon: "faith", text: formatValue(profile.religion) },
+      { icon: "education", text: formatValue(profile.education) },
     ] as Fact[]
   ).filter((f) => f.text.length > 0);
 
@@ -721,7 +723,11 @@ export default function MemberProfileScreen() {
                   marginBottom: spacing.xs,
                 }}
               >
-                <Ionicons name="flame" size={ms(12)} color="#FFF" />
+                <AppIcon
+                  name="flame"
+                  size={ms(14)}
+                  color="#FFFFFF"
+                />
                 <AppText
                   style={{
                     fontFamily: "Poppins_600SemiBold",
@@ -754,10 +760,11 @@ export default function MemberProfileScreen() {
                 {name}
               </AppText>
               {isVerified ? (
-                <Ionicons
-                  name="checkmark-circle"
-                  size={ms(22)}
+                <AppIcon
+                  name="verified"
+                  size={ms(26)}
                   color="#FFFFFF"
+                  accent={colors.accent}
                 />
               ) : null}
             </View>
@@ -815,11 +822,7 @@ export default function MemberProfileScreen() {
                     paddingVertical: ms(8),
                   }}
                 >
-                  <Ionicons
-                    name={f.icon}
-                    size={ms(14)}
-                    color={colors.primary}
-                  />
+                  <AppIcon name={f.icon} size={ms(18)} />
                   <AppText
                     style={{
                       fontFamily: "Poppins_500Medium",
@@ -842,7 +845,7 @@ export default function MemberProfileScreen() {
             <View style={{ gap: spacing.sm }}>
               <SectionHeader
                 title={`About ${firstName}`}
-                icon="chatbox-outline"
+                icon="quote"
               />
               <View
                 style={{
@@ -869,35 +872,35 @@ export default function MemberProfileScreen() {
 
           <DetailCard
             title="Basic details"
-            icon="person-outline"
+            icon="id-card"
             rows={basicRows}
           />
           <DetailCard
             title="Education & career"
-            icon="briefcase-outline"
+            icon="work"
             rows={careerRows}
           />
           <DetailCard
             title="Background & faith"
-            icon="globe-outline"
+            icon="faith"
             rows={backgroundRows}
           />
-          <DetailCard title="Family" icon="people-outline" rows={familyRows} />
+          <DetailCard title="Family" icon="family" rows={familyRows} />
           <DetailCard
             title="Lifestyle"
-            icon="leaf-outline"
+            icon="lifestyle"
             rows={lifestyleRows}
           />
 
           <ChipGroup
             title="Languages"
-            icon="language-outline"
+            icon="language"
             items={languages}
             tone="outline"
           />
           <ChipGroup
             title="Interests"
-            icon="heart-circle-outline"
+            icon="interests"
             items={interests}
             tone="soft"
           />
@@ -959,10 +962,11 @@ export default function MemberProfileScreen() {
                 gap: spacing.xs,
               }}
             >
-              <Ionicons
-                name="chatbubble-ellipses"
-                size={ms(20)}
+              <AppIcon
+                name="chat"
+                size={ms(22)}
                 color={canMessage ? "#FFFFFF" : colors.textMuted}
+                accent={canMessage ? "#FFFFFF" : colors.textMuted}
               />
               <AppText
                 style={{

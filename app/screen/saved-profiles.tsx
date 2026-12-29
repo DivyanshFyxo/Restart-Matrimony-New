@@ -1,204 +1,158 @@
-import { router } from 'expo-router';
-import { useCallback } from 'react';
-import { Alert, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router } from "expo-router";
+import { useCallback, useState } from "react";
+import { Alert, RefreshControl, View } from "react-native";
+import Animated, { FadeOut, LinearTransition } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import type { ProfileSummary } from '@/api/profile/api/profile.type';
-import { useSavedProfiles, useUnsaveProfile } from '@/api/profile/hooks/useProfile';
-import { FavoriteCard, FAVORITE_CARD_RATIO } from '@/components/profile/FavoriteCard';
-import { AppText } from '@/components/ui/AppText';
-import { IconButton } from '@/components/ui/IconButton';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { Skeleton } from '@/components/ui/Skeleton';
-import { useAppTheme } from '@/theme/useAppTheme';
-import { selectionHaptic } from '@/utils/haptic';
-import { navigateBack } from '@/utils/navigation';
-import { notify } from '@/utils/notify';
+import type { ProfileSummary } from "@/api/profile/api/profile.type";
+import {
+  useSavedProfiles,
+  useUnsaveProfile,
+} from "@/api/profile/hooks/useProfile";
+import {
+  PeopleHeader,
+  PeopleMessage,
+  PersonRow,
+  PersonRowsSkeleton,
+} from "@/components/people";
+import { AppIcon } from "@/components/ui/AppIcon";
+import { AppText } from "@/components/ui/AppText";
+import { PressableOpacity } from "@/components/ui/PressableOpacity";
+import { useAppTheme } from "@/theme/useAppTheme";
+import { selectionHaptic } from "@/utils/haptic";
+import { openDiscover } from "@/utils/navigation";
+import { notify } from "@/utils/notify";
 
-const NUM_COLUMNS = 2;
-
+/** A shortlist to compare: one person per row, with the facts next to the photo. */
 export default function SavedProfilesScreen() {
-  const { colors, spacing, width } = useAppTheme();
+  const { colors, spacing, ms } = useAppTheme();
   const insets = useSafeAreaInsets();
   const savedQuery = useSavedProfiles();
-  const unsaveMutation = useUnsaveProfile();
+  const { mutate: unsave } = useUnsaveProfile();
   const profiles = savedQuery.data ?? [];
 
-  const gap = spacing.md;
-  const cardWidth = (width - spacing.lg * 2 - gap) / NUM_COLUMNS;
+  // Spinner only for a pull, not for quiet background updates.
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async () => {
+    setRefreshing(true);
+    await savedQuery.refetch();
+    setRefreshing(false);
+  };
 
   const openProfile = useCallback((profile: ProfileSummary) => {
     selectionHaptic();
-    router.push({ pathname: '/screen/profile/[id]', params: { id: profile.id } });
+    router.push({
+      pathname: "/screen/profile/[id]",
+      params: { id: profile.id },
+    });
   }, []);
 
   const confirmUnsave = useCallback(
-    (item: ProfileSummary) => {
+    (profile: ProfileSummary) => {
       selectionHaptic();
       Alert.alert(
-        'Remove from saved?',
-        `${item.name} will be removed from your saved profiles.`,
+        "Remove from saved?",
+        `${profile.name} will be removed from your saved profiles.`,
         [
-          { text: 'Cancel', style: 'cancel' },
+          { text: "Cancel", style: "cancel" },
           {
-            text: 'Remove',
-            style: 'destructive',
+            text: "Remove",
+            style: "destructive",
             onPress: () =>
-              unsaveMutation.mutate(item.id, {
-                onError: () => notify("Couldn't remove profile", 'Please try again.'),
+              unsave(profile.id, {
+                onError: () =>
+                  notify("Couldn't remove profile", "Please try again."),
               }),
           },
         ],
       );
     },
-    [unsaveMutation],
+    [unsave],
   );
 
   const renderItem = useCallback(
-    ({ item, index }: { item: ProfileSummary; index: number }) => (
-      <Animated.View
-        entering={FadeIn.duration(280).delay(Math.min(index, 6) * 50)}
-        style={{ width: cardWidth }}
-      >
-        <FavoriteCard
+    ({ item }: { item: ProfileSummary }) => (
+      <Animated.View exiting={FadeOut.duration(160)}>
+        <PersonRow
           profile={item}
-          width={cardWidth}
-          actionIcon="bookmark"
           onPress={openProfile}
-          onToggleFavorite={confirmUnsave}
+          trailing={
+            <PressableOpacity
+              onPress={() => confirmUnsave(item)}
+              hitSlop={4}
+              accessibilityRole="button"
+              accessibilityLabel={`Remove ${item.name} from saved`}
+              style={{
+                width: ms(40),
+                height: ms(44),
+                alignItems: "flex-end",
+                justifyContent: "center",
+              }}
+            >
+              <AppIcon
+                name="bookmark-filled"
+                size={ms(26)}
+                color={colors.primary}
+              />
+            </PressableOpacity>
+          }
         />
       </Animated.View>
     ),
-    [cardWidth, openProfile, confirmUnsave],
+    [colors.primary, confirmUnsave, ms, openProfile],
   );
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <ScreenHeader
-        title="Saved Profiles"
-        subtitle={
-          profiles.length > 0
-            ? `${profiles.length} saved ${profiles.length === 1 ? 'profile' : 'profiles'}`
-            : undefined
-        }
-        onBack={() => navigateBack(router)}
-      />
+      <PeopleHeader title="Saved" />
 
       {savedQuery.isPending ? (
-        <View
-          style={{
-            flexDirection: 'row',
-            flexWrap: 'wrap',
-            gap,
-            paddingHorizontal: spacing.lg,
-            paddingTop: spacing.md,
-          }}
-        >
-          {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton
-              key={i}
-              width={cardWidth}
-              height={cardWidth * FAVORITE_CARD_RATIO}
-              radius={16}
-            />
-          ))}
-        </View>
+        <PersonRowsSkeleton />
       ) : savedQuery.isError && profiles.length === 0 ? (
-        <EmptyState
-          icon="cloud-offline-outline"
-          title="Couldn't load saved profiles"
+        <PeopleMessage
+          art="letter"
+          title="Couldn't load your saved list"
           message="Check your connection and try again."
           actionLabel="Try again"
           onAction={() => void savedQuery.refetch()}
         />
       ) : profiles.length === 0 ? (
-        <EmptyState
-          icon="bookmark-outline"
-          title="No saved profiles yet"
-          message="Tap the bookmark icon on any profile to save them here."
-          actionLabel="Discover matches"
-          onAction={() => router.replace('/(tabs)/home')}
+        <PeopleMessage
+          art="coffee"
+          title="Your shortlist is empty"
+          message="Not sure yet? Tap the bookmark on a profile and come back to it here."
+          actionLabel="Browse profiles"
+          onAction={openDiscover}
         />
       ) : (
-        <FlatList
+        <Animated.FlatList
           data={profiles}
           keyExtractor={(item) => item.id}
-          numColumns={NUM_COLUMNS}
-          columnWrapperStyle={{ gap }}
           renderItem={renderItem}
+          itemLayoutAnimation={LinearTransition.duration(220)}
+          ListHeaderComponent={
+            <AppText color="textMuted">
+              {profiles.length === 1
+                ? "1 person on your shortlist"
+                : `${profiles.length} people on your shortlist`}
+            </AppText>
+          }
           refreshControl={
             <RefreshControl
-              refreshing={savedQuery.isRefetching}
-              onRefresh={() => void savedQuery.refetch()}
+              refreshing={refreshing}
+              onRefresh={() => void refresh()}
               tintColor={colors.primary}
               colors={[colors.primary]}
             />
           }
           showsVerticalScrollIndicator={false}
-          initialNumToRender={6}
-          windowSize={7}
           contentContainerStyle={{
             paddingHorizontal: spacing.lg,
-            paddingTop: spacing.md,
-            paddingBottom: insets.bottom + 96,
-            gap,
+            paddingTop: spacing.sm,
+            paddingBottom: insets.bottom + spacing.xl,
           }}
         />
       )}
-    </View>
-  );
-}
-
-// ─── Header ──────────────────────────────────────────────────────────────────
-
-function ScreenHeader({
-  title,
-  subtitle,
-  onBack,
-}: {
-  title: string;
-  subtitle?: string;
-  onBack: () => void;
-}) {
-  const { colors, spacing, ms } = useAppTheme();
-  const insets = useSafeAreaInsets();
-
-  return (
-    <View
-      style={{
-        paddingTop: insets.top + spacing.xs,
-        paddingBottom: spacing.sm,
-        paddingHorizontal: spacing.md,
-        backgroundColor: colors.background,
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        borderBottomColor: colors.cardBorder,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: spacing.sm,
-      }}
-    >
-      <IconButton icon="chevron-back" accessibilityLabel="Go back" onPress={onBack} />
-
-      <View style={{ flex: 1 }}>
-        <AppText
-          accessibilityRole="header"
-          numberOfLines={1}
-          style={{
-            fontFamily: 'Poppins_700Bold',
-            fontSize: ms(19),
-            color: colors.text,
-            lineHeight: ms(26),
-          }}
-        >
-          {title}
-        </AppText>
-        {subtitle ? (
-          <AppText numberOfLines={1} style={{ fontSize: ms(12), color: colors.textMuted }}>
-            {subtitle}
-          </AppText>
-        ) : null}
-      </View>
     </View>
   );
 }

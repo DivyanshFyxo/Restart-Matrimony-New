@@ -30,15 +30,14 @@ export const DEFAULT_COUNTRY: CountryIso = 'IN';
  * a pasted dial code (+91 / 0091 / 91…) and a trunk 0, then caps the length.
  */
 export function normalizeNationalNumber(countryIso: CountryIso, input: string): string {
-  const { dialCode, maxLength } = COUNTRIES[countryIso];
-  let digits = input.replace(/\D/g, '');
+  const { dialCode, maxLength, pattern } = COUNTRIES[countryIso];
   const dialDigits = dialCode.slice(1);
-  if (digits.length > maxLength) {
-    if (digits.startsWith(`00${dialDigits}`)) digits = digits.slice(dialDigits.length + 2);
-    else if (digits.startsWith(dialDigits)) digits = digits.slice(dialDigits.length);
+  const digits = input.replace(/\D/g, '').replace(/^0+/, '');
+  if (digits.length > maxLength && digits.startsWith(dialDigits)) {
+    // Only when a whole number is left: 91… is also how some numbers start.
+    const national = digits.slice(dialDigits.length).replace(/^0+/, '');
+    if (pattern.test(national)) return national;
   }
-  if (digits.length > maxLength && digits.startsWith('0')) digits = digits.slice(1);
-  if (digits.startsWith('0')) digits = digits.replace(/^0+/, '');
   return digits.slice(0, maxLength);
 }
 

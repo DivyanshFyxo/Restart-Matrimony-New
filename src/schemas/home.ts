@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 /**
  * Remote URL from the API, or a bundled asset (require(...)) used by mocks/fallbacks.
@@ -8,8 +8,18 @@ export const imageSourceSchema = z.union([z.string().min(1), z.number()]);
 export type ImageSource = z.infer<typeof imageSourceSchema>;
 
 export const zodiacSchema = z.enum([
-  'Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo',
-  'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces',
+  "Aries",
+  "Taurus",
+  "Gemini",
+  "Cancer",
+  "Leo",
+  "Virgo",
+  "Libra",
+  "Scorpio",
+  "Sagittarius",
+  "Capricorn",
+  "Aquarius",
+  "Pisces",
 ]);
 
 export const profileSummarySchema = z.object({
@@ -39,7 +49,7 @@ export const bannerSchema = z.object({
   description: z.string(),
   ctaLabel: z.string(),
   /** What the CTA does; unknown values from a newer API fall back to 'none'. */
-  action: z.enum(['chat', 'upgrade', 'verify', 'none']).catch('none'),
+  action: z.enum(["chat", "upgrade", "verify", "match", "none"]).catch("none"),
   illustration: imageSourceSchema.optional(),
 });
 export type Banner = z.infer<typeof bannerSchema>;
@@ -47,12 +57,12 @@ export type Banner = z.infer<typeof bannerSchema>;
 export const homeUserSchema = z.object({
   id: z.string(),
   name: z.string(),
-  bio: z.string().default(''),
+  bio: z.string().default(""),
   avatar: imageSourceSchema.optional(),
   profileCompletion: z.number().min(0).max(100).default(0),
   basicInfoCompleted: z.boolean().default(true),
-  kycStatus: z.enum(['pending', 'in_review', 'verified']).default('pending'),
-  plan: z.enum(['free', 'premium']).default('free'),
+  kycStatus: z.enum(["pending", "in_review", "verified"]).default("pending"),
+  plan: z.enum(["free", "premium"]).default("free"),
   photoCount: z.number().int().nonnegative().default(0),
 });
 export type HomeUser = z.infer<typeof homeUserSchema>;
@@ -61,7 +71,7 @@ export const howItWorksStepSchema = z.object({
   id: z.string(),
   title: z.string(),
   description: z.string(),
-  icon: z.enum(['story', 'matches', 'moment']).catch('story'),
+  icon: z.enum(["story", "matches", "moment"]).catch("story"),
 });
 export type HowItWorksStep = z.infer<typeof howItWorksStepSchema>;
 

@@ -7,6 +7,7 @@
 export {
     ApiClientError,
     getErrorMessage,
+    getFormErrorMessage,
     getValidationErrors,
     hasApiErrorCode,
     hasHttpStatus,

@@ -2,7 +2,9 @@
  * Shared navigation helpers used across screens.
  */
 
-import { useRouter } from "expo-router";
+import { router as appRouter, useRouter } from "expo-router";
+
+import { useSideNavStore } from "@/store/sideNavStore";
 
 type AppRouter = ReturnType<typeof useRouter>;
 
@@ -17,4 +19,14 @@ export function navigateBack(router: AppRouter): void {
   } else {
     router.replace("/home");
   }
+}
+
+/**
+ * Opens the Discover tab from any screen. Forgets the drawer's return path
+ * first; otherwise landing on the tab the drawer was opened from would reopen
+ * the drawer on top of it.
+ */
+export function openDiscover(): void {
+  useSideNavStore.getState().clearReturn();
+  appRouter.dismissTo("/(tabs)/matches");
 }

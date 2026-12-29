@@ -1,5 +1,6 @@
 
 import { AxiosError, isAxiosError } from 'axios';
+import { ZodError } from 'zod';
 
 import type {
     ApiErrorResponse,
@@ -222,6 +223,15 @@ export const normalizeApiError = (
         });
     }
 
+    // The server answered with something else than expected. The message of
+    // this error is raw JSON, so it is not for people.
+    if (error instanceof ZodError) {
+        return new ApiClientError({
+            message: 'Something went wrong. Please try again.',
+            originalError: error,
+        });
+    }
+
     // Standard JavaScript errors.
     if (error instanceof Error) {
         return new ApiClientError({
@@ -269,6 +279,17 @@ export const getValidationErrors = (
 };
 
 /**
+ * Message for a form: what is wrong with a field when the server says so,
+ * instead of a general "Validation failed".
+ */
+export const getFormErrorMessage = (
+    error: unknown,
+): string => {
+    const { details, message } = normalizeApiError(error);
+    return details[0]?.message || message;
+};
+
+/**
  * Check whether an error is a network error.
  */
 export const isNetworkError = (
@@ -294,6 +315,16 @@ export const hasHttpStatus = (
     status: number,
 ): boolean => {
     return normalizeApiError(error).status === status;
+};
+
+/**
+ * Check whether the API refused because the member's own profile is incomplete.
+ */
+export const isIncompleteProfileError = (
+    error: unknown,
+): boolean => {
+    const { status, message } = normalizeApiError(error);
+    return status === 404 && /complete your profile/i.test(message);
 };
 
 /**

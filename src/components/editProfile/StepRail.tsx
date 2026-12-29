@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, View } from "react-native";
 
+import { AppIcon } from "@/components/ui/AppIcon";
 import { AppText } from "@/components/ui/AppText";
 import { useAppTheme } from "@/theme/useAppTheme";
 import type { ProfileSectionId, SectionStrength } from "@/utils/profileStrength";
@@ -49,11 +50,16 @@ export function StepRail({ sections, current, disabled, onSelect }: StepRailProp
                 backgroundColor: active ? colors.primary : colors.card,
               }}
             >
-              <Ionicons
-                name={section.complete && !active ? "checkmark" : section.icon}
-                size={ms(17)}
-                color={active ? "#fff" : tint}
-              />
+              {section.complete && !active ? (
+                <Ionicons name="checkmark" size={ms(17)} color={tint} />
+              ) : (
+                <AppIcon
+                  name={section.icon}
+                  size={ms(20)}
+                  color={active ? "#fff" : colors.textMuted}
+                  accent={active ? "#fff" : colors.textMuted}
+                />
+              )}
             </View>
             <AppText
               numberOfLines={1}

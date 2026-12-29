@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { type StyleProp, type ViewStyle } from 'react-native';
 import { GlassSurface } from '@/components/ui/GlassSurface';
 import { PressableOpacity } from '@/components/ui/PressableOpacity';
@@ -19,7 +19,9 @@ type Tone = 'primary' | 'accent' | 'surface' | 'photo' | 'glass';
 export const HEADER_BUTTON_SIZE = 44;
 
 type IconButtonProps = {
-  icon: IconName;
+  icon?: IconName;
+  /** Drawn icon (AppIcon) instead of `icon`. */
+  children?: ReactNode;
   onPress?: () => void;
   accessibilityLabel: string;
   tone?: Tone;
@@ -33,6 +35,7 @@ type IconButtonProps = {
 
 export function IconButton({
   icon,
+  children,
   onPress,
   accessibilityLabel,
   tone = 'surface',
@@ -89,12 +92,14 @@ export function IconButton({
       ]}
     >
       {isGlass ? <GlassSurface radius={radius} onPhoto={tone === 'photo'} /> : null}
-      <Ionicons
-        name={icon}
-        size={dim * 0.5}
-        color={iconColor ?? fg[tone]}
-        style={{ opacity: disabled && isGlass ? 0.4 : 1 }}
-      />
+      {children ?? (
+        <Ionicons
+          name={icon}
+          size={dim * 0.5}
+          color={iconColor ?? fg[tone]}
+          style={{ opacity: disabled && isGlass ? 0.4 : 1 }}
+        />
+      )}
     </PressableOpacity>
   );
 }

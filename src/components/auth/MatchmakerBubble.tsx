@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { Text, useColorScheme, View } from 'react-native';
 import Animated, {
-  FadeIn,
   FadeOut,
   useAnimatedStyle,
   useReducedMotion,
@@ -16,7 +15,7 @@ import Animated, {
 
 import { palette } from '@/theme/colors';
 
-const TYPING_MS = 1100;
+const TYPING_MS = 700;
 
 function Dot({ progress, index }: { progress: SharedValue<number>; index: number }) {
   const style = useAnimatedStyle(() => {
@@ -43,8 +42,8 @@ function TypingDots() {
 
 type MatchmakerBubbleProps = {
   message: string;
-  /** Rendered under the message once it appears (e.g. answer chips). */
-  children?: (revealed: boolean) => ReactNode;
+  /** Rendered under the message (e.g. answer chips). */
+  children?: ReactNode;
 };
 
 /** AI matchmaker card: shows a typing indicator, then the question and its answers. */
@@ -53,6 +52,7 @@ export function MatchmakerBubble({ message, children }: MatchmakerBubbleProps) {
   const background = useColorScheme() === 'dark' ? palette.deepPurple : palette.white;
   const [revealed, setRevealed] = useState(reduceMotion);
   const glow = useSharedValue(0);
+  const text = useSharedValue(reduceMotion ? 1 : 0);
 
   useEffect(() => {
     if (reduceMotion) return;
@@ -62,28 +62,32 @@ export function MatchmakerBubble({ message, children }: MatchmakerBubbleProps) {
 
   useEffect(() => {
     if (revealed && !reduceMotion) {
+      text.set(withTiming(1, { duration: 260 }));
       glow.set(withSequence(withTiming(1, { duration: 260 }), withDelay(300, withTiming(0, { duration: 700 }))));
     }
-  }, [revealed, reduceMotion, glow]);
+  }, [revealed, reduceMotion, glow, text]);
 
+  const textStyle = useAnimatedStyle(() => ({ opacity: text.get() }));
   const cardStyle = useAnimatedStyle(() => ({
-    borderColor: `rgba(137, 68, 255, ${0.08 + glow.get() * 0.5})`,
+    borderColor: `rgba(137, 68, 255, ${0.14 + glow.get() * 0.5})`,
   }));
 
   return (
     <Animated.View
       style={[{ borderWidth: 1.5, borderRadius: 16, padding: 16, backgroundColor: background }, cardStyle]}
     >
-      {revealed ? (
-        <Animated.View entering={FadeIn.duration(280)}>
-          <Text className="font-poppins text-[13px] leading-5 text-ink dark:text-night-text">{message}</Text>
-          <View className="mt-3">{children?.(revealed)}</View>
+      {/* The text always takes its space, so the form below never jumps. */}
+      <View>
+        <Animated.View style={textStyle}>
+          <Text className="font-poppins text-[14px] leading-[21px] text-ink dark:text-night-text">{message}</Text>
         </Animated.View>
-      ) : (
-        <Animated.View exiting={FadeOut.duration(120)}>
-          <TypingDots />
-        </Animated.View>
-      )}
+        {revealed ? null : (
+          <Animated.View exiting={FadeOut.duration(120)} style={{ position: 'absolute', left: 0, top: 0 }}>
+            <TypingDots />
+          </Animated.View>
+        )}
+      </View>
+      <View className="mt-3">{children}</View>
     </Animated.View>
   );
 }

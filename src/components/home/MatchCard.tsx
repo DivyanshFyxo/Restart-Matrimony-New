@@ -5,12 +5,18 @@ import { useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { PressableOpacity } from "@/components/ui/PressableOpacity";
 
+import { AppIcon } from "@/components/ui/AppIcon";
 import { AppText } from "@/components/ui/AppText";
 import { PressableScale } from "@/components/ui/PressableScale";
 import type { ProfileSummary } from "@/schemas/home";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { interestCardState } from "@/utils/interest";
 import { profileImageSource } from "@/utils/image";
+
+/** Shared with the loading placeholder, so nothing jumps when photos arrive. */
+export const MATCH_PHOTO_RATIO = 1.2;
+export const MATCH_CARD_PADDING = 6;
+export const MATCH_ACTION_HEIGHT = 40;
 
 type MatchCardProps = {
   profile: ProfileSummary;
@@ -56,208 +62,159 @@ export function MatchCard({
         ? `Interest received from ${profile.name}`
         : `Send interest to ${profile.name}`;
 
-  const interestBg =
-    sending || interestState === "none"
-      ? colors.accent
-      : interestReceived
-        ? colors.primarySoft
-        : colors.primary;
+  const actionText = sending
+    ? "Sending"
+    : interestState === "accepted"
+      ? "Accepted"
+      : interestSent
+        ? "Interest sent"
+        : interestReceived
+          ? "Likes you"
+          : "Send interest";
 
-  const photoH = Math.round(width * 1.3);
-  const actionSize = Math.max(ms(40), 40);
-  const frame = featured ? ms(4) : 0;
-  const footerH = featured ? ms(34) : 0;
-  const cardH = photoH + footerH + frame * 2;
+  const photoH = Math.round(width * MATCH_PHOTO_RATIO);
   const hasScore = profile.matchPercent !== undefined;
-
-  // The action button is positioned against the whole card, so on the featured
-  // card it must clear the footer; the name lives inside the photo area.
-  const actionBottom = frame + spacing.sm + (featured ? footerH : 0);
-  const insetLeft = frame + spacing.sm;
-
-  const meta = [
-    profile.age ? `${profile.age} Yr` : null,
-    profile.city ?? profile.profession ?? null,
-  ]
+  const meta = [profile.age, profile.city ?? profile.profession]
     .filter(Boolean)
-    .join(" | ");
+    .join(" \u00B7 ");
+  const pill = {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: ms(4),
+    paddingHorizontal: ms(9),
+    paddingVertical: ms(3),
+    borderRadius: radii.pill,
+  } as const;
 
   return (
-    <View style={{ width }}>
+    <View
+      style={{
+        width,
+        padding: MATCH_CARD_PADDING,
+        borderRadius: radii.xl,
+        borderWidth: 1,
+        borderColor: featured ? colors.primary : colors.cardBorder,
+        backgroundColor: colors.card,
+      }}
+    >
       <PressableScale
         onPress={() => onPress(profile)}
         accessibilityRole="button"
         accessibilityLabel={`${profile.name}${profile.age ? `, ${profile.age}` : ""}${hasScore ? `, ${profile.matchPercent}% match` : ""}`}
-        style={{ width, height: cardH, borderRadius: radii.xl }}
+        style={{
+          height: photoH,
+          borderRadius: radii.xl - MATCH_CARD_PADDING,
+          overflow: "hidden",
+          backgroundColor: colors.skeleton,
+        }}
       >
+        <Image
+          source={profileImageSource(profile.photo, profile.gender)}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          contentPosition="top center"
+          transition={250}
+          recyclingKey={profile.id}
+        />
+        {/* Keeps the name readable on bright photos */}
+        <LinearGradient
+          colors={["transparent", "rgba(19,15,26,0.85)"]}
+          locations={[0.5, 1]}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
+
+        {hasScore ? (
+          <View
+            style={[
+              pill,
+              {
+                position: "absolute",
+                top: spacing.sm,
+                left: spacing.sm,
+                backgroundColor: featured ? colors.primary : "#fff",
+              },
+            ]}
+          >
+            <Ionicons
+              name="heart"
+              size={ms(11)}
+              color={featured ? "#fff" : colors.primary}
+            />
+            <AppText
+              variant="captionMedium"
+              maxFontSizeMultiplier={1.2}
+              style={{ color: featured ? "#fff" : "#1A1A1A" }}
+            >
+              {profile.matchPercent}%{featured ? " Perfect match" : " match"}
+            </AppText>
+          </View>
+        ) : null}
+
         <View
           style={{
-            flex: 1,
-            borderRadius: radii.lg,
-            borderWidth: frame,
-            borderColor: colors.primary,
-            overflow: "hidden",
-            backgroundColor: colors.skeleton,
+            position: "absolute",
+            left: spacing.md,
+            right: spacing.md,
+            bottom: spacing.sm,
           }}
         >
-          {/* Photo */}
-          <View style={{ height: photoH, backgroundColor: colors.skeleton }}>
-            <Image
-              source={profileImageSource(profile.photo, profile.gender)}
-              style={StyleSheet.absoluteFill}
-              contentFit="cover"
-              transition={250}
-              recyclingKey={profile.id}
-            />
-
-            {/* Cinematic gradient so the name stays readable */}
-            <LinearGradient
-              colors={["transparent", "rgba(0,0,0,0.18)", "rgba(0,0,0,0.82)"]}
-              locations={[0.35, 0.58, 1]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 0, y: 1 }}
-              style={StyleSheet.absoluteFill}
-              pointerEvents="none"
-            />
-
-            {/* Bottom: name, age and city */}
-            <View
-              style={{
-                position: "absolute",
-                left: insetLeft,
-                right: actionSize + spacing.md + spacing.xs + frame,
-                bottom: spacing.sm,
-                gap: 1,
-              }}
-            >
-              <AppText
-                style={{
-                  fontFamily: "Poppins_700Bold",
-                  fontSize: ms(17),
-                  lineHeight: ms(23),
-                  color: "#fff",
-                }}
-                numberOfLines={1}
-              >
-                {profile.name}
-                {profile.age ? `, ${profile.age}` : ""}
-              </AppText>
-              {meta ? (
-                <AppText
-                  style={{
-                    fontFamily: "Poppins_400Regular",
-                    fontSize: ms(12),
-                    lineHeight: ms(17),
-                    color: "rgba(255,255,255,0.82)",
-                  }}
-                  numberOfLines={1}
-                >
-                  {meta}
-                </AppText>
-              ) : null}
-            </View>
-          </View>
-
-          {/* Featured footer */}
-          {featured && (
-            <View
-              style={{
-                height: footerH,
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: colors.primary,
-              }}
-            >
-              <AppText
-                style={{
-                  fontFamily: "Poppins_700Bold",
-                  fontSize: ms(13),
-                  lineHeight: ms(18),
-                  color: "#fff",
-                  letterSpacing: 1.2,
-                }}
-              >
-                PERFECT MATCH
-              </AppText>
-            </View>
-          )}
+          <AppText
+            variant="lead"
+            numberOfLines={1}
+            style={{ color: "#fff", fontFamily: "Poppins_600SemiBold" }}
+          >
+            {profile.name}
+          </AppText>
+          {meta ? (
+            <AppText variant="caption" color="textInverse" numberOfLines={1}>
+              {meta}
+            </AppText>
+          ) : null}
         </View>
       </PressableScale>
 
-      {/* Match score tab — coral, centred on the top edge */}
-      {hasScore && (
-        <View
-          pointerEvents="none"
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            right: 0,
-            alignItems: "center",
-          }}
-        >
-          <View
-            style={{
-              minWidth: width * 0.55,
-              alignItems: "center",
-              backgroundColor: colors.primary,
-              paddingHorizontal: ms(12),
-              paddingVertical: ms(2),
-              borderBottomLeftRadius: ms(9),
-              borderBottomRightRadius: ms(9),
-            }}
-          >
-            <AppText
-              style={{
-                fontFamily: "Poppins_600SemiBold",
-                fontSize: ms(12),
-                lineHeight: ms(16),
-                color: "#fff",
-              }}
-            >
-              {profile.matchPercent}% Match
-            </AppText>
-          </View>
-        </View>
-      )}
-
-      {/* Send interest — purple circle, bottom right (sibling of the card pressable).
-          Filled coral plane once sent, soft mail icon when they sent first. */}
+      {/* Someone who already sent an interest is answered on their profile. */}
       <PressableOpacity
-        onPress={() => void handleSendInterest()}
-        disabled={interestDisabled}
-        accessibilityState={{ disabled: interestDisabled, busy: sending }}
-        hitSlop={10}
+        onPress={() =>
+          interestReceived ? onPress(profile) : void handleSendInterest()
+        }
+        disabled={sending || interestSent}
+        accessibilityState={{ disabled: sending || interestSent, busy: sending }}
         accessibilityRole="button"
         accessibilityLabel={interestLabel}
-        pressedOpacity={1}
-        pressedScale={0.9}
         style={{
-          position: "absolute",
-          right: frame + spacing.sm,
-          bottom: actionBottom,
-          width: actionSize,
-          height: actionSize,
-          borderRadius: actionSize / 2,
-          backgroundColor: interestBg,
+          flexDirection: "row",
           alignItems: "center",
           justifyContent: "center",
-          shadowColor: interestBg,
-          shadowOffset: { width: 0, height: 3 },
-          shadowOpacity: interestReceived ? 0.15 : 0.4,
-          shadowRadius: 6,
-          elevation: 5,
+          gap: spacing.xs,
+          height: ms(MATCH_ACTION_HEIGHT),
+          marginTop: MATCH_CARD_PADDING,
+          borderRadius: radii.xl - MATCH_CARD_PADDING,
+          backgroundColor: interestSent
+            ? colors.skeleton
+            : interestReceived
+              ? colors.accentSoft
+              : colors.primarySoft,
         }}
       >
         {sending ? (
-          <ActivityIndicator size="small" color="#fff" />
-        ) : interestReceived ? (
-          <Ionicons name="mail-outline" size={ms(19)} color={colors.primary} />
-        ) : interestSent ? (
-          <Ionicons name="paper-plane" size={ms(19)} color="#fff" />
+          <ActivityIndicator size="small" color={colors.primary} />
         ) : (
-          <Ionicons name="paper-plane-outline" size={ms(19)} color="#fff" />
+          <AppIcon
+            name={
+              interestReceived ? "letter" : interestSent ? "heart" : "plane"
+            }
+            size={ms(18)}
+          />
         )}
+        <AppText
+          variant="label"
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.15}
+        >
+          {actionText}
+        </AppText>
       </PressableOpacity>
     </View>
   );

@@ -1,23 +1,25 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { router } from "expo-router";
+import { router, Stack, useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import { useController, useForm } from "react-hook-form";
-import { Text, View } from "react-native";
+import { BackHandler, Keyboard, View } from "react-native";
 
-import { getErrorMessage } from "@/api/errors";
-import { Button } from "@/components/ui/Button";
+import { getFormErrorMessage } from "@/api/errors";
 import { FieldMessage, FormErrorBanner } from "@/components/ui/FieldMessage";
 import { FormInput } from "@/components/ui/FormFields";
+import { AuthButton } from "@/components/auth/AuthButton";
 import { AuthScreen } from "@/components/auth/AuthScreen";
+import { AuthSwitch } from "@/components/auth/AuthSwitch";
 import { ChoiceChips } from "@/components/auth/ChoiceChips";
 import { DateField } from "@/components/auth/DateField";
-import { MatchmakerBubble } from "@/components/auth/MatchmakerBubble";
 import { PhoneField } from "@/components/auth/PhoneField";
-import {
-  showSocialComingSoon,
-  SocialAuthRow,
-} from "@/components/auth/SocialAuthRow";
-import { DEFAULT_COUNTRY } from "@/constants/countries";
+import { StepProgress } from "@/components/auth/StepProgress";
+import { STEP_SLIDE_MS } from "@/components/auth/StepSlider";
+import { Doodle, type DoodleName } from "@/components/ui/Doodle";
+import { COUNTRIES, DEFAULT_COUNTRY } from "@/constants/countries";
 import { useRegister } from "@/hooks/useAuthFlow";
+import { useTypingErrors } from "@/hooks/useTypingErrors";
+import { useAppTheme } from "@/theme/useAppTheme";
 import {
   signupSchema,
   type ProfileFor,
@@ -40,9 +42,28 @@ const PROFILE_OPTIONS: readonly { value: ProfileFor; label: string }[] = [
   { value: "OTHER", label: "Other" },
 ];
 
+/** Fields that must be right before leaving each step. */
+const STEP_FIELDS = [["profileFor"], ["fullName", "dob"], ["phone"]] as const;
+
+/** Answers with a fixed length can be checked as soon as they are typed. */
+const isComplete = (name: keyof SignupValues, value: unknown) =>
+  name === "profileFor" ||
+  (name === "dob" && String(value).length === "DD/MM/YYYY".length) ||
+  (name === "phone" &&
+    String(value).length === COUNTRIES[DEFAULT_COUNTRY].maxLength);
+
+function StepArt({ name, width }: { name: DoodleName; width: number }) {
+  const { ms } = useAppTheme();
+  return (
+    <View style={{ alignItems: "center" }}>
+      <Doodle name={name} width={ms(width)} />
+    </View>
+  );
+}
+
 export default function SignupScreen() {
   const register = useRegister();
-  const { control, handleSubmit, setFocus, getValues } = useForm<SignupValues>({
+  const form = useForm<SignupValues>({
     resolver: zodResolver(signupSchema),
     defaultValues: {
       profileFor: undefined,
@@ -51,12 +72,68 @@ export default function SignupScreen() {
       countryIso: DEFAULT_COUNTRY,
       phone: "",
     },
-    mode: "onTouched",
+    mode: "onSubmit",
+    reValidateMode: "onSubmit",
   });
+  const { control, handleSubmit, setFocus, getValues, trigger } = form;
+  const checkOnBlur = useTypingErrors(form, isComplete);
   const profileFor = useController({ control, name: "profileFor" });
   const dob = useController({ control, name: "dob" });
-  const country = useController({ control, name: "countryIso" });
   const phone = useController({ control, name: "phone" });
+  const [step, setStep] = useState<{
+    index: number;
+    forward?: boolean;
+  }>({ index: 0 });
+
+  const goTo = (index: number) => {
+    setStep((current) => ({ index, forward: index > current.index }));
+  };
+
+  // Type on in the new step once it has slid in, with the keyboard still open.
+  // Going back, or on to a step that is filled already, closes it.
+  useEffect(() => {
+    if (step.forward === undefined) return;
+    const field = ([null, "fullName", "phone"] as const)[step.index];
+    if (!step.forward || !field || getValues(field)) {
+      Keyboard.dismiss();
+      return;
+    }
+    const id = setTimeout(() => setFocus(field), STEP_SLIDE_MS + 40);
+    return () => clearTimeout(id);
+  }, [step, getValues, setFocus]);
+
+  // `from` ignores a second tap on a step that is already sliding away.
+  const goNext = async (from: number) => {
+    const fields = STEP_FIELDS[from];
+    if (from !== step.index || !fields) return;
+    if (await trigger(fields, { shouldFocus: true })) goTo(from + 1);
+  };
+
+  const goBack = () => {
+    if (register.isPending) return;
+    if (step.index > 0) {
+      register.reset();
+      goTo(step.index - 1);
+    } else if (router.canGoBack()) router.back();
+    else router.replace("/welcome");
+  };
+
+  // Android's back button goes one step back too.
+  useFocusEffect(
+    useCallback(() => {
+      if (step.index === 0) return;
+      const subscription = BackHandler.addEventListener(
+        "hardwareBackPress",
+        () => {
+          if (!register.isPending) {
+            setStep(({ index }) => ({ index: index - 1, forward: false }));
+          }
+          return true;
+        },
+      );
+      return () => subscription.remove();
+    }, [step.index, register.isPending]),
+  );
 
   const onSubmit = () => {
     void handleSubmit((values) => {
@@ -75,93 +152,127 @@ export default function SignupScreen() {
     })();
   };
 
-  return (
-    <AuthScreen
-      title="Create Your Profile"
-      footer={
-        <View>
-          <Button
-            title="Create Account"
-            shape="rounded"
-            elevated
-            textClassName="font-poppins-semibold"
-            loading={register.isPending}
-            onPress={onSubmit}
-          />
-          <View className="mt-4 flex-row justify-center">
-            <Text className="font-poppins text-[13px] text-ink dark:text-night-text">
-              Already have an account?{" "}
-            </Text>
-            <Text
-              onPress={() => router.replace("/login")}
-              accessibilityRole="link"
-              className="font-poppins-medium text-[13px] text-primary underline"
-            >
-              Log In
-            </Text>
+  const forSelf = profileFor.field.value === "SELF";
+  const relation = PROFILE_OPTIONS.find(
+    ({ value }) => value === profileFor.field.value,
+  )?.label.toLowerCase();
+  const them =
+    !relation || profileFor.field.value === "OTHER"
+      ? "them"
+      : `your ${relation}`;
+
+  const steps = [
+    {
+      title: "Who is this profile for?",
+      description: "You can sign up for yourself or for someone close to you.",
+      art: <StepArt name="couple-bench" width={156} />,
+      children: (
+        <View style={{ gap: 20 }}>
+          <View>
+            <ChoiceChips
+              options={PROFILE_OPTIONS}
+              value={profileFor.field.value}
+              onChange={profileFor.field.onChange}
+              accessibilityLabel="Who is this profile for"
+            />
+            <FieldMessage error={profileFor.fieldState.error?.message} />
           </View>
-          {/* <SocialAuthRow
-            onPress={showSocialComingSoon}
-            disabled={register.isPending}
-          /> */}
+          <AuthButton title="Continue" onPress={() => void goNext(0)} />
         </View>
-      }
-    >
-      <FormErrorBanner
-        message={register.isError ? getErrorMessage(register.error) : null}
-      />
-
-      <MatchmakerBubble message="Hello👋 I’m your match maker AI. For whom are you creating this profile?">
-        {(revealed) => (
-          <ChoiceChips
-            options={PROFILE_OPTIONS}
-            value={profileFor.field.value}
-            onChange={(value) => {
-              profileFor.field.onChange(value);
-              if (!getValues("fullName"))
-                setTimeout(() => setFocus("fullName"), 150);
-            }}
-            animateIn={revealed}
-            accessibilityLabel="Who is this profile for"
+      ),
+    },
+    {
+      title: forSelf ? "Tell us about you" : `Tell us about ${them}`,
+      description: "This is how matches will know the profile.",
+      art: <StepArt name="invite" width={132} />,
+      children: (
+        <View style={{ gap: 16 }}>
+          <FormInput
+            pill
+            control={control}
+            name="fullName"
+            label="Full name"
+            placeholder="Enter Your Full Name"
+            autoCapitalize="words"
+            autoComplete={forSelf ? "name" : "off"}
+            textContentType={forSelf ? "name" : "none"}
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => setFocus("dob")}
+            onBlur={() => checkOnBlur("fullName")}
+            accessibilityLabel="Full name"
           />
-        )}
-      </MatchmakerBubble>
-      <FieldMessage error={profileFor.fieldState.error?.message} />
+          <DateField
+            pill
+            value={dob.field.value}
+            onChange={dob.field.onChange}
+            onBlur={() => {
+              dob.field.onBlur();
+              checkOnBlur("dob");
+            }}
+            inputRef={dob.field.ref}
+            error={dob.fieldState.error?.message}
+            onSubmitEditing={() => void goNext(1)}
+          />
+          <View className="mt-1">
+            <AuthButton title="Continue" onPress={() => void goNext(1)} />
+          </View>
+        </View>
+      ),
+    },
+    {
+      title: "Your mobile number",
+      description: "We will text you a one-time code to confirm it.",
+      art: <StepArt name="chat" width={104} />,
+      children: (
+        <>
+          <FormErrorBanner
+            message={register.isError ? getFormErrorMessage(register.error) : null}
+          />
+          <View style={{ gap: 20 }}>
+            <PhoneField
+              value={phone.field.value}
+              onChangeText={(value) => {
+                if (register.isError) register.reset();
+                phone.field.onChange(value);
+              }}
+              onBlur={() => {
+                phone.field.onBlur();
+                checkOnBlur("phone");
+              }}
+              inputRef={phone.field.ref}
+              error={phone.fieldState.error?.message}
+              returnKeyType="go"
+              onSubmitEditing={onSubmit}
+            />
+            <AuthButton
+              title={register.isPending ? "Creating account" : "Create account"}
+              loading={register.isPending}
+              onPress={onSubmit}
+            />
+          </View>
+        </>
+      ),
+    },
+  ];
 
-      <View className="mt-5 gap-4">
-        <FormInput
-          control={control}
-          name="fullName"
-          placeholder="Your Full Name"
-          autoCapitalize="words"
-          autoComplete="name"
-          textContentType="name"
-          returnKeyType="next"
-          onSubmitEditing={() => setFocus("dob")}
-          accessibilityLabel="Full name"
-        />
-
-        <DateField
-          value={dob.field.value}
-          onChange={dob.field.onChange}
-          onBlur={dob.field.onBlur}
-          inputRef={dob.field.ref}
-          error={dob.fieldState.error?.message}
-          onSubmitEditing={() => setFocus("phone")}
-        />
-
-        <PhoneField
-          countryIso={country.field.value}
-          onCountryChange={country.field.onChange}
-          value={phone.field.value}
-          onChangeText={phone.field.onChange}
-          onBlur={phone.field.onBlur}
-          inputRef={phone.field.ref}
-          error={phone.fieldState.error?.message}
-          returnKeyType="go"
-          onSubmitEditing={onSubmit}
-        />
-      </View>
-    </AuthScreen>
+  return (
+    <>
+      {/* Swiping back would leave signup and lose the answers. */}
+      <Stack.Screen options={{ gestureEnabled: step.index === 0 }} />
+      <AuthScreen
+        header={<StepProgress step={step.index} count={STEP_FIELDS.length} />}
+        steps={steps}
+        stepIndex={step.index}
+        onBack={goBack}
+        footer={
+          <AuthSwitch
+            question="Already have an account?"
+            action="Log In"
+            onPress={() => router.replace("/login")}
+          />
+        }
+      />
+    </>
   );
 }

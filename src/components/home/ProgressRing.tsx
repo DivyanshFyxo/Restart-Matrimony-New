@@ -19,7 +19,8 @@ type ProgressRingProps = {
 export function ProgressRing({ value, size, strokeWidth }: ProgressRingProps) {
   const { colors } = useAppTheme();
   const stroke = strokeWidth ?? Math.max(3, size * 0.09);
-  const radius = (size - stroke) / 2;
+  // One point of room, so the round edge is never cut off.
+  const radius = (size - stroke) / 2 - 1;
   const circumference = 2 * Math.PI * radius;
   const progress = useSharedValue(0);
 

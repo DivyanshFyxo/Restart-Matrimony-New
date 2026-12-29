@@ -1,37 +1,60 @@
-import { useRouter } from "expo-router";
+import { Image } from "expo-image";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
+import { useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQueryClient } from "@tanstack/react-query";
 
 import {
   CARD_PEEK,
   MatchHeader,
-  MatchOverlay,
   SwipeCard,
   type SwipeDirection,
-  type SwipeRequest,
 } from "@/components/matches";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { DeckSkeleton } from "@/components/matches/DeckSkeleton";
+import { CompleteProfilePrompt } from "@/components/matches/CompleteProfilePrompt";
+import { EmptyScene } from "@/components/ui/EmptyScene";
 import {
   FLOATING_TAB_BAR_HEIGHT,
   floatingTabBarBottomInset,
 } from "@/components/ui/PremiumTabBar";
-import { Skeleton } from "@/components/ui/Skeleton";
 import type { MatchProfile } from "@/components/matches/match.types";
-import { useMatchSuggestions } from "@/api/matches/hooks/useMatches";
+import {
+  MAX_SUGGESTIONS,
+  useMatchSuggestions,
+} from "@/api/matches/hooks/useMatches";
+import {
+  countMatchFilters,
+  NO_MATCH_FILTERS,
+} from "@/api/matches/api/matchFilters";
+import { useMatchFiltersStore } from "@/api/matches/store/matchFilters.store";
+import { useMyProfile } from "@/api/profile/hooks/useProfile";
+import type { MatchSuggestion } from "@/api/profile/api/profile.type";
 import { likesApi } from "@/api/likes";
 import { aiChatApi } from "@/api/aiChat";
-import { hasHttpStatus } from "@/api/client/errorHandler";
+import {
+  hasHttpStatus,
+  isIncompleteProfileError,
+} from "@/api/client/errorHandler";
 import { queryKeys } from "@/hooks/queries/queryKeys";
 import { interactionsApi } from "@/api/interactions";
 import { useAppTheme } from "@/theme/useAppTheme";
-import { useMatchesStore } from "@/api/matches/store/matches.store";
-import { successNotificationHaptic } from "@/utils/haptic";
+import { oppositeGender } from "@/utils/gender";
 import { notify } from "@/utils/notify";
+import {
+  computeProfileStrength,
+  MIN_DISCOVER_STRENGTH,
+} from "@/utils/profileStrength";
+
+/** People asked for at first, and how many more each time. */
+const PAGE_SIZE = 20;
+/** Ask for more with this many cards left, i.e. after 15 of the first 20. */
+const LOAD_MORE_AT = 5;
+const NO_SUGGESTIONS: MatchSuggestion[] = [];
 
 export default function MatchesScreen() {
-  const { colors, spacing, radii, isTablet } = useAppTheme();
+  const { colors, spacing, isTablet } = useAppTheme();
   const insets = useSafeAreaInsets();
   // Clear the floating tab bar (bar + its bottom gap) plus breathing room, so
   // the card never runs underneath it on iOS or Android.
@@ -42,15 +65,24 @@ export default function MatchesScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
 
-  const matchesQuery = useMatchSuggestions();
-  const storedMatches = useMatchesStore((state) => state.bestMatches);
-  const sourceMatches = matchesQuery.data?.items ?? storedMatches;
+  const filters = useMatchFiltersStore((state) => state.filters);
+  const setFilters = useMatchFiltersStore((state) => state.setFilters);
+  const filterCount = countMatchFilters(filters);
+  // New filters start again from the first page.
+  const [paging, setPaging] = useState({ filters, limit: PAGE_SIZE });
+  const limit = paging.filters === filters ? paging.limit : PAGE_SIZE;
+  const matchesQuery = useMatchSuggestions(filters, limit);
+  const sourceMatches = matchesQuery.data?.items ?? NO_SUGGESTIONS;
+  const { data: myProfile } = useMyProfile();
+  const suggestedGender = oppositeGender(myProfile?.gender);
   const profiles = useMemo<MatchProfile[]>(
     () =>
       sourceMatches.map(({ profile, matchPercent }) => ({
         id: profile.id,
         name: profile.name,
         age: profile.age ?? 0,
+        // Picks the avatar when there is no photo.
+        gender: profile.gender,
         profession: profile.occupation ?? "",
         city: profile.city ?? "",
         distanceKm: 0,
@@ -62,25 +94,40 @@ export default function MatchesScreen() {
       })),
     [sourceMatches],
   );
+  const strength = useMemo(
+    () => (myProfile ? computeProfileStrength(myProfile) : null),
+    [myProfile],
+  );
   const [deck, setDeck] = useState<MatchProfile[]>([]);
-  const [request, setRequest] = useState<SwipeRequest | null>(null);
-  const [matched, setMatched] = useState<MatchProfile | null>(null);
-  const [compatibilityById, setCompatibilityById] = useState<Record<string, number>>({});
-  const token = useRef(0);
+  // Cards that were just decided on and are still flying out.
+  const [leaving, setLeaving] = useState<MatchProfile[]>([]);
+  // How often a card came back after a failed like; gives it a fresh start.
+  const [returns, setReturns] = useState<Record<string, number>>({});
+  // Cards gone so far. `front` follows it on the UI thread during a swipe.
+  const [gone, setGone] = useState(0);
+  const front = useSharedValue(0);
   const deckRef = useRef(deck);
-  const initialDeckRef = useRef<MatchProfile[]>([]);
-  const confirmedMatchIdsRef = useRef(new Set<string>());
-  const [busy, setBusy] = useState(false);
+  // Swiped people stay out when the list is loaded again; liked ones for good.
+  const seenIdsRef = useRef(new Set<string>());
+  const likedIdsRef = useRef(new Set<string>());
+  const deckFiltersRef = useRef(filters);
 
   useEffect(() => {
-    initialDeckRef.current = profiles;
-    confirmedMatchIdsRef.current.clear();
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- initialize swipe deck when server results arrive
-    setDeck(profiles);
-    setMatched(null);
-    setRequest(null);
-    setBusy(false);
-  }, [profiles]);
+    const restart = deckFiltersRef.current !== filters;
+    if (restart) {
+      deckFiltersRef.current = filters;
+      seenIdsRef.current = new Set(likedIdsRef.current);
+    }
+    const unseen = profiles.filter(({ id }) => !seenIdsRef.current.has(id));
+    setDeck((current) => {
+      if (restart) return unseen;
+      // Add new people at the back, so the card in front never changes.
+      const inDeck = new Set(current.map(({ id }) => id));
+      const added = unseen.filter(({ id }) => !inDeck.has(id));
+      return added.length > 0 ? [...current, ...added] : current;
+    });
+    if (restart) setLeaving([]);
+  }, [profiles, filters]);
 
   useEffect(() => {
     deckRef.current = deck;
@@ -91,18 +138,11 @@ export default function MatchesScreen() {
   const fetchCompatibility = useCallback(
     async (profile: MatchProfile) => {
       try {
-        const result = await queryClient.fetchQuery({
+        await queryClient.fetchQuery({
           queryKey: queryKeys.compatibility.byUser(profile.id),
           queryFn: () => aiChatApi.getCompatibilityScore(profile.id),
           staleTime: 1000 * 60 * 10,
         });
-        if (typeof result?.overallScore !== "number") return;
-        const percentage = Math.round(result.overallScore);
-        setCompatibilityById((prev) =>
-          prev[profile.id] === percentage
-            ? prev
-            : { ...prev, [profile.id]: percentage },
-        );
       } catch {
         // Best-effort here; /screen/restart-meter handles retry/error state.
       }
@@ -110,62 +150,68 @@ export default function MatchesScreen() {
     [queryClient],
   );
 
+  // The next faces are ready before their cards come into view.
+  useEffect(() => {
+    const photos = deck
+      .slice(3, 6)
+      .map(({ photo }) => photo)
+      .filter(Boolean);
+    if (photos.length > 0) void Image.prefetch(photos).catch(() => false);
+  }, [deck]);
+
   const visibleCards = useMemo(
-    () =>
-      deck
+    () => [
+      ...deck
         .slice(0, 3)
-        .map((profile, depth) => ({ profile, depth }))
+        .map((profile, depth) => ({ profile, depth, isLeaving: false }))
         .reverse(),
-    [deck],
+      ...leaving.map((profile) => ({ profile, depth: 0, isLeaving: true })),
+    ],
+    [deck, leaving],
   );
 
-  // Called from the card's worklet via runOnJS once a drag decides the direction.
-  const requestSwipe = useCallback(
-    async (direction: SwipeDirection) => {
-      const profile = deckRef.current[0];
-      if (!profile || busy) return;
-      setBusy(true);
+  // Saves the like after the card has left. If that fails, the card comes back.
+  const saveLike = useCallback(
+    async (profile: MatchProfile) => {
       try {
-        if (direction === "right") {
-          try {
-            const result = await likesApi.likeProfile(profile.id);
-            if (result.isMutual) confirmedMatchIdsRef.current.add(profile.id);
-          } catch (error) {
-            // 409 "Record already exists" = this profile was already liked
-            // (e.g. deck restarted). Treat as success silently: no toast,
-            // the swipe still goes through.
-            if (!hasHttpStatus(error, 409)) throw error;
-          }
-          void fetchCompatibility(profile);
-          // Invalidate home feed + matches so the home page reflects the like on refresh/navigate.
-          void queryClient.invalidateQueries({
-            queryKey: queryKeys.home.feed(),
-          });
-          void queryClient.invalidateQueries({
-            queryKey: queryKeys.matches.all,
-          });
-        } else {
-          await interactionsApi.log({
-            targetUserId: profile.id,
-            interactionType: "VIEW",
-            metadata: { source: "matches", swipe: "left" },
-          });
+        await likesApi.likeProfile(profile.id);
+      } catch (error) {
+        // 409 "Record already exists" = already liked, which is fine.
+        if (!hasHttpStatus(error, 409)) {
+          likedIdsRef.current.delete(profile.id);
+          seenIdsRef.current.delete(profile.id);
+          setLeaving((current) => current.filter(({ id }) => id !== profile.id));
+          setReturns((current) => ({
+            ...current,
+            [profile.id]: (current[profile.id] ?? 0) + 1,
+          }));
+          setGone((current) => current - 1);
+          front.set(withTiming(Math.round(front.get()) - 1, { duration: 240 }));
+          setDeck((current) => [
+            profile,
+            ...current.filter(({ id }) => id !== profile.id),
+          ]);
+          notify(
+            `Your like for ${profile.name} was not saved`,
+            "Their card is back in Discover, so you can try again.",
+          );
+          return;
         }
-      } catch {
-        notify(
-          direction === "right"
-            ? "Could not like this profile"
-            : "Could not skip this profile",
-          "Please try again.",
-        );
-        setBusy(false);
-        return;
       }
-      token.current += 1;
-      setRequest({ cardId: profile.id, direction, token: token.current });
-      setBusy(false);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.home.feed() });
+      // The deck already knows about the like, so it is not loaded again now.
+      const isDeck = (key: readonly unknown[]) =>
+        queryKeys.matches.suggestions().every((part, i) => key[i] === part);
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.matches.all,
+        predicate: ({ queryKey }) => !isDeck(queryKey),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.matches.suggestions(),
+        refetchType: "none",
+      });
     },
-    [busy, queryClient, fetchCompatibility],
+    [front, queryClient],
   );
 
   const openRestartMeter = useCallback(
@@ -182,38 +228,96 @@ export default function MatchesScreen() {
     [router],
   );
 
-  // Called from the card's exit animation once the card is off screen.
-  const handleSwiped = useCallback(
-    (direction: SwipeDirection) => {
-      const profile = deckRef.current[0];
-      if (!profile) return;
+  const openProfile = useCallback(
+    (profile: MatchProfile) => {
+      router.push({
+        pathname: "/screen/profile/[id]",
+        params: { id: profile.id },
+      });
+    },
+    [router],
+  );
 
-      setDeck((current) => current.slice(1));
-      setRequest(null);
+  const hasMore =
+    Boolean(matchesQuery.data?.hasMore) && !matchesQuery.isPlaceholderData;
+
+  // The card starts to leave: the next one comes forward at the same time.
+  const handleSwipe = useCallback(
+    (profile: MatchProfile, direction: SwipeDirection) => {
+      seenIdsRef.current.add(profile.id);
+      setLeaving((current) => [...current, profile]);
+      setGone((current) => current + 1);
+      setDeck((current) => current.filter(({ id }) => id !== profile.id));
 
       if (direction === "right") {
-        successNotificationHaptic();
-        if (confirmedMatchIdsRef.current.delete(profile.id)) {
-          setMatched(profile);
-        } else {
-          openRestartMeter(profile);
-        }
+        likedIdsRef.current.add(profile.id);
+        void fetchCompatibility(profile);
+        void saveLike(profile);
+      } else {
+        // Only a note for better suggestions; nothing to tell if it fails.
+        void interactionsApi
+          .log({
+            targetUserId: profile.id,
+            interactionType: "VIEW",
+            metadata: { source: "matches", swipe: "left" },
+          })
+          .catch(() => undefined);
+      }
+
+      if (deckRef.current.length - 1 <= LOAD_MORE_AT && hasMore) {
+        setPaging({
+          filters,
+          limit: Math.min(limit + PAGE_SIZE, MAX_SUGGESTIONS),
+        });
+      }
+    },
+    [fetchCompatibility, saveLike, hasMore, filters, limit],
+  );
+
+  // The card is off the screen.
+  const handleGone = useCallback(
+    (profile: MatchProfile, direction: SwipeDirection) => {
+      setLeaving((current) => current.filter(({ id }) => id !== profile.id));
+      // Not when the like has failed meanwhile and the card is back.
+      if (direction === "right" && likedIdsRef.current.has(profile.id)) {
+        openRestartMeter(profile);
       }
     },
     [openRestartMeter],
   );
 
   const startOver = () => {
-    setDeck(initialDeckRef.current);
-    setMatched(null);
-    setRequest(null);
-    token.current = 0;
+    seenIdsRef.current = new Set(likedIdsRef.current);
+    setDeck(profiles.filter(({ id }) => !likedIdsRef.current.has(id)));
   };
 
-  const goToMessages = useCallback(() => {
-    setMatched(null);
-    router.push("/messages");
-  }, [router]);
+  const openFilters = () => router.push("/screen/match-filters");
+
+  // Empty deck while the first or the next people are on their way.
+  const loading =
+    deck.length === 0 &&
+    (matchesQuery.isPending || matchesQuery.isPlaceholderData);
+
+  // Coming back from the profile editor: see if the profile is enough now.
+  const incomplete = isIncompleteProfileError(matchesQuery.error);
+  const recheckRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    recheckRef.current = incomplete ? () => void matchesQuery.refetch() : null;
+  });
+  useFocusEffect(useCallback(() => recheckRef.current?.(), []));
+
+  const completeProfile = (
+    <CompleteProfilePrompt
+      strength={strength ?? computeProfileStrength(undefined)}
+      detailsMissing={incomplete}
+      bottomInset={cardBottomGap}
+      refreshing={matchesQuery.isFetching}
+      onRefresh={() => void matchesQuery.refetch()}
+      onOpenSection={(section) =>
+        router.push(`/edit-profile/${section}`)
+      }
+    />
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -226,7 +330,10 @@ export default function MatchesScreen() {
           alignSelf: "center",
         }}
       >
-        <MatchHeader count={deck.length} />
+        <MatchHeader
+          filterCount={filterCount}
+          onFilterPress={openFilters}
+        />
 
         <View
           style={{
@@ -236,33 +343,7 @@ export default function MatchesScreen() {
             paddingHorizontal: spacing.lg,
           }}
         >
-          {matchesQuery.isPending ? (
-            <View
-              style={{
-                flex: 1,
-                width: "100%",
-                maxWidth: isTablet ? 420 : undefined,
-                marginTop: CARD_PEEK * 2 + spacing.md,
-                marginBottom: cardBottomGap,
-              }}
-            >
-              <Skeleton
-                style={{ flex: 1 }}
-                height={0}
-                radius={radii.xxl}
-              />
-            </View>
-          ) : matchesQuery.isError ? (
-            <View style={{ flex: 1, justifyContent: "center" }}>
-              <EmptyState
-                icon="cloud-offline-outline"
-                title="Could not load matches"
-                message="Check your connection and try again."
-                actionLabel="Try again"
-                onAction={() => void matchesQuery.refetch()}
-              />
-            </View>
-          ) : deck.length > 0 ? (
+          {visibleCards.length > 0 ? (
             <View
               style={{
                 flex: 1,
@@ -274,62 +355,87 @@ export default function MatchesScreen() {
                 marginBottom: cardBottomGap,
               }}
             >
-              {visibleCards.map(({ profile, depth }) => (
+              {visibleCards.map(({ profile, depth, isLeaving }) => (
                 <SwipeCard
-                  key={profile.id}
+                  key={`${profile.id}:${returns[profile.id] ?? 0}`}
                   profile={profile}
                   depth={depth}
-                  isTop={depth === 0}
-                  request={request}
-                  onRequestSwipe={requestSwipe}
-                  onSwiped={handleSwiped}
-                  onProfilePress={() => {
-                    router.push({
-                      pathname: "/screen/profile/[id]",
-                      params: { id: profile.id },
-                    });
-                  }}
+                  order={isLeaving ? 0 : gone + depth}
+                  front={front}
+                  fallbackGender={suggestedGender}
+                  isTop={depth === 0 && !isLeaving}
+                  leaving={isLeaving}
+                  onSwipe={handleSwipe}
+                  onGone={handleGone}
+                  onProfilePress={openProfile}
                 />
               ))}
             </View>
+          ) : loading ? (
+            <View
+              style={{
+                flex: 1,
+                width: "100%",
+                maxWidth: isTablet ? 420 : undefined,
+                marginTop: CARD_PEEK * 2 + spacing.md,
+                marginBottom: cardBottomGap,
+              }}
+            >
+              <DeckSkeleton />
+            </View>
+          ) : deck.length === 0 && incomplete ? (
+            completeProfile
+          ) : matchesQuery.isError && deck.length === 0 ? (
+            <EmptyScene
+              art="offline"
+              title="We lost the connection"
+              message="Your matches could not be loaded. Check your internet and try again."
+              action={{
+                label: "Try again",
+                onPress: () => void matchesQuery.refetch(),
+                loading: matchesQuery.isFetching,
+              }}
+              bottomInset={cardBottomGap}
+            />
+          ) : profiles.length === 0 && filterCount > 0 ? (
+            <EmptyScene
+              art="search"
+              title="No one fits these filters"
+              message="Try a wider age range, or remove a filter or two."
+              action={{ label: "Change filters", onPress: openFilters }}
+              secondaryAction={{
+                label: "Clear all filters",
+                onPress: () => setFilters(NO_MATCH_FILTERS),
+              }}
+              bottomInset={cardBottomGap}
+            />
+          ) : profiles.length === 0 &&
+            strength &&
+            strength.percent < MIN_DISCOVER_STRENGTH ? (
+            completeProfile
           ) : profiles.length === 0 ? (
-            <View style={{ flex: 1, justifyContent: "center" }}>
-              <EmptyState
-                icon="heart-outline"
-                title="No matches yet"
-                message="New recommendations will appear here based on your profile and preferences. Check back soon."
-                actionLabel="Refresh matches"
-                onAction={() => void matchesQuery.refetch()}
-                loading={matchesQuery.isFetching}
-              />
-            </View>
+            <EmptyScene
+              art="table"
+              title="We're saving you a seat"
+              message="There is no one new to show yet. Check back soon for people who suit you."
+              action={{
+                label: "Check again",
+                onPress: () => void matchesQuery.refetch(),
+                loading: matchesQuery.isFetching,
+              }}
+              bottomInset={cardBottomGap}
+            />
           ) : (
-            <View style={{ flex: 1, justifyContent: "center" }}>
-              <EmptyState
-                icon="sparkles-outline"
-                title="You're all caught up"
-                message="You've seen all recommended profiles for now. Check back later for new matches or review them again."
-                actionLabel="Start over"
-                onAction={startOver}
-              />
-            </View>
+            <EmptyScene
+              art="cards"
+              title="You've met everyone for now"
+              message="New people join every day. Until then, you can go through these profiles again."
+              action={{ label: "See them again", onPress: startOver }}
+              bottomInset={cardBottomGap}
+            />
           )}
         </View>
       </View>
-
-      {matched ? (
-        <MatchOverlay
-          profile={matched}
-          compatibilityPercent={compatibilityById[matched.id]}
-          onKeepSwiping={() => setMatched(null)}
-          onMessages={goToMessages}
-          onViewCompatibility={() => {
-            const target = matched;
-            setMatched(null);
-            openRestartMeter(target);
-          }}
-        />
-      ) : null}
     </View>
   );
 }

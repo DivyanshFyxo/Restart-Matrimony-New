@@ -1,6 +1,4 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
-import type { ComponentProps } from "react";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, {
@@ -10,6 +8,7 @@ import Animated, {
   withSpring,
 } from "react-native-reanimated";
 
+import { AppIcon, type AppIconName } from "@/components/ui/AppIcon";
 import { AppText } from "@/components/ui/AppText";
 import {
   getNotificationTime,
@@ -19,8 +18,6 @@ import {
 import { useAppTheme } from "@/theme/useAppTheme";
 import { lightImpactHaptic } from "@/utils/haptic";
 import { profileImageSource } from "@/utils/image";
-
-type IconName = ComponentProps<typeof Ionicons>["name"];
 
 const SPRING = { damping: 18, stiffness: 320, mass: 0.6 } as const;
 const AVATAR_SIZE = 50;
@@ -32,7 +29,7 @@ const staticStyles = StyleSheet.create({
 });
 
 type Presentation = {
-  icon: IconName;
+  icon: AppIconName;
   tint: string;
   soft: string;
   label: string;
@@ -45,28 +42,28 @@ function getPresentation(
   switch (type) {
     case "interest":
       return {
-        icon: "heart",
+        icon: "letter",
         tint: colors.primary,
         soft: colors.primarySoft,
         label: "Interested in you",
       };
     case "match":
       return {
-        icon: "sparkles",
+        icon: "rings",
         tint: colors.accent,
         soft: colors.accentSoft,
         label: "New match",
       };
     case "like":
       return {
-        icon: "thumbs-up",
+        icon: "heart-filled",
         tint: colors.primary,
         soft: colors.primarySoft,
         label: "Liked your profile",
       };
     default:
       return {
-        icon: "megaphone",
+        icon: "bell",
         tint: colors.textMuted,
         soft: colors.card,
         label: "Update",
@@ -177,11 +174,7 @@ export function NotificationItem({
                     justifyContent: "center",
                   }}
                 >
-                  <Ionicons
-                    name={presentation.icon}
-                    size={ms(22)}
-                    color={presentation.tint}
-                  />
+                  <AppIcon name={presentation.icon} size={ms(25)} />
                 </View>
               ) : (
                 <>
@@ -222,10 +215,11 @@ export function NotificationItem({
                       justifyContent: "center",
                     }}
                   >
-                    <Ionicons
+                    <AppIcon
                       name={presentation.icon}
-                      size={ms(11)}
-                      color={colors.textInverse}
+                      size={ms(12)}
+                      color="#FFFFFF"
+                      accent="#FFFFFF"
                     />
                   </View>
                 </>
@@ -299,10 +293,11 @@ export function NotificationItem({
                   backgroundColor: presentation.soft,
                 }}
               >
-                <Ionicons
+                <AppIcon
                   name={presentation.icon}
-                  size={ms(11)}
+                  size={ms(14)}
                   color={presentation.tint}
+                  accent={presentation.tint}
                 />
                 <AppText
                   variant="caption"
@@ -319,7 +314,7 @@ export function NotificationItem({
               {/* {item.profileId ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: ms(5), marginTop: ms(5), paddingHorizontal: ms(10), paddingVertical: ms(5), borderRadius: ms(14), backgroundColor: colors.primarySoft }}>
                   <AppText variant="caption" color="primary" style={{ fontSize: ms(11), fontWeight: '600' }}>View profile</AppText>
-                  <Ionicons name="arrow-forward" size={ms(12)} color={colors.primary} />
+                  <AppIcon name="arrow" size={ms(12)} color={colors.primary} />
                 </View>
               ) : null} */}
             </View>

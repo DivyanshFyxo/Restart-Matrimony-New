@@ -14,6 +14,7 @@ export default function IntrestInfo() {
   const updateProfile = useUpdateProfile();
 
   const [interests, setInterests] = useState<string[]>([]);
+  const [changed, setChanged] = useState(false);
 
   const hydratedRef = useRef(false);
   useEffect(() => {
@@ -50,6 +51,7 @@ export default function IntrestInfo() {
     <UpdateProfileShell
       title="Interests"
       nextLoading={updateProfile.isPending}
+      hasChanges={changed}
       onCancel={() => router.back()}
       onSubmit={() => void handleSave()}
     >
@@ -57,7 +59,10 @@ export default function IntrestInfo() {
         <InterestsInput
           label="Your interests"
           value={interests}
-          onChange={setInterests}
+          onChange={(next) => {
+            setChanged(true);
+            setInterests(next);
+          }}
           placeholder="e.g. Travelling"
           helperText="Type an interest and tap + to add it."
           maxCount={15}

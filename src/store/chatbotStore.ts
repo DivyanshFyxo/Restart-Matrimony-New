@@ -11,9 +11,12 @@ interface ChatbotStoreState {
   pendingChatbot: boolean;
   sessionId: string | null;
   isHydrated: boolean;
+  /** Signing up opens Restart AI instead of Home. Not stored: only for this sign-in. */
+  opensAfterSignIn: boolean;
 
   setPendingChatbot: (value: boolean) => void;
   setSessionId: (id: string | null) => void;
+  setOpensAfterSignIn: (value: boolean) => void;
   hydrate: () => Promise<void>;
 }
 
@@ -21,6 +24,9 @@ export const useChatbotStore = create<ChatbotStoreState>()((set) => ({
   pendingChatbot: false,
   sessionId: null,
   isHydrated: false,
+  opensAfterSignIn: false,
+
+  setOpensAfterSignIn: (value: boolean) => set({ opensAfterSignIn: value }),
 
   setPendingChatbot: (value: boolean) => {
     set({ pendingChatbot: value });

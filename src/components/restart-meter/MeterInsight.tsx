@@ -11,7 +11,7 @@ type Block =
 
 /**
  * The API joins its insights into one string. Lines shaped like
- * "Your strengths: A, B, C" become a titled group of chips; anything else,
+ * "Your strengths: A, B, C" become a titled line; anything else,
  * including ordinary sentences that contain a colon, stays as text.
  */
 export function parseInsight(summary: string): Block[] {
@@ -47,49 +47,33 @@ export function MeterInsight({ summary }: { summary: string }) {
           <AppText
             key={index}
             style={{
-              fontSize: t.fs(14.5),
-              lineHeight: t.fs(14.5) * 1.6,
-              color: C.bodyText,
+              fontSize: t.fs(14),
+              lineHeight: t.fs(14) * 1.6,
+              color: C.textSecondary,
             }}
           >
             {block.text}
           </AppText>
         ) : (
-          <View key={index} style={{ gap: t.spacing.sm }}>
+          <View key={index} style={{ gap: 2 }}>
             <AppText
               style={{
-                fontFamily: "Poppins_600SemiBold",
+                fontFamily: "Poppins_500Medium",
                 fontSize: t.fs(13),
                 color: C.textPrimary,
               }}
             >
               {block.title}
             </AppText>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7 }}>
-              {block.items.map((item) => (
-                <View
-                  key={item}
-                  style={{
-                    paddingHorizontal: 11,
-                    paddingVertical: 5,
-                    borderRadius: 999,
-                    backgroundColor: C.considerBg,
-                    borderWidth: 1,
-                    borderColor: C.considerBorder,
-                  }}
-                >
-                  <AppText
-                    style={{
-                      fontFamily: "Poppins_500Medium",
-                      fontSize: t.fs(12),
-                      color: C.accentSoft,
-                    }}
-                  >
-                    {item}
-                  </AppText>
-                </View>
-              ))}
-            </View>
+            <AppText
+              style={{
+                fontSize: t.fs(13),
+                lineHeight: t.fs(13) * 1.6,
+                color: C.textSecondary,
+              }}
+            >
+              {block.items.join(", ")}
+            </AppText>
           </View>
         ),
       )}

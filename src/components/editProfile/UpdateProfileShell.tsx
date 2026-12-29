@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Animated,
   BackHandler,
   Keyboard,
@@ -35,6 +36,8 @@ type UpdateProfileShellProps = {
   nextLoading?: boolean;
   /** Disables the save button (e.g. while the form is invalid). */
   submitDisabled?: boolean;
+  /** Hides the save bar, e.g. while there is nothing to save. */
+  hideFooter?: boolean;
   /** Label of the main button. */
   submitLabel?: string;
   /** Label shown while `nextLoading` is true. */
@@ -60,6 +63,7 @@ export function UpdateProfileShell({
   description,
   nextLoading = false,
   submitDisabled = false,
+  hideFooter = false,
   submitLabel = "Save changes",
   loadingLabel = "Saving…",
   hasChanges = true,
@@ -212,7 +216,10 @@ export function UpdateProfileShell({
       goBack();
       return;
     }
-    router.replace("/(tabs)/profile");
+    Alert.alert("Discard changes?", "Your changes have not been saved.", [
+      { text: "Keep editing", style: "cancel" },
+      { text: "Discard", style: "destructive", onPress: goBack },
+    ]);
   }, [canStepBack, goBack, hasChanges, onStepBack]);
 
   // Android hardware back button follows the same discard rule as the header arrow.
@@ -242,7 +249,10 @@ export function UpdateProfileShell({
   const label = nextLoading ? loadingLabel : submitLabel;
 
   return (
-    <SafeAreaView edges={["top", "bottom"]} style={styles.root}>
+    <SafeAreaView
+      edges={hideFooter ? ["top"] : ["top", "bottom"]}
+      style={styles.root}
+    >
       <KeyboardAvoidingView
         style={styles.keyboard}
         behavior="padding"
@@ -300,7 +310,10 @@ export function UpdateProfileShell({
         <ScrollView
           key={step} // a new step starts at the top
           style={{ flex: 1, backgroundColor: t.colors.surface }}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            hideFooter && { paddingBottom: t.spacing.xxl + t.insets.bottom },
+          ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode={
@@ -330,54 +343,56 @@ export function UpdateProfileShell({
         </ScrollView>
 
         {/* Footer */}
-        <View style={[styles.footer, styles.footerRow]}>
-          {canStepBack ? (
-            <PressableOpacity
-              onPress={handleCancel}
-              disabled={nextLoading}
-              accessibilityRole="button"
-              accessibilityLabel="Previous step"
-              style={styles.backButton}
-            >
-              <AppText style={{ fontFamily: "Poppins_600SemiBold" }}>
-                Back
-              </AppText>
-            </PressableOpacity>
-          ) : null}
-          <Animated.View style={{ flex: 1, transform: [{ scale }] }}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={label}
-              accessibilityState={{ disabled: blocked, busy: nextLoading }}
-              disabled={blocked}
-              onPress={() => {
-                if (blocked) return;
-                selectionHaptic();
-                Keyboard.dismiss();
-                onSubmit();
-              }}
-              onPressIn={() => animateScale(0.97)}
-              onPressOut={() => animateScale(1)}
-              style={[
-                styles.saveButton,
-                submitDisabled && !nextLoading
-                  ? { opacity: 0.45, ...styles.saveButtonDisabled }
-                  : { opacity: nextLoading ? 0.85 : 1 },
-              ]}
-            >
-              {nextLoading ? (
-                <ActivityIndicator size="small" color="#fff" />
-              ) : (
-                <Ionicons
-                  name="checkmark-circle-outline"
-                  size={t.ms(18)}
-                  color="#fff"
-                />
-              )}
-              <AppText style={styles.saveLabel}>{label}</AppText>
-            </Pressable>
-          </Animated.View>
-        </View>
+        {hideFooter ? null : (
+          <View style={[styles.footer, styles.footerRow]}>
+            {canStepBack ? (
+              <PressableOpacity
+                onPress={handleCancel}
+                disabled={nextLoading}
+                accessibilityRole="button"
+                accessibilityLabel="Previous step"
+                style={styles.backButton}
+              >
+                <AppText style={{ fontFamily: "Poppins_600SemiBold" }}>
+                  Back
+                </AppText>
+              </PressableOpacity>
+            ) : null}
+            <Animated.View style={{ flex: 1, transform: [{ scale }] }}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={label}
+                accessibilityState={{ disabled: blocked, busy: nextLoading }}
+                disabled={blocked}
+                onPress={() => {
+                  if (blocked) return;
+                  selectionHaptic();
+                  Keyboard.dismiss();
+                  onSubmit();
+                }}
+                onPressIn={() => animateScale(0.97)}
+                onPressOut={() => animateScale(1)}
+                style={[
+                  styles.saveButton,
+                  submitDisabled && !nextLoading
+                    ? { opacity: 0.45, ...styles.saveButtonDisabled }
+                    : { opacity: nextLoading ? 0.85 : 1 },
+                ]}
+              >
+                {nextLoading ? (
+                  <ActivityIndicator size="small" color="#fff" />
+                ) : (
+                  <Ionicons
+                    name="checkmark-circle-outline"
+                    size={t.ms(18)}
+                    color="#fff"
+                  />
+                )}
+                <AppText style={styles.saveLabel}>{label}</AppText>
+              </Pressable>
+            </Animated.View>
+          </View>
+        )}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

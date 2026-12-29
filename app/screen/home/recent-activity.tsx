@@ -8,7 +8,7 @@ import { InteractionCard } from "@/components/home/RecentInteractions";
 import { AppText } from "@/components/ui/AppText";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { IconButton } from "@/components/ui/IconButton";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { PhotoGridSkeleton } from "@/components/ui/CardSkeleton";
 import { useHomeFeed } from "@/hooks/queries/useHomeFeed";
 import { useHomeActions } from "@/hooks/useHomeActions";
 import type { ProfileSummary } from "@/schemas/home";
@@ -200,20 +200,15 @@ export default function RecentActivityScreen() {
 
         <View
           style={{
-            flexDirection: "row",
-            flexWrap: "wrap",
-            gap,
             padding: spacing.lg,
           }}
         >
-          {Array.from({ length: 6 }, (_, index) => (
-            <Skeleton
-              key={index}
-              width={cardWidth}
-              height={cardHeight}
-              radius={radii.xl}
-            />
-          ))}
+          <PhotoGridSkeleton
+            cardWidth={cardWidth}
+            cardHeight={cardHeight}
+            gap={gap}
+            radius={radii.xl}
+          />
         </View>
       </View>
     );

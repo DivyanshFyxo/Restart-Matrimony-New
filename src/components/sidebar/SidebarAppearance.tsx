@@ -1,6 +1,6 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { View } from "react-native";
 
+import { AppIcon, type AppIconName } from "@/components/ui/AppIcon";
 import { AppText } from "@/components/ui/AppText";
 import { type ThemeMode, useThemeStore } from "@/store/themeStore";
 import { useAppTheme } from "@/theme/useAppTheme";
@@ -11,10 +11,10 @@ import { SidebarPressable } from "./SidebarPressable";
 const OPTIONS: {
   mode: ThemeMode;
   label: string;
-  icon: React.ComponentProps<typeof Ionicons>["name"];
+  icon: AppIconName;
 }[] = [
-  { mode: "light", label: "Light", icon: "sunny-outline" },
-  { mode: "dark", label: "Dark", icon: "moon-outline" },
+  { mode: "light", label: "Light", icon: "sun" },
+  { mode: "dark", label: "Dark", icon: "moon" },
 ];
 
 /** Light / Dark switch. The choice is persisted by the theme store. */
@@ -49,18 +49,21 @@ export function SidebarAppearance() {
                 setThemeMode(option.mode);
               }}
               style={{
+                flexDirection: "row",
                 alignItems: "center",
-                gap: ms(4),
+                justifyContent: "center",
+                gap: spacing.sm,
                 paddingVertical: spacing.sm,
                 borderRadius: radii.lg,
-                backgroundColor: selected ? colors.primary : "transparent",
+                backgroundColor: selected ? "#6D2FE0" : "transparent",
               }}
               pressedStyle={{ opacity: 0.7 }}
             >
-              <Ionicons
+              <AppIcon
                 name={option.icon}
-                size={ms(18)}
+                size={ms(22)}
                 color={selected ? "#FFFFFF" : colors.textMuted}
+                accent={selected ? "#FFFFFF" : undefined}
               />
               <AppText
                 variant="caption"

@@ -5,7 +5,6 @@ import { memo, useCallback, useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 
 import { AppText } from "@/components/ui/AppText";
-import { EmptyState } from "@/components/ui/EmptyState";
 import { PressableScale } from "@/components/ui/PressableScale";
 import { SeeAllButton } from "@/components/ui/SeeAllButton";
 import type { ProfileSummary } from "@/schemas/home";
@@ -34,7 +33,7 @@ const MAX_CARDS = 8;
 
 const DEFAULT_INTERACTION_META: InteractionMeta = {
   label: "Activity",
-  icon: "sparkles",
+  icon: "time",
   color: "#8944FF",
 };
 
@@ -239,12 +238,13 @@ export const InteractionCard = memo(function InteractionCard({
   );
 });
 
+/** People who interacted lately. Hidden until there is someone to show. */
 export function RecentInteractions({
   profiles,
   onProfilePress,
   onSeeAll,
 }: RecentInteractionsProps) {
-  const { colors, spacing, radii, ms, width, isTablet } = useAppTheme();
+  const { spacing, ms, width, isTablet } = useAppTheme();
 
   const cardW = Math.round(
     Math.min(Math.max(width * (isTablet ? 0.28 : 0.43), ms(152)), ms(190)),
@@ -268,6 +268,8 @@ export function RecentInteractions({
 
   const keyExtractor = useCallback((p: ProfileSummary) => p.id, []);
 
+  if (profiles.length === 0) return null;
+
   return (
     <View>
       <View
@@ -281,75 +283,38 @@ export function RecentInteractions({
         }}
       >
         <View style={{ flex: 1 }}>
-          <AppText
-            style={{
-              fontFamily: "Poppins_700Bold",
-              fontSize: ms(17),
-              color: colors.text,
-            }}
-          >
-            Recent Activity
+          <AppText variant="h3" accessibilityRole="header">
+            Recent activity
           </AppText>
-          <AppText
-            style={{
-              fontFamily: "Poppins_400Regular",
-              fontSize: ms(11.5),
-              color: colors.textMuted,
-              marginTop: 1,
-            }}
-          >
-            {profiles.length > 0
-              ? `${profiles.length} ${profiles.length === 1 ? "person" : "people"} interacted with you`
-              : "People you interacted with"}
+          <AppText variant="caption" color="textMuted">
+            {`${profiles.length} ${profiles.length === 1 ? "person" : "people"} interacted with you`}
           </AppText>
         </View>
 
-        {profiles.length > 0 ? (
-          <SeeAllButton
-            count={profiles.length}
-            href="/screen/home/recent-activity"
-            onPress={onSeeAll}
-            accessibilityLabel="See all recent activity"
-          />
-        ) : null}
+        <SeeAllButton
+          count={profiles.length}
+          href="/screen/home/recent-activity"
+          onPress={onSeeAll}
+          accessibilityLabel="See all recent activity"
+        />
       </View>
 
-      {profiles.length === 0 ? (
-        <View
-          style={{
-            marginHorizontal: spacing.lg,
-            backgroundColor: colors.card,
-            borderRadius: radii.xl,
-            borderWidth: 1,
-            borderColor: colors.cardBorder,
-            padding: spacing.sm,
-          }}
-        >
-          <EmptyState
-            compact
-            icon="people-outline"
-            title="No recent activity yet"
-            message="Likes, saves and interests will appear here."
-          />
-        </View>
-      ) : (
-        <FlatList
-          data={visible}
-          keyExtractor={keyExtractor}
-          renderItem={renderItem}
-          ItemSeparatorComponent={renderSeparator}
-          horizontal
-          nestedScrollEnabled
-          initialNumToRender={4}
-          showsHorizontalScrollIndicator={false}
-          snapToInterval={snap}
-          decelerationRate="fast"
-          contentContainerStyle={{
-            paddingHorizontal: spacing.lg,
-            paddingBottom: spacing.xs,
-          }}
-        />
-      )}
+      <FlatList
+        data={visible}
+        keyExtractor={keyExtractor}
+        renderItem={renderItem}
+        ItemSeparatorComponent={renderSeparator}
+        horizontal
+        nestedScrollEnabled
+        initialNumToRender={4}
+        showsHorizontalScrollIndicator={false}
+        snapToInterval={snap}
+        decelerationRate="fast"
+        contentContainerStyle={{
+          paddingHorizontal: spacing.lg,
+          paddingBottom: spacing.xs,
+        }}
+      />
     </View>
   );
 }

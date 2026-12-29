@@ -15,6 +15,7 @@ export default function AboutMeStep() {
   const updateProfile = useUpdateProfile();
 
   const [aboutMe, setAboutMe] = useState("");
+  const [changed, setChanged] = useState(false);
 
   const hydratedRef = useRef(false);
   useEffect(() => {
@@ -45,13 +46,17 @@ export default function AboutMeStep() {
     <UpdateProfileShell
       title="About Me"
       nextLoading={updateProfile.isPending}
+      hasChanges={changed}
       onCancel={() => router.back()}
       onSubmit={() => void handleSave()}
     >
       <View style={{ gap: spacing.lg }}>
         <TextArea
           value={aboutMe}
-          onChangeText={setAboutMe}
+          onChangeText={(text) => {
+            setChanged(true);
+            setAboutMe(text);
+          }}
           label="About Me"
           placeholder="Tell us about yourself…"
           numberOfLines={6}

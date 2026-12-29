@@ -33,17 +33,32 @@ export default function PhotosStepScreen() {
   useEffect(() => {
     if (!profile || hydratedRef.current) return;
     hydratedRef.current = true;
-    if (!changedByUserRef.current && profile.photos?.length) {
-      setPhotos(profile.photos);
-      setPhotoReferences(
-        Object.fromEntries(
-          profile.photos.map((uri, index) => [uri, profile.galleryPictureReferences?.[index] ?? uri]),
-        ),
-      );
-    }
-    if (!changedByUserRef.current && profile.profilePhoto) {
-      setProfilePhoto(profile.profilePhoto);
-      setProfilePhotoReference(profile.profilePhotoReference ?? profile.profilePhoto);
+    if (!changedByUserRef.current) {
+      const gallery = profile.photos ?? [];
+      const mainPhoto = profile.profilePhoto;
+      // Keep the profile photo in the same list so it has a slot, stays out of
+      // the gallery grid, and returns to the gallery when another photo is
+      // picked as the main photo.
+      const allPhotos =
+        mainPhoto && !gallery.includes(mainPhoto) ? [mainPhoto, ...gallery] : gallery;
+      if (allPhotos.length) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- prefill form once when profile loads
+        setPhotos(allPhotos);
+        const references: Record<string, string | number> = Object.fromEntries(
+          gallery.map((uri, index) => [
+            uri,
+            profile.galleryPictureReferences?.[index] ?? uri,
+          ]),
+        );
+        if (mainPhoto && !gallery.includes(mainPhoto)) {
+          references[mainPhoto] = profile.profilePhotoReference ?? mainPhoto;
+        }
+        setPhotoReferences(references);
+      }
+      if (mainPhoto) {
+        setProfilePhoto(mainPhoto);
+        setProfilePhotoReference(profile.profilePhotoReference ?? mainPhoto);
+      }
     }
   }, [profile]);
 
@@ -93,7 +108,7 @@ export default function PhotosStepScreen() {
 
       await queryClient.invalidateQueries({ queryKey: queryKeys.profile.me() });
       successNotificationHaptic();
-      if (target) router.replace(`/edit-profile/${target}`);
+      if (target) router.push(`/edit-profile/${target}`);
       else router.dismissTo('/(tabs)/profile');
     } catch (error) {
       showPhotoUploadError('Could not save photos', error);
@@ -110,7 +125,7 @@ export default function PhotosStepScreen() {
       onSelectSection={(target) => {
         // Keep photo changes when jumping between steps.
         if (changedByUserRef.current) void handleSave(target);
-        else router.replace(`/edit-profile/${target}`);
+        else router.push(`/edit-profile/${target}`);
       }}
       onNext={() => void handleSave()}
     >

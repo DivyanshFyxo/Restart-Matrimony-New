@@ -1,4 +1,7 @@
+export { AuthArt } from './AuthArt';
+export { AuthButton } from './AuthButton';
 export { AuthScreen } from './AuthScreen';
+export { AuthSwitch } from './AuthSwitch';
 export { ChoiceChips } from './ChoiceChips';
 export { CountryPicker } from './CountryPicker';
 export { DateField } from './DateField';
@@ -6,4 +9,5 @@ export { GridBackdrop } from './GridBackdrop';
 export { MatchmakerBubble } from './MatchmakerBubble';
 export { OtpInput } from './OtpInput';
 export { PhoneField } from './PhoneField';
+export { StepProgress } from './StepProgress';
 export { showSocialComingSoon, SocialAuthRow, type SocialProvider } from './SocialAuthRow';

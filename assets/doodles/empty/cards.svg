@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="180" viewBox="0 0 240 180" fill="none">
+<path d="M28 104c-8-44 32-78 78-80 50-3 104 16 110 64 5 40-26 66-88 68-56 2-93-14-100-52z" fill="#8944FF" opacity=".12"/>
+<rect x="70" y="42" width="78" height="108" rx="13" transform="rotate(-14 109 96)" fill="#FFC0A8"/><rect x="92" y="38" width="78" height="108" rx="13" transform="rotate(11 131 92)" fill="#8944FF"/>
+<rect x="81" y="36" width="80" height="112" rx="13" fill="#FFF8F3"/><path d="M81 104h80v31c0 7-6 13-13 13H94c-7 0-13-6-13-13z" fill="#FFE3DB"/>
+<circle cx="121" cy="71" r="22" fill="#FFD9CC"/><path transform="translate(121 71) scale(1.5)" d="M0 9C-7 4-10 1-9-4-8-9-2-9 0-4 2-9 8-9 9-4 10 1 7 4 0 9z" fill="#FD595C"/><path d="M94 118h36M94 131h22" stroke="#E0B7A6" stroke-width="5" stroke-linecap="round"/>
+<circle cx="160" cy="142" r="19" fill="#3FA37A"/><path d="M151 142l7 7 12-14" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="50" cy="50" r="4" fill="#FFD36B"/><path transform="translate(200 50) scale(0.8)" d="M0 9C-7 4-10 1-9-4-8-9-2-9 0-4 2-9 8-9 9-4 10 1 7 4 0 9z" fill="#FF9A8B"/>
+</svg>
