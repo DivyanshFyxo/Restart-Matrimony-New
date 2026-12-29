@@ -1,8 +1,8 @@
-import '../global.css';
+import "../global.css";
 
 // Registers the Axios request/response interceptors (auth token + API logging).
 // Must run before any API call, so keep this import regardless of it looking unused.
-import '@/api/client/interceptors';
+import "@/api/client/interceptors";
 
 import {
   Poppins_400Regular,
@@ -10,24 +10,36 @@ import {
   Poppins_600SemiBold,
   Poppins_700Bold,
   useFonts,
-} from '@expo-google-fonts/poppins';
-import { isRunningInExpoGo } from 'expo';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+} from "@expo-google-fonts/poppins";
+import { isRunningInExpoGo } from "expo";
+import {
+  DarkTheme,
+  DefaultTheme,
+  Stack,
+  ThemeProvider,
+  usePathname,
+} from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { LogoutCurtain } from '@/components/auth/LogoutCurtain';
-import { Sidebar } from '@/components/sidebar';
-import { AnimatedSplash } from '@/components/splash/AnimatedSplash';
-import { PhotoErrorSheet } from '@/components/ui/PhotoErrorSheet';
-import { AppProviders } from '@/provider/AppProviders';
-import { selectIsLoggedIn, useAuthStore } from '@/store/authStore';
-import { useOnboardingStore } from '@/store/onboardingStore';
-import { useChatbotStore } from '@/store/chatbotStore';
-import { useBadgeSync, useNewMessageNotifications, usePushNotifications } from '@/hooks/usePushNotifications';
-import { useAppTheme } from '@/theme/useAppTheme';
-import { setActiveScreen } from '@/utils/logger';
+import { LogoutCurtain } from "@/components/auth/LogoutCurtain";
+import { MaintenanceScreen } from "@/components/maintenance/MaintenanceScreen";
+import { Sidebar } from "@/components/sidebar";
+import { AnimatedSplash } from "@/components/splash/AnimatedSplash";
+import { PhotoErrorSheet } from "@/components/ui/PhotoErrorSheet";
+import { AppProviders } from "@/provider/AppProviders";
+import { selectIsLoggedIn, useAuthStore } from "@/store/authStore";
+import { useOnboardingStore } from "@/store/onboardingStore";
+import { useChatbotStore } from "@/store/chatbotStore";
+import {
+  useBadgeSync,
+  useNewMessageNotifications,
+  usePushNotifications,
+} from "@/hooks/usePushNotifications";
+import { useMaintenanceCheck } from "@/hooks/useMaintenanceCheck";
+import { useAppTheme } from "@/theme/useAppTheme";
+import { setActiveScreen } from "@/utils/logger";
 
 // Native splash (plain background) stays up until the animated splash has laid out.
 void SplashScreen.preventAutoHideAsync();
@@ -36,7 +48,7 @@ if (!isRunningInExpoGo()) {
   SplashScreen.setOptions({ duration: 150, fade: true });
 }
 
-export { ErrorBoundary } from 'expo-router';
+export { ErrorBoundary } from "expo-router";
 
 export default function RootLayout() {
   return (
@@ -53,8 +65,15 @@ function RootNavigator() {
   // The navigator's own background shows at the edges while a page slides.
   const navigationTheme = useMemo(() => {
     const base = isDark ? DarkTheme : DefaultTheme;
-    return { ...base, colors: { ...base.colors, background: colors.background } };
+    return {
+      ...base,
+      colors: { ...base.colors, background: colors.background },
+    };
   }, [isDark, colors.background]);
+
+  // The first API call. Nothing else is requested until it has answered.
+  const { isChecked, isUnderMaintenance } = useMaintenanceCheck();
+  const canStart = isChecked && !isUnderMaintenance;
 
   const authReady = useAuthStore((s) => s.isReady);
   const isLoggedIn = useAuthStore(selectIsLoggedIn);
@@ -83,13 +102,20 @@ function RootNavigator() {
   }, [pathname]);
 
   useEffect(() => {
-    void bootstrap();
     void hydrateOnboarding();
+  }, [hydrateOnboarding]);
+
+  // Both of these call the server, so they wait for the health check.
+  useEffect(() => {
+    if (!canStart) return;
+    void bootstrap();
     void hydrateChatbot();
-  }, [bootstrap, hydrateOnboarding, hydrateChatbot]);
+  }, [canStart, bootstrap, hydrateChatbot]);
 
   // A font failure shouldn't block the app; it falls back to the system font.
-  const isReady = authReady && onboardingHydrated && chatbotHydrated && (fontsLoaded || fontError !== null);
+  const fontsReady = fontsLoaded || fontError !== null;
+  const isReady =
+    authReady && onboardingHydrated && chatbotHydrated && fontsReady;
 
   // Push notifications: register device token + route notification taps.
   usePushNotifications();
@@ -104,56 +130,134 @@ function RootNavigator() {
         <Stack
           screenOptions={{
             headerShown: false,
-            animation: 'fade',
+            animation: "fade",
             // Without it, dark mode flashes white between screens.
             contentStyle: { backgroundColor: colors.background },
           }}
         >
-          <Stack.Protected guard={isLoggedIn} redirectTo={hasOnboarded ? '(auth)' : '(onboarding)'}>
-
+          <Stack.Protected
+            guard={isLoggedIn}
+            redirectTo={hasOnboarded ? "(auth)" : "(onboarding)"}
+          >
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="chat/[id]" options={{ headerShown: false }} />
-            <Stack.Screen name="screen/profile/[id]" options={{ headerShown: false, animation: 'slide_from_right' }} />
-            <Stack.Screen name="screen/article/[id]" options={{ headerShown: false, animation: 'slide_from_right' }} />
-            <Stack.Screen name="screen/home/recent-activity" options={{ headerShown: false, animation: 'slide_from_right' }} />
-            <Stack.Screen name="screen/update-profile/basicInfo" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
-            <Stack.Screen name="screen/update-profile/LocationInfo" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
-            <Stack.Screen name="screen/update-profile/aboutMeinfo" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
-            <Stack.Screen name="screen/update-profile/profileDetailsInfo" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
-            <Stack.Screen name="screen/update-profile/lifeStyleInfo" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
-            <Stack.Screen name="screen/update-profile/intrestInfo" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
-            <Stack.Screen name="screen/update-profile/gellery" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
-            <Stack.Screen name="screen/update-profile/physicalInfo" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
-            <Stack.Screen name="screen/update-profile/ReligionInfo" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
-            <Stack.Screen name="screen/update-profile/careerLocationInfo" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
-            <Stack.Screen name="screen/update-profile/FamilyInfo" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
-            <Stack.Screen name="screen/ai-chatbot" options={{ headerShown: false, animation: 'fade' }} />
-            <Stack.Screen name="screen/restart-meter" options={{ headerShown: false, animation: 'slide_from_right' }} />
-            <Stack.Screen name="screen/saved-profiles" options={{ headerShown: false, animation: 'slide_from_right' }} />
-            <Stack.Screen name="screen/liked-profiles" options={{ headerShown: false, animation: 'slide_from_right' }} />
-            <Stack.Screen name="screen/favorites" options={{ headerShown: false, animation: 'slide_from_right' }} />
-            <Stack.Screen name="screen/match-filters" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
+            <Stack.Screen
+              name="screen/profile/[id]"
+              options={{ headerShown: false, animation: "slide_from_right" }}
+            />
+            <Stack.Screen
+              name="screen/article/[id]"
+              options={{ headerShown: false, animation: "slide_from_right" }}
+            />
+            <Stack.Screen
+              name="screen/home/recent-activity"
+              options={{ headerShown: false, animation: "slide_from_right" }}
+            />
+            <Stack.Screen
+              name="screen/update-profile/basicInfo"
+              options={{ headerShown: false, animation: "slide_from_bottom" }}
+            />
+            <Stack.Screen
+              name="screen/update-profile/LocationInfo"
+              options={{ headerShown: false, animation: "slide_from_bottom" }}
+            />
+            <Stack.Screen
+              name="screen/update-profile/aboutMeinfo"
+              options={{ headerShown: false, animation: "slide_from_bottom" }}
+            />
+            <Stack.Screen
+              name="screen/update-profile/profileDetailsInfo"
+              options={{ headerShown: false, animation: "slide_from_bottom" }}
+            />
+            <Stack.Screen
+              name="screen/update-profile/lifeStyleInfo"
+              options={{ headerShown: false, animation: "slide_from_bottom" }}
+            />
+            <Stack.Screen
+              name="screen/update-profile/intrestInfo"
+              options={{ headerShown: false, animation: "slide_from_bottom" }}
+            />
+            <Stack.Screen
+              name="screen/update-profile/gellery"
+              options={{ headerShown: false, animation: "slide_from_bottom" }}
+            />
+            <Stack.Screen
+              name="screen/update-profile/physicalInfo"
+              options={{ headerShown: false, animation: "slide_from_bottom" }}
+            />
+            <Stack.Screen
+              name="screen/update-profile/ReligionInfo"
+              options={{ headerShown: false, animation: "slide_from_bottom" }}
+            />
+            <Stack.Screen
+              name="screen/update-profile/careerLocationInfo"
+              options={{ headerShown: false, animation: "slide_from_bottom" }}
+            />
+            <Stack.Screen
+              name="screen/update-profile/FamilyInfo"
+              options={{ headerShown: false, animation: "slide_from_bottom" }}
+            />
+            <Stack.Screen
+              name="screen/ai-chatbot"
+              options={{ headerShown: false, animation: "fade" }}
+            />
+            <Stack.Screen
+              name="screen/restart-meter"
+              options={{ headerShown: false, animation: "slide_from_right" }}
+            />
+            <Stack.Screen
+              name="screen/saved-profiles"
+              options={{ headerShown: false, animation: "slide_from_right" }}
+            />
+            <Stack.Screen
+              name="screen/liked-profiles"
+              options={{ headerShown: false, animation: "slide_from_right" }}
+            />
+            <Stack.Screen
+              name="screen/favorites"
+              options={{ headerShown: false, animation: "slide_from_right" }}
+            />
+            <Stack.Screen
+              name="screen/match-filters"
+              options={{ headerShown: false, animation: "slide_from_bottom" }}
+            />
             <Stack.Screen name="settings" />
           </Stack.Protected>
 
-          <Stack.Protected guard={!isLoggedIn && !hasOnboarded} redirectTo={isLoggedIn ? '(tabs)' : '(auth)'}>
-
+          <Stack.Protected
+            guard={!isLoggedIn && !hasOnboarded}
+            redirectTo={isLoggedIn ? "(tabs)" : "(auth)"}
+          >
             <Stack.Screen name="(onboarding)" />
           </Stack.Protected>
 
-          <Stack.Protected guard={!isLoggedIn && hasOnboarded} redirectTo={isLoggedIn ? (opensRestartAi ? 'screen/ai-chatbot' : '(tabs)') : '(onboarding)'}>
-
+          <Stack.Protected
+            guard={!isLoggedIn && hasOnboarded}
+            redirectTo={
+              isLoggedIn
+                ? opensRestartAi
+                  ? "screen/ai-chatbot"
+                  : "(tabs)"
+                : "(onboarding)"
+            }
+          >
             <Stack.Screen name="(auth)" />
           </Stack.Protected>
         </Stack>
       ) : null}
 
-      {isReady ? <Sidebar /> : null}
-      {isReady ? <PhotoErrorSheet /> : null}
+      {isReady && !isUnderMaintenance ? <Sidebar /> : null}
+      {isReady && !isUnderMaintenance ? <PhotoErrorSheet /> : null}
       <LogoutCurtain />
+      {isUnderMaintenance && fontsReady ? <MaintenanceScreen /> : null}
 
       {/* Navigator mounts underneath while the splash plays, then the splash fades out over it. */}
-      {splashDone ? null : <AnimatedSplash ready={isReady} onFinish={handleSplashFinish} />}
+      {splashDone ? null : (
+        <AnimatedSplash
+          ready={isReady || (isUnderMaintenance && fontsReady)}
+          onFinish={handleSplashFinish}
+        />
+      )}
     </ThemeProvider>
   );
 }

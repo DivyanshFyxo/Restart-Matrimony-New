@@ -1,7 +1,6 @@
-import type { FC } from "react";
+import type { FC, ReactNode } from "react";
 import { View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
-import type { SvgProps } from "react-native-svg";
 
 import BellScene from "@assets/doodles/empty/bell.svg";
 import CardsScene from "@assets/doodles/empty/cards.svg";
@@ -11,6 +10,7 @@ import OfflineScene from "@assets/doodles/empty/offline.svg";
 import PhoneScene from "@assets/doodles/empty/phone.svg";
 import SearchScene from "@assets/doodles/empty/search.svg";
 import TableScene from "@assets/doodles/empty/table.svg";
+import { MaintenanceArt } from "@/components/maintenance/MaintenanceArt";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
 import { useAppTheme } from "@/theme/useAppTheme";
@@ -20,21 +20,24 @@ const SCENES = {
   bell: BellScene,
   cards: CardsScene,
   mailbox: MailboxScene,
+  maintenance: MaintenanceArt,
   messages: MessagesScene,
   offline: OfflineScene,
   phone: PhoneScene,
   search: SearchScene,
   table: TableScene,
-} satisfies Record<string, FC<SvgProps>>;
+} satisfies Record<string, FC<{ width: number; height: number }>>;
 
 type Action = { label: string; onPress: () => void; loading?: boolean };
+/** With an icon it gets an outline, so it reads as a button of its own. */
+type SecondaryAction = Action & { icon?: ReactNode };
 
 type EmptySceneProps = {
   art: keyof typeof SCENES;
   title: string;
   message: string;
   action?: Action;
-  secondaryAction?: Action;
+  secondaryAction?: SecondaryAction;
   /** Space covered by the floating tab bar, so the scene sits in the visible part. */
   bottomInset?: number;
 };
@@ -103,10 +106,13 @@ export function EmptyScene({
           </View>
         ) : null}
         {secondaryAction ? (
-          <View style={{ marginTop: spacing.xs }}>
+          <View
+            style={{ marginTop: secondaryAction.icon ? spacing.md : spacing.xs }}
+          >
             <Button
               title={secondaryAction.label}
-              variant="ghost"
+              variant={secondaryAction.icon ? "surface" : "ghost"}
+              leftIcon={secondaryAction.icon}
               size="md"
               shape="pill"
               fullWidth={false}

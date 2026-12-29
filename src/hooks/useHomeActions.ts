@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useMemo, useRef } from 'react';
-import { Linking, Share } from 'react-native';
+import { Linking } from 'react-native';
 
 import { useSideNavStore } from '@/store/sideNavStore';
 import { successNotificationHaptic } from '@/utils/haptic';
@@ -13,17 +13,8 @@ import { queryKeys } from '@/hooks/queries/queryKeys';
 import { interestCardState } from '@/utils/interest';
 import { openDiscover } from '@/utils/navigation';
 import { notify } from '@/utils/notify';
-
-const APP_SHARE_MESSAGE =
-  'I’m using Restart Matrimony to find meaningful second chances. Join me: https://restartmatrimony.app';
-
-async function share(message: string): Promise<void> {
-  try {
-    await Share.share({ message });
-  } catch {
-    notify('Couldn’t open share sheet');
-  }
-}
+import { SUPPORT } from '@/content/help';
+import { APP_SHARE_MESSAGE, shareApp, shareMessage } from '@/utils/shareApp';
 
 /**
  * Every navigation / side effect Home can trigger, in one place.
@@ -108,14 +99,14 @@ export function useHomeActions() {
             return;
         }
       },
-      shareApp: () => void share(APP_SHARE_MESSAGE),
+      shareApp: () => void shareApp(),
       /** Opens WhatsApp (or its web page) with the invite ready to send. */
       shareOnWhatsApp: () => {
         Linking.openURL(`https://wa.me/?text=${encodeURIComponent(APP_SHARE_MESSAGE)}`).catch(
-          () => void share(APP_SHARE_MESSAGE),
+          () => void shareApp(),
         );
       },
-      shareProfile: (name: string) => void share(`Check out ${name}’s profile on Restart Matrimony: https://restartmatrimony.app`),
+      shareProfile: (name: string) => void shareMessage(`Check out ${name}’s profile on Restart Matrimony: ${SUPPORT.website}`),
     }),
     [queryClient],
   );

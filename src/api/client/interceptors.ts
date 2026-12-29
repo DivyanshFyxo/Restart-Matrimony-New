@@ -6,11 +6,13 @@ import axios, {
 } from "axios";
 
 import { apiClient, chatbotClient } from "./client";
+import { blockDuringMaintenance, isBlockedByMaintenance } from "./maintenanceGuard";
 import { refreshAccessToken } from "./refreshToken";
 import { isPublicAuthEndpoint } from "./apiConfig";
 import { getAccessToken } from "./tokenManager";
 import { beginApiLog, logApiError, logApiResponse } from "@/utils/logger";
 import { useAuthStore } from "@/store/authStore";
+import { useMaintenanceStore } from "@/store/maintenanceStore";
 
 declare module "axios" {
   export interface AxiosRequestConfig {
@@ -45,6 +47,7 @@ const isPublicRequest = (url?: string): boolean => {
 const requestInterceptor = async (
   config: InternalAxiosRequestConfig,
 ): Promise<InternalAxiosRequestConfig> => {
+  blockDuringMaintenance(config);
   beginApiLog(config);
 
   // Public authentication endpoints do not need a token.
@@ -71,7 +74,13 @@ const requestInterceptor = async (
  * Handles expired access tokens.
  */
 const responseErrorInterceptor = async (error: AxiosError): Promise<never> => {
+  if (isBlockedByMaintenance(error)) return Promise.reject(error);
   logApiError(error);
+
+  // "Service unavailable" may mean maintenance has just begun.
+  if (error.response?.status === 503) {
+    void useMaintenanceStore.getState().check();
+  }
 
   const originalRequest = error.config;
 
@@ -149,8 +158,9 @@ export const installApiInterceptors = (): void => {
    * Raw Axios calls (currently the token refresh request) use the
    * default instance, so log those too without adding auth interceptors.
    */
-  axios.interceptors.request.use(beginApiLog, (error: AxiosError) =>
-    Promise.reject(error),
+  axios.interceptors.request.use(
+    (config) => beginApiLog(blockDuringMaintenance(config)),
+    (error: AxiosError) => Promise.reject(error),
   );
 
   axios.interceptors.response.use(
@@ -159,7 +169,7 @@ export const installApiInterceptors = (): void => {
       return response;
     },
     (error: AxiosError) => {
-      logApiError(error);
+      if (!isBlockedByMaintenance(error)) logApiError(error);
       return Promise.reject(error);
     },
   );
@@ -168,6 +178,7 @@ export const installApiInterceptors = (): void => {
     // Auth: attach Bearer token to every chatbot request (same as main apiClient)
     chatbotClient.interceptors.request.use(
       async (config) => {
+        blockDuringMaintenance(config);
         beginApiLog(config);
         const accessToken = await getAccessToken();
         if (accessToken) {
@@ -185,7 +196,7 @@ export const installApiInterceptors = (): void => {
         return response;
       },
       (error: AxiosError) => {
-        logApiError(error);
+        if (!isBlockedByMaintenance(error)) logApiError(error);
         return Promise.reject(error);
       },
     );
