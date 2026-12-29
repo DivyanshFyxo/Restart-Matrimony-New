@@ -1,8 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import Constants from "expo-constants";
 import { router, type Href } from "expo-router";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
+import { APP_VERSION } from "@/config/version";
 import { PressableOpacity } from "@/components/ui/PressableOpacity";
 
 import { HelpSearch } from "@/components/help/HelpSearch";
@@ -76,7 +76,6 @@ const LEGAL_LINKS: HelpLink[] = [
   },
 ];
 
-const APP_VERSION = Constants.expoConfig?.version ?? "1.0.5";
 
 function LinkSection({
   title,

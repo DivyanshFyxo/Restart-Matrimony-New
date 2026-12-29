@@ -1,6 +1,6 @@
-import Constants from "expo-constants";
 import { View } from "react-native";
 
+import { APP_VERSION } from "@/config/version";
 import { FullLogo } from "@/components/brand/FullLogo";
 import {
   DocFooter,
@@ -103,7 +103,6 @@ const ABOUT_SECTIONS: DocSection[] = [
   },
 ];
 
-const APP_VERSION = Constants.expoConfig?.version ?? "1.0.5";
 
 function BrandHeader() {
   const { colors, spacing, radii, ms } = useAppTheme();

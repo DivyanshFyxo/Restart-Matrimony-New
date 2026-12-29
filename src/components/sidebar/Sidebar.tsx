@@ -1,4 +1,3 @@
-import Constants from "expo-constants";
 import { router, usePathname, type Href } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Modal, Pressable, ScrollView, View } from "react-native";
@@ -11,6 +10,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
+import { APP_VERSION } from "@/config/version";
 import { useMyProfile } from "@/api/profile/hooks/useProfile";
 import { AppIcon } from "@/components/ui/AppIcon";
 import { AppText } from "@/components/ui/AppText";
@@ -37,7 +37,6 @@ const CLOSE_MS = 200;
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-const APP_VERSION = Constants.expoConfig?.version;
 
 /** Route prefixes for each drawer section, so re-tapping a section is a no-op. */
 const SECTION_PATHS: Partial<Record<SidebarMenuId, string[]>> = {

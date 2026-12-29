@@ -11,6 +11,34 @@ function hasGoogleServicesFile(): boolean {
   }
 }
 
+const VERSION_KEY = "EXPO_PUBLIC_APPLICATION_VERSION";
+
+/**
+ * The app version, set only in .env. The file is read directly because EAS CLI
+ * switches off .env loading when it evaluates this config.
+ */
+function readAppVersion(projectRoot: string): string {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- config runs in Node without @types/node
+  const fs = require("fs") as {
+    existsSync(path: string): boolean;
+    readFileSync(path: string, encoding: "utf8"): string;
+  };
+  const path = `${projectRoot}/.env`;
+  const file = fs.existsSync(path) ? fs.readFileSync(path, "utf8") : "";
+  const line = file.match(new RegExp(`^\\s*${VERSION_KEY}\\s*=([^#\\r\\n]*)`, "m"));
+  const version = (line?.[1] ?? process.env.EXPO_PUBLIC_APPLICATION_VERSION ?? "")
+    .trim()
+    .replace(/^(["'])(.*)\1$/, "$2");
+
+  // The stores refuse anything else, so stop before a build is wasted.
+  if (!/^\d+\.\d+\.\d+$/.test(version)) {
+    throw new Error(
+      `Set ${VERSION_KEY} in .env to three numbers, like 1.3.0 (found "${version}").`,
+    );
+  }
+  return version;
+}
+
 const APP_ENVIRONMENTS = ["development", "preview", "production"] as const;
 type AppEnvironment = (typeof APP_ENVIRONMENTS)[number];
 
@@ -40,9 +68,10 @@ const APP = {
 const label = ENV_LABELS[appEnv];
 const displayName = label ? `${APP.name} (${label})` : APP.name;
 
-export default ({ config }: ConfigContext): ExpoConfig => ({
+export default ({ config, projectRoot }: ConfigContext): ExpoConfig => ({
   ...config,
   name: displayName,
+  version: readAppVersion(projectRoot),
   slug: APP.slug,
   owner: APP.owner,
   scheme: APP.scheme,

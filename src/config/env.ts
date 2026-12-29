@@ -193,8 +193,6 @@ const envSchema = z.object({
 
   applicationName: z.string().trim().min(1).default("Restart Matrimony"),
 
-  applicationVersion: z.string().trim().min(1).default("1.0.0"),
-
   mockApi: optionalFlag,
 
   requestTimeoutMs: optionalPositiveInt,
@@ -217,8 +215,6 @@ export type Env = {
   chatBotApiUrl?: string;
 
   applicationName: string;
-
-  applicationVersion: string;
 
   mockApi: boolean;
 
@@ -307,8 +303,6 @@ function resolveEnv(input: z.output<typeof envSchema>): Env {
 
     applicationName: input.applicationName,
 
-    applicationVersion: input.applicationVersion,
-
     mockApi,
 
     requestTimeoutMs: input.requestTimeoutMs ?? DEFAULT_TIMEOUT_MS,
@@ -341,8 +335,6 @@ const parsed = envSchema.safeParse({
   chatBotApiUrl: process.env.EXPO_PUBLIC_CHATBOT_URL,
 
   applicationName: process.env.EXPO_PUBLIC_APPLICATION_NAME,
-
-  applicationVersion: process.env.EXPO_PUBLIC_APPLICATION_VERSION,
 
   mockApi: process.env.EXPO_PUBLIC_MOCK_API,
 
